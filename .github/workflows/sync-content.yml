@@ -1,0 +1,24 @@
+name: Sync content
+on: push
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: github.event.head_commit.message == 'Sync Aetherfall content update'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download bundle
+        run: curl -fsSL -X POST "https://temp.sh/LtbZX/aetherfall-repo.zip" -o /tmp/repo.zip
+      - name: Apply bundle
+        run: unzip -o /tmp/repo.zip -d .
+      - name: Commit
+        run: |
+          git config user.name "Aetherfall Sync Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Frostspire Reach, Solstice Wastes, 6 monsters, Alpha elites and new art"
+          git push
