@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Aetherfall Online — Starlit Techno-Fantasy MMORPG</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23070c1c'/%3E%3Cpath d='M12 3l5 6-5 12-5-12z' fill='%236fe6ff'/%3E%3C/svg%3E" />
+  <meta name="description" content="Aetherfall Online: an isometric sci-fantasy MMORPG. Six classes, two evolutions each, a shared world." />
+  <link rel="stylesheet" href="/css/fonts.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i-blade" viewBox="0 0 24 24"><path d="M14.5 3.5H20v5.5L9.5 19.5 4.5 14.5zM3 21l4-4M13 6l5 5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-5"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><path d="M3 12h12M11 7l5 5-5 5M19 7v10M6 7H3M6 17H3"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+    <symbol id="i-drone" viewBox="0 0 24 24"><circle cx="12" cy="11" r="3"/><path d="M3 6h6M15 6h6M12 2v4M7 18l3-4M17 18l-3-4M8 21h8"/></symbol>
+    <symbol id="i-void" viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9 6 6 0 01-6 6 4 4 0 01-4-4 2.5 2.5 0 012.5-2.5"/></symbol>
+    <symbol id="i-rain" viewBox="0 0 24 24"><path d="M6 3v4M12 2v5M18 3v4M5 11l2 8M12 10l2 10M19 11l-2 8"/></symbol>
+    <symbol id="i-heal" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+    <symbol id="i-ward" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V6zM12 8v8M8 12h8"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l2-6 4 12 2-6h7"/></symbol>
+    <symbol id="i-seraph" viewBox="0 0 24 24"><path d="M12 21V9M12 12C9 7 5 5 2 5c1 4 4 7 10 8M12 12c3-5 7-7 10-7-1 4-4 7-10 8M9 21h6"/></symbol>
+    <symbol id="i-twin" viewBox="0 0 24 24"><path d="M4 4l14 14M20 4L6 18M15 19l4-4M5 19l4-4"/></symbol>
+    <symbol id="i-smoke" viewBox="0 0 24 24"><path d="M5 16a3 3 0 110-6 4 4 0 017-3 4 4 0 016 3 3 3 0 010 6zM8 20h3M14 20h2"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9zM12 9a3 3 0 100 6 3 3 0 000-6"/></symbol>
+    <symbol id="i-cuts" viewBox="0 0 24 24"><path d="M3 8l13-4M3 14l17-5M6 21l14-5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 20L20 4M13 4h7v7M4 13v7h7"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 3h4M11 3v6l-5 8a2 2 0 002 3h8a2 2 0 002-3l-5-8V3M8 15h8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0110 0v3M5 11h14v10H5zM12 15v3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8a6 6 0 010 8M19 5a10 10 0 010 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9l6 6M22 9l-6 6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 115 1c-.6 1.3-2.5 1.6-2.5 3.3M12 17.2v.2"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></symbol>
+    <symbol id="i-crystal" viewBox="0 0 24 24"><path d="M12 2l6 7-6 13-6-13zM12 2v20M6 9h12"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 18l2-11 5 5 2-8 2 8 5-5 2 11zM3 21h18"/></symbol>
+  </defs></svg>
+
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Aetherfall game world"></canvas>
+    <div id="hurt-vignette"></div>
+    <div id="flash-layer"></div>
+
+    <!-- loading -->
+    <div id="loading-screen" class="screen">
+      <div class="load-inner">
+        <div class="load-emblem"><svg class="ico"><use href="#i-crystal"/></svg></div>
+        <div class="logo small">AETHER<span>FALL</span></div>
+        <div class="load-sub">ONLINE</div>
+        <div class="load-track"><div id="loading-fill"></div></div>
+        <div id="loading-text">Summoning starlight…</div>
+      </div>
+    </div>
+
+    <!-- character creation / title -->
+    <div id="create-screen" class="screen hidden">
+      <div class="create-vignette"></div>
+      <header class="create-head">
+        <div class="eyebrow">A STELLAR TECHNO-FANTASY MMORPG</div>
+        <h1 class="logo">AETHER<span>FALL</span> <em>ONLINE</em></h1>
+        <p class="tagline">Six paths. Two ascensions each. One shared world.</p>
+      </header>
+      <main class="create-layout">
+        <aside class="panel create-preview" id="create-preview">
+          <div class="preview-stage">
+            <div class="preview-halo" id="preview-halo"></div>
+            <canvas id="preview-canvas" width="100" height="100" data-sprite></canvas>
+            <div class="preview-nameplate">
+              <div class="preview-tier" id="preview-tier-label">BASE CLASS</div>
+              <div class="preview-name" id="preview-name">Vanguard</div>
+              <div class="preview-title" id="preview-title">Frontline Sellsword</div>
+            </div>
+          </div>
+          <div class="tier-preview" id="preview-tiers">
+            <button type="button" data-tier="1" class="active">I · Base</button>
+            <button type="button" data-tier="2">II · Evolved</button>
+            <button type="button" data-tier="3">III · Ascended</button>
+          </div>
+          <p class="preview-lore" id="preview-lore"></p>
+          <div class="preview-chain" id="preview-chain"></div>
+          <div class="preview-stats" id="preview-stats"></div>
+          <div class="preview-skills" id="preview-skills"></div>
+          <div class="create-form">
+            <label for="create-name">Name your wayfarer</label>
+            <div class="name-row">
+              <input id="create-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="e.g. Lyra_07" />
+              <button id="create-submit" class="btn gold" type="button">Enter Aetheria</button>
+            </div>
+            <div class="create-error" id="create-error"></div>
+            <div class="create-note">Your hero is saved in this realm. Return any time to continue.</div>
+          </div>
+        </aside>
+        <section class="class-grid" id="class-grid" aria-label="Choose a class"></section>
+      </main>
+      <footer class="create-foot">
+        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
+      </footer>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-tl">
+        <section class="panel player-card" id="player-card">
+          <div class="portrait-wrap">
+            <div class="portrait-ring" id="portrait-ring"><canvas id="me-portrait" width="100" height="100" data-sprite></canvas></div>
+            <div class="portrait-level" id="me-level-badge">1</div>
+          </div>
+          <div class="player-main">
+            <div class="player-topline">
+              <div class="player-name" id="me-name">Wayfarer</div>
+              <div class="job-chip" id="me-job">JOB 1</div>
+            </div>
+            <div class="player-class" id="me-title">Vanguard · Frontline Sellsword</div>
+            <div class="bar hp" title="Health"><div class="bar-fill" id="hp-fill"></div><div class="bar-ghost" id="hp-ghost"></div><div class="bar-label"><span>HP</span><b id="hp-text">0 / 0</b></div></div>
+            <div class="bar sp" title="Aether (SP)"><div class="bar-fill" id="sp-fill"></div><div class="bar-label"><span>SP</span><b id="sp-text">0 / 0</b></div></div>
+            <div class="exp-row">
+              <div class="mini-bar xp" title="Experience"><div id="xp-fill"></div></div>
+              <div class="mini-bar jxp" title="Job experience"><div id="jxp-fill"></div></div>
+            </div>
+          </div>
+          <div class="player-meta">
+            <span class="meta-chip" title="Credits"><svg class="ico"><use href="#i-crystal"/></svg><b id="me-credits">0</b></span>
+            <span class="meta-chip" title="Aether Flasks"><svg class="ico"><use href="#i-flask"/></svg><b id="me-flasks">0</b></span>
+          </div>
+        </section>
+
+        <section class="panel ascend-panel" id="ascend-panel">
+          <div class="ascend-head"><span class="eyebrow">PATH OF ASCENSION</span><span class="ascend-count" id="ascend-count">I / III</span></div>
+          <div class="ascend-chain" id="ascend-chain"></div>
+          <div class="ascend-reqs" id="ascend-reqs"></div>
+          <button type="button" class="btn ascend-btn" id="ascend-btn"><svg class="ico"><use href="#i-crown"/></svg><span>Speak with Fate Weaver</span><kbd>E</kbd></button>
+        </section>
+      </div>
+
+      <div class="hud-top-center">
+        <section class="boss-bar hidden" id="boss-bar">
+          <div class="boss-head"><span class="boss-tag">WORLD BOSS</span><span class="boss-name" id="boss-name">Aether Leviathan</span><span class="boss-sub" id="boss-sub">Umbral Chasm</span></div>
+          <div class="boss-track"><div class="boss-fill" id="boss-fill"></div><div class="boss-label" id="boss-text">12000 / 12000</div></div>
+        </section>
+        <section class="panel target-frame hidden" id="target-frame">
+          <div class="target-icon"><svg class="ico"><use href="#i-mark"/></svg></div>
+          <div class="target-main">
+            <div class="target-top"><span id="target-name">Mossbot</span><span class="target-level" id="target-level">Lv 2</span></div>
+            <div class="bar target"><div class="bar-fill" id="target-fill"></div><div class="bar-label"><span id="target-sub">Verdant Circuit</span><b id="target-text">46 / 46</b></div></div>
+          </div>
+          <button class="icon-btn tiny" id="target-clear" title="Clear target (Esc)"><svg class="ico"><use href="#i-close"/></svg></button>
+        </section>
+      </div>
+
+      <div class="hud-tr">
+        <div class="zone-row">
+          <div class="panel zone-pill">
+            <span class="zone-dot" id="zone-dot"></span>
+            <div><div class="zone-name" id="zone-name">Nexus Haven</div><div class="zone-sub" id="zone-sub">Safe sanctuary</div></div>
+          </div>
+          <div class="panel online-pill" title="Heroes online"><span class="online-dot"></span><b id="online-count">1</b><span>online</span></div>
+        </div>
+        <div class="panel map-panel">
+          <canvas id="minimap" width="360" height="360"></canvas>
+          <div class="map-cap"><span>NETHER MAP</span><span id="map-coords">45, 41</span></div>
+        </div>
+        <div class="util-row">
+          <button class="icon-btn" id="btn-sound" title="Toggle sound (M)"><svg class="ico"><use href="#i-sound"/></svg></button>
+          <button class="icon-btn" id="btn-chat" title="Toggle chat"><svg class="ico"><use href="#i-chat"/></svg></button>
+          <button class="icon-btn" id="btn-help" title="How to play (H)"><svg class="ico"><use href="#i-help"/></svg></button>
+        </div>
+      </div>
+
+      <div id="zone-banner"><div class="zb-line"></div><div class="zb-title" id="zone-banner-title">Nexus Haven</div><div class="zb-sub" id="zone-banner-sub">Safe sanctuary</div><div class="zb-line"></div></div>
+      <div id="toasts"></div>
+
+      <div class="hud-chat panel" id="chat-panel">
+        <div class="chat-head"><span class="chat-tab">WORLD</span><span class="chat-hint">Be kind to fellow wayfarers</span></div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <form id="chat-form" autocomplete="off">
+          <span class="chat-prompt">›</span>
+          <input id="chat-input" maxlength="160" placeholder="Press Enter to chat…" />
+        </form>
+      </div>
+
+      <div class="hud-bottom">
+        <div id="context-hint" class="context-hint hidden"></div>
+        <div class="panel hotbar" id="hotbar">
+          <button class="slot basic-slot" id="slot-basic" title="Basic attack (Space / Left click a foe)">
+            <span class="slot-key">LMB</span>
+            <span class="slot-ico"><svg class="ico"><use href="#i-blade"/></svg></span>
+            <span class="slot-name">Attack</span>
+          </button>
+          <div class="hotbar-sep"></div>
+          <div class="skill-slots" id="skill-slots"></div>
+          <div class="hotbar-sep"></div>
+          <button class="slot flask-slot" id="slot-flask" title="Aether Flask (R) · heals 40% HP and 15% SP">
+            <span class="slot-key">R</span>
+            <span class="slot-ico"><svg class="ico"><use href="#i-flask"/></svg></span>
+            <span class="slot-name">Flask</span>
+            <span class="slot-count" id="flask-count">5</span>
+            <span class="slot-cd" id="flask-cd"></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="death-overlay" class="hidden">
+        <div class="death-card">
+          <div class="death-title">YOU HAVE FALLEN</div>
+          <p>Your thread is not cut. The Waygate pulls you back to Nexus Haven.</p>
+          <div class="death-count">Returning in <b id="respawn-count">3</b>s</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- evolution modal -->
+    <div id="evolve-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Ascension">
+      <div class="modal-card evolve-card">
+        <button class="modal-close icon-btn" data-close="evolve" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">FATE WEAVER LYRA</div>
+        <h2 class="modal-title">Ascension</h2>
+        <div id="evolve-body"></div>
+        <div class="modal-actions" id="evolve-actions"></div>
+      </div>
+    </div>
+
+    <!-- help modal -->
+    <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play">
+      <div class="modal-card help-card">
+        <button class="modal-close icon-btn" data-close="help" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">FIELD GUIDE</div>
+        <h2 class="modal-title">How to Play</h2>
+        <div class="help-grid">
+          <div class="help-block">
+            <h3>Move &amp; fight</h3>
+            <ul>
+              <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys move.</li>
+              <li><b>Click the ground</b> to walk there. The way is found for you.</li>
+              <li><b>Click a monster</b> or press <kbd>Space</kbd> to auto-attack. You walk into range by yourself.</li>
+              <li><kbd>1</kbd>–<kbd>4</kbd> cast class skills. If the target is far, you step closer first.</li>
+              <li><kbd>R</kbd> drinks an Aether Flask: +40% HP and +15% SP. It buys a refill for 30 credits when empty.</li>
+              <li><kbd>Esc</kbd> clears your target or closes a window.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>Grow &amp; ascend</h3>
+            <ul>
+              <li>Defeat monsters for <b>XP</b>, <b>Job XP</b> and <b>credits</b>. Nearby helpers share the reward.</li>
+              <li>Each of the six classes evolves <b>twice</b>: a new form, new stats and a new skill.</li>
+              <li>First ascension: <b>level 8</b>, <b>job level 5</b>, <b>150 credits</b>.</li>
+              <li>Second ascension: <b>level 20</b>, <b>job level 10</b>, <b>500 credits</b>.</li>
+              <li>Walk to <b>Fate Weaver Lyra</b> in Nexus Haven and press <kbd>E</kbd> to evolve.</li>
+              <li>Nexus Haven is a safe zone. Monsters cannot enter or attack inside it.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>The world</h3>
+            <ul>
+              <li><b>Verdant Circuit</b> (top-left road) — monsters Lv 1–5.</li>
+              <li><b>Glasswater Marsh</b> (right road) — monsters Lv 6–12.</li>
+              <li><b>Cinder Foundry</b> (bottom-right road) — monsters Lv 13–20.</li>
+              <li><b>Umbral Chasm</b> (left/down-left road) — monsters Lv 21–30 and the world boss.</li>
+              <li><b>Aether Leviathan</b>, the world boss, rises in the Umbral Chasm. It stamps a wide shockwave — step out or ward yourself.</li>
+              <li>Click the minimap to travel. <b>Enter</b> opens world chat. <b>M</b> mutes sound.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-actions"><button class="btn gold" data-close="help">Understood</button></div>
+      </div>
+    </div>
+
+    <!-- reconnect -->
+    <div id="reconnect-screen" class="screen hidden">
+      <div class="load-inner">
+        <div class="spinner"></div>
+        <div class="reconnect-title">The Waygate flickers…</div>
+        <div class="reconnect-sub" id="reconnect-sub">Reconnecting to Aetheria</div>
+      </div>
+    </div>
+
+    <div id="tooltip" class="tooltip hidden"></div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

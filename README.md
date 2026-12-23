@@ -1,0 +1,159 @@
+# Aetherfall Online
+
+**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in five zones, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+
+All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge).
+
+| Class selection | Ascended preview |
+| --- | --- |
+| ![Class selection screen](docs/screenshots/class-select.jpg) | ![Cosmic Archon ascended preview](docs/screenshots/ascended-preview.jpg) |
+| **World boss: Aether Leviathan** | **Co-op play with a Field Medic** |
+| ![World boss fight](docs/screenshots/world-boss.jpg) | ![Two players and a heal ring](docs/screenshots/co-op.jpg) |
+| **Ascension complete: Astral Mage** | **Comet Rain in the Cinder Foundry** |
+| ![Ascension to Astral Mage](docs/screenshots/ascension.jpg) | ![Comet Rain skill effect](docs/screenshots/comet-rain.jpg) |
+| **The Aether Leviathan falls** | **Field guide (H)** |
+| ![Boss defeated](docs/screenshots/boss-defeated.jpg) | ![How to play field guide](docs/screenshots/field-guide.jpg) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile.jpg" alt="Aetherfall Online at 390 x 844" width="260">
+  <br><em>Trimmed HUD at 390 × 844 (desktop-first game, no touch controls).</em>
+</p>
+
+## Features
+
+- **Six classes, three forms each.** Every class evolves twice, for 18 hero forms in total, with new names, titles, stats and a new skill at each tier.
+- **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
+- **Five zones.** A safe hub, four wild zones with level bands, level-banded monster spawns, and a world boss.
+- **RO-inspired play.** Click-to-move, click or `Space` to auto-attack, target-based skills, a hotbar, a flask, job levels, and a job-change style ascension at an NPC.
+- **Co-op tools.** World chat, shared XP for players who damage the same monster, ally heals and wards, and boss announcements.
+- **Pixelforge art pipeline.** Heroes, monsters, the boss, tiles and props are forged by reproducible Python scripts.
+
+## Quick start
+
+Requirements: Node.js 18 or newer.
+
+```bash
+npm install
+npm start
+```
+
+Open <http://localhost:3000>. No build step is needed: the browser loads ES modules directly, and the server serves `public/` and `shared/`.
+
+- Pick a class, name your hero and enter the world.
+- Your hero token is saved in `localStorage`. Saved heroes live in `data/characters.json` (git-ignored, created at runtime).
+- `npm run dev` restarts the server on file changes.
+- `npm run check` syntax-checks the server, shared rules and client scripts.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| `W` `A` `S` `D` / arrow keys | Move |
+| Left click ground | Walk there (the server finds the path) |
+| Left click monster / `Space` | Select and auto-attack; you walk into range by yourself |
+| `Tab` | Cycle to the next nearest monster |
+| `1` – `4` | Class skills. If the target is out of range, the slot pulses and you walk closer, then cast |
+| `R` | Drink an Aether Flask (+40% HP and +15% SP; refills for 30 credits when empty) |
+| `E` | Open the Path of Ascension; use **Walk to Lyra** inside it if she is far away |
+| `Enter` | Open world chat; `Enter` sends, `Esc` cancels |
+| `Left click minimap` | Travel to a point on the map |
+| `H` / `M` | Field guide / mute sound |
+| `Esc` | Clear target or close the open window |
+
+## Classes
+
+| Base class | Role | First ascension | Second ascension | Skills (Tier I → II → III) |
+| --- | --- | --- | --- | --- |
+| Vanguard | Blade & Bulwark | Riftblade | Astral Paladin | Rend Slash, Guard Pulse, Rift Charge, Judgement Star |
+| Gearmancer | Arcane Engineer | Cybermancer | Machine Oracle | Arc Bolt, Overclock Nova, Drone Barrage, Singularity Engine |
+| Starweaver | Astral Mage | Astral Mage | Cosmic Archon | Star Shard, Comet Rain, Nebula Prison, Supernova |
+| Field Medic | Nano Cleric | Chrono Cleric | Seraph Engineer | Pulse Bolt, Nano Mend, Chrono Ward, Seraph Protocol |
+| Nightblade | Void Assassin | Void Stalker | Phantom Sovereign | Twin Fangs, Smoke Step, Void Mark, Thousand Cuts |
+| Aether Scout | Primal Marksman | Aether Ranger | Nova Huntress | Piercing Shot, Volley, Starlight Arrow, Nova Rain |
+
+Each row lists the four skills unlocked across the three tiers: two at Tier I, one at Tier II and one at Tier III. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
+
+| Ascension | Level | Job level | Credits |
+| --- | --- | --- | --- |
+| Tier I → Tier II | 8 | 5 | 150 |
+| Tier II → Tier III | 20 | 10 | 500 |
+
+## World
+
+| Zone | Level | Notes |
+| --- | --- | --- |
+| Nexus Haven | Safe | Hub with Fate Weaver Lyra and Gatekeeper Orin. Monsters cannot enter or attack inside it. |
+| Verdant Circuit (north) | 1–5 | Mossbot, Glitch Slime, Crystal Wisp, Thorn Drone |
+| Glasswater Marsh (east) | 6–12 | Thorn Drone, Rune Hound, Thicket Golem, Crystal Wisp |
+| Cinder Foundry (south) | 13–20 | Ember Mech, Rune Hound, Thicket Golem, Void Sentinel |
+| Umbral Chasm (west) | 21–30 | Void Sentinel, Aether Wyrm, Ember Mech, and the world boss |
+
+**World boss: Aether Leviathan** — Lv 35, 12,000 HP, guards the Umbral Chasm. It stamps a 4.6-tile shockwave every few seconds and bites players in melee range. It respawns 180 seconds after death. The boss bar at the top of the HUD shows its health or the respawn countdown for everyone online.
+
+Monsters near the hub side of a zone are weaker; deeper monsters are stronger. Defeated monsters respawn near where they died. Dying costs 5% of your credits and returns you to Nexus Haven.
+
+## Art pipeline (Pixelforge)
+
+The generated PNGs in `public/assets/` and the fonts in `public/fonts/` are committed, so playing the game needs only Node.js. To regenerate the art:
+
+```bash
+git clone https://github.com/saldestechnology/pixelforge tools/pixelforge
+python3 -m venv .venv
+.venv/bin/pip install -e tools/pixelforge
+npm run forge
+```
+
+`npm run forge` runs, in order:
+
+| Script | Output |
+| --- | --- |
+| `tools/forge_tiles.py` | `public/assets/tiles.png` — 12 isometric ground tile types |
+| `tools/forge_heroes.py` | `public/assets/heroes.png` — 6 classes × 3 forms × 3 animation frames |
+| `tools/forge_monsters.py` | `public/assets/monsters.png` (9 monsters) and `public/assets/boss.png` (Aether Leviathan) |
+| `tools/forge_props.py` | `public/assets/props/*.png` — 13 pieces of scenery |
+
+`tools/art_common.py` holds the shared Pixelforge palette, materials and rendering helpers. The scripts were built against Pixelforge commit `f364063`.
+
+## Project layout
+
+```
+server.js             Authoritative server: Express static hosting, WebSocket gameplay, saves
+shared/game-data.js   Shared rules: classes, skills, map, zones, monsters, progression
+public/
+  index.html          App shell, HUD, modals
+  css/style.css       Sci-fantasy UI
+  css/fonts.css       Local font faces
+  js/main.js          Connection, input, state, skills, effects
+  js/render.js        Canvas renderer: world, sprites, effects, minimap
+  js/ui.js            HUD, creation screen, chat, tooltips, evolution UI
+  js/audio.js         Web Audio sound effects and ambient loop
+  assets/             Pixelforge-generated sprites and tiles
+  fonts/              Cinzel, Chakra Petch and Outfit web fonts
+tools/art_common.py   Pixelforge palette, materials and helpers
+tools/forge_*.py      Art generators
+docs/screenshots/     Images used in this README
+data/                 Runtime save file (git-ignored)
+```
+
+## Technical notes
+
+- The server owns all game state: movement and pathfinding, cooldowns, damage, monster AI, respawns, XP and saves, so a modified client cannot cheat the rules.
+- Snapshots go out every 150 ms. Inputs from the client are movement keys, move-to points, target commands and skill requests.
+- Party XP: players who damaged the same monster within the last 25 seconds share its XP, job XP and credits, with a 20% bonus when more than one player helped.
+- Chat is rate-limited, cut to 160 characters and cleaned of control characters before broadcast. Names must be 2–14 letters, numbers or underscores, and hero names are unique.
+
+## Testing notes
+
+The game was developed and checked in Chromium at 1024 × 693, plus one layout check at 390 × 844.
+
+- Played through the browser: character creation, movement, click-to-move, minimap travel, targeting, auto-attack, kills and level-ups, chat, field guide, sound toggle, flask, death and respawn, reload persistence, reconnect after a server restart, and Starweaver's skills.
+- Ascension to Tier II was done in the browser. Tier III was checked in the same flow with a temporary save at level 20, job level 10 and enough credits.
+- Multiplayer was checked with a scripted second WebSocket player: visibility, online count, chat, ally heal and disconnect.
+- The world boss was killed by a scripted test hero while the browser watched from the arena: boss bar updates, AOE shockwave, death message, rewards and respawn countdown were checked.
+- All effect styles were drawn in a render smoke test. The other five classes, their skills and their ascension screens were not played end to end.
+- Sound was not auditioned. The mobile layout fits, but the game has no touch controls.
+
+## Credits
+
+- [Pixelforge](https://github.com/saldestechnology/pixelforge) by saldestechnology — sprite, tile and prop generation.
+- Fonts: Cinzel, Chakra Petch and Outfit (SIL Open Font License).

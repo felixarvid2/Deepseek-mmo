@@ -1,0 +1,17 @@
+{
+  "name": "aetherfall-online",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aetherfall Online - an isometric sci-fantasy MMORPG for the browser, with art forged by pixelforge.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check shared/game-data.js && node --check public/js/main.js && node --check public/js/render.js && node --check public/js/ui.js && node --check public/js/audio.js",
+    "forge": ".venv/bin/python tools/forge_tiles.py && .venv/bin/python tools/forge_heroes.py && .venv/bin/python tools/forge_monsters.py && .venv/bin/python tools/forge_props.py"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

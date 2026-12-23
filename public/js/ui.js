@@ -1,0 +1,744 @@
+// AETHERFALL Online - DOM interface, HUD, creation screen, chat, modals
+import * as G from '/shared/game-data.js';
+
+const ROMAN = ['I', 'II', 'III'];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (v) => (Math.max(0, Math.min(1, v)) * 100).toFixed(2) + '%';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const $ = (id) => document.getElementById(id);
+
+function fmtTime(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+const icon = (name) => `<svg class="ico"><use href="#i-${name}"/></svg>`;
+
+export class UI {
+  constructor(state, audio, renderer) {
+    this.state = state; this.audio = audio; this.renderer = renderer;
+    this.heroImg = renderer.assets.heroes;
+    this.cb = {};
+    this.sprites = [];
+    this._cache = {}; this._slotState = []; this._tgtSig = null; this._bossSig = null;
+    this._zoneId = null; this._deadShown = false; this._miniAt = 0; this._ascAt = 0; this._ascSig = null;
+    this.ascendState = { allMet: false, near: false, canAscend: false, tier: 1 };
+    this.selectedCreateClass = G.CLASSES[0].id;
+    this.previewTier = 1;
+    this.createPending = false;
+    this.spritesSinceGc = 0;
+    this.el = {
+      loading: $('loading-screen'), loadingFill: $('loading-fill'), loadingText: $('loading-text'),
+      create: $('create-screen'), classGrid: $('class-grid'), preview: $('create-preview'),
+      previewCanvas: $('preview-canvas'), previewHalo: $('preview-halo'), previewTierLabel: $('preview-tier-label'),
+      previewName: $('preview-name'), previewTitle: $('preview-title'), previewLore: $('preview-lore'),
+      previewChain: $('preview-chain'), previewStats: $('preview-stats'), previewSkills: $('preview-skills'),
+      previewTiers: $('preview-tiers'), createName: $('create-name'), createSubmit: $('create-submit'), createError: $('create-error'),
+      hud: $('hud'), playerCard: $('player-card'), mePortrait: $('me-portrait'), meLevelBadge: $('me-level-badge'),
+      meName: $('me-name'), meJob: $('me-job'), meTitle: $('me-title'), hpFill: $('hp-fill'), hpText: $('hp-text'),
+      spFill: $('sp-fill'), spText: $('sp-text'), xpFill: $('xp-fill'), jxpFill: $('jxp-fill'),
+      meCredits: $('me-credits'), meFlasks: $('me-flasks'), ascend: $('ascend-panel'), ascendCount: $('ascend-count'),
+      ascendChain: $('ascend-chain'), ascendReqs: $('ascend-reqs'), ascendBtn: $('ascend-btn'),
+      bossBar: $('boss-bar'), bossName: $('boss-name'), bossSub: $('boss-sub'), bossFill: $('boss-fill'), bossText: $('boss-text'),
+      targetFrame: $('target-frame'), targetName: $('target-name'), targetLevel: $('target-level'),
+      targetFill: $('target-fill'), targetSub: $('target-sub'), targetText: $('target-text'), targetClear: $('target-clear'),
+      zonePill: document.querySelector('.zone-pill'), zoneDot: $('zone-dot'), zoneName: $('zone-name'), zoneSub: $('zone-sub'),
+      onlineCount: $('online-count'), minimap: $('minimap'), mapCoords: $('map-coords'),
+      btnSound: $('btn-sound'), btnChat: $('btn-chat'), btnHelp: $('btn-help'),
+      zoneBanner: $('zone-banner'), zoneBannerTitle: $('zone-banner-title'), zoneBannerSub: $('zone-banner-sub'),
+      toasts: $('toasts'), chatPanel: $('chat-panel'), chatMessages: $('chat-messages'), chatForm: $('chat-form'), chatInput: $('chat-input'),
+      contextHint: $('context-hint'), hotbar: $('hotbar'), slotBasic: $('slot-basic'), slotFlask: $('slot-flask'),
+      skillSlots: $('skill-slots'), flaskCount: $('flask-count'), flaskCd: $('flask-cd'),
+      deathOverlay: $('death-overlay'), respawnCount: $('respawn-count'),
+      evolveModal: $('evolve-modal'), evolveBody: $('evolve-body'), evolveActions: $('evolve-actions'),
+      helpModal: $('help-modal'), reconnect: $('reconnect-screen'), reconnectSub: $('reconnect-sub'),
+      tooltip: $('tooltip'), hurt: $('hurt-vignette'), flash: $('flash-layer'),
+    };
+    this.buildClassCards();
+    this.bindEvents();
+  }
+
+  // ------------------------------------------------------------------ sprite animation
+  registerCanvas(canvas, form, mode = 'walk', fps = 5, phase = Math.random() * 4) {
+    const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    const s = { canvas, ctx, form, mode, fps, phase };
+    this.sprites.push(s); this.drawSprite(s, performance.now());
+    return s;
+  }
+  drawSprite(s, now) {
+    const seq = s.mode === 'walk' ? [1, 0, 2, 0] : [0];
+    const frame = seq[Math.floor(now / 1000 * s.fps + s.phase) % seq.length];
+    s.ctx.clearRect(0, 0, 100, 100);
+    if (this.heroImg) s.ctx.drawImage(this.heroImg, s.form * 100, frame * 100, 100, 100, 0, 0, 100, 100);
+  }
+  tickSprites(now) {
+    for (const s of this.sprites) {
+      if (!s.canvas.isConnected || s.canvas.offsetParent === null) continue;
+      this.drawSprite(s, now);
+    }
+    if (++this.spritesSinceGc > 240) {
+      this.spritesSinceGc = 0;
+      this.sprites = this.sprites.filter((s) => s.canvas.isConnected || s === this.previewSprite || s === this.portraitSprite);
+    }
+  }
+
+  // ------------------------------------------------------------------ character creation
+  buildClassCards() {
+    this.el.classGrid.innerHTML = G.CLASSES.map((cls, i) => {
+      const dots = Array.from({ length: 3 }, (_, k) => `<i class="${k < cls.difficulty ? '' : 'off'}"></i>`).join('');
+      const diffWord = ['', 'Forgiving', 'Balanced', 'Demanding'][cls.difficulty];
+      return `<button type="button" class="class-card" data-class="${cls.id}" style="--accent:${cls.color}" aria-label="${esc(cls.name)} — ${esc(cls.role)}">
+        <div class="cc-top">
+          <canvas class="cc-sprite" width="100" height="100" data-cc-form="${i * 3}"></canvas>
+          <div class="cc-head">
+            <div class="cc-name">${esc(cls.name)}</div>
+            <div class="cc-role">${esc(cls.role)}</div>
+            <div class="cc-diff">${dots}<span>${diffWord}</span></div>
+          </div>
+        </div>
+        <p class="cc-blurb">${esc(cls.blurb)}</p>
+        <div class="cc-chain"><b>${esc(cls.tiers[0].name)}</b><span class="evo-arrow">→</span>${esc(cls.tiers[1].name)}<span class="evo-arrow">→</span>${esc(cls.tiers[2].name)}</div>
+      </button>`;
+    }).join('');
+    this.el.classGrid.querySelectorAll('canvas[data-cc-form]').forEach((c, i) => {
+      this.registerCanvas(c, Number(c.dataset.ccForm), 'walk', 4.5, i * 0.65);
+    });
+    this.previewSprite = this.registerCanvas(this.el.previewCanvas, 0, 'walk', 4.5, 0.3);
+    this.portraitSprite = this.registerCanvas(this.el.mePortrait, 0, 'idle', 1, 0);
+    this.tickSprites(performance.now());
+  }
+
+  bindEvents() {
+    this.el.classGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('.class-card'); if (!card) return;
+      this.selectCreateClass(card.dataset.class);
+    });
+    this.el.previewTiers.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-tier]'); if (!b) return;
+      this.previewTier = Number(b.dataset.tier); this.audio.uiClick(); this.refreshPreview();
+    });
+    const submit = () => this.submitCreate();
+    this.el.createSubmit.addEventListener('click', submit);
+    this.el.createName.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    this.el.createName.addEventListener('input', () => { this.el.createError.textContent = ''; });
+
+    this.el.ascendBtn.addEventListener('click', () => { this.audio.uiClick(); this.openEvolve(); });
+    this.el.targetClear.addEventListener('click', () => this.cb.onClearTarget && this.cb.onClearTarget());
+    this.el.slotBasic.addEventListener('click', () => this.cb.onBasic && this.cb.onBasic());
+    this.el.slotFlask.addEventListener('click', () => this.cb.onFlask && this.cb.onFlask());
+    this.el.slotBasic.addEventListener('mouseenter', () => this.showSlotTooltip('basic', this.el.slotBasic));
+    this.el.slotBasic.addEventListener('mouseleave', () => this.hideTooltip());
+    this.el.slotFlask.addEventListener('mouseenter', () => this.showSlotTooltip('flask', this.el.slotFlask));
+    this.el.slotFlask.addEventListener('mouseleave', () => this.hideTooltip());
+
+    this.el.chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = this.el.chatInput.value.trim();
+      if (!text) { this.el.chatInput.blur(); return; }
+      if (this.cb.onChat) this.cb.onChat(text);
+      this.el.chatInput.value = ''; this.el.chatInput.blur();
+    });
+    this.el.chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); this.el.chatInput.value = ''; this.el.chatInput.blur(); if (this.cb.onChatBlur) this.cb.onChatBlur(); }
+      e.stopPropagation();
+    });
+    this.el.btnChat.addEventListener('click', () => {
+      this.el.chatPanel.classList.toggle('collapsed');
+      if (!this.el.chatPanel.classList.contains('collapsed') && window.innerWidth < 900) this.el.chatInput.focus();
+    });
+    this.el.btnHelp.addEventListener('click', () => { this.audio.uiClick(); this.toggleHelp(); });
+    this.el.btnSound.addEventListener('click', () => this.cb.onToggleSound && this.cb.onToggleSound());
+
+    this.el.evolveModal.addEventListener('click', (e) => {
+      if (e.target === this.el.evolveModal) { this.closeModals(); return; }
+      const closer = e.target.closest('[data-close]'); if (closer) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act) return;
+      const action = act.dataset.action;
+      if (action === 'evolve') {
+        if (act.dataset.busy) return; act.dataset.busy = '1'; act.disabled = true;
+        this.audio.uiClick();
+        if (this.cb.onEvolve) this.cb.onEvolve();
+        setTimeout(() => { if (act.isConnected) { delete act.dataset.busy; act.disabled = false; } }, 800);
+      } else if (action === 'travel') {
+        this.audio.uiClick(); this.closeModals(); if (this.cb.onTravel) this.cb.onTravel();
+      }
+    });
+    this.el.helpModal.addEventListener('click', (e) => {
+      if (e.target === this.el.helpModal || e.target.closest('[data-close]')) this.closeModals();
+    });
+  }
+
+  selectCreateClass(id) {
+    if (!G.CLASS_BY_ID[id] || this.createPending) return;
+    this.selectedCreateClass = id; this.audio.uiClick();
+    this.refreshPreview();
+  }
+
+  refreshPreview() {
+    const cls = G.CLASS_BY_ID[this.selectedCreateClass] || G.CLASSES[0];
+    const ci = G.CLASSES.indexOf(cls), tier = this.previewTier;
+    const ti = cls.tiers[tier - 1];
+    const accent = cls.color;
+    this.el.preview.style.setProperty('--accent', accent);
+    const form = ci * 3 + (tier - 1);
+    if (this.previewSprite) { this.previewSprite.form = form; this.previewSprite.fps = tier === 3 ? 5.5 : 4.5; }
+    this.el.classGrid.querySelectorAll('.class-card').forEach((c) => c.classList.toggle('selected', c.dataset.class === cls.id));
+    this.el.previewTiers.querySelectorAll('button[data-tier]').forEach((b) => b.classList.toggle('active', Number(b.dataset.tier) === tier));
+    this.el.previewTierLabel.textContent = `TIER ${ROMAN[tier - 1]} · ${tier === 1 ? 'BASE CLASS' : tier === 2 ? 'EVOLVED CLASS' : 'ASCENDED CLASS'}`;
+    this.el.previewName.textContent = ti.name;
+    this.el.previewTitle.textContent = ti.title;
+    this.el.previewLore.textContent = `“${ti.lore}”`;
+    // chain
+    this.el.previewChain.innerHTML = cls.tiers.map((t, i) => {
+      const state = i < tier - 1 ? 'done' : i === tier - 1 ? 'active' : '';
+      const tag = i === 0 ? 'Base' : i === 1 ? 'Lv 8 · Job 5 · 150c' : 'Lv 20 · Job 10 · 500c';
+      return `<div class="chain-step ${state}"><span class="roman">${ROMAN[i]}</span><span class="cs-name">${esc(t.name)}</span><span class="cs-tag">${i < tier - 1 ? 'Passed' : i === tier - 1 ? 'Viewing' : tag}</span></div>`;
+    }).join('');
+    // stats
+    const statRows = [['maxHp', 'HP'], ['maxSp', 'SP'], ['atk', 'ATK'], ['def', 'DEF']];
+    const all = G.CLASSES.map((c) => G.deriveStats(c.id, tier, 1));
+    const maxOf = (key) => Math.max(...all.map((s) => s[key]));
+    const mine = G.deriveStats(cls.id, tier, 1);
+    this.el.previewStats.innerHTML = statRows.map(([key, label]) => {
+      const v = mine[key], mx = maxOf(key);
+      return `<div class="stat-row"><span>${label}</span><div class="stat-track"><div style="width:${clamp(v / mx, 0.15, 1) * 100}%"></div></div><b>${Math.round(v)}</b></div>`;
+    }).join('');
+    // skills
+    this.el.previewSkills.innerHTML = cls.skills.map((sk) => {
+      const locked = sk.unlockTier > tier - 1;
+      return `<div class="mini-skill ${locked ? 'locked' : ''}" title="${esc(sk.name)} — ${esc(sk.desc)}"><span class="ms-ico">${icon(sk.glyph)}</span><span class="ms-name">${esc(sk.name)}</span></div>`;
+    }).join('');
+  }
+
+  submitCreate() {
+    if (this.createPending) return;
+    const name = this.el.createName.value.trim();
+    const cls = this.selectedCreateClass;
+    if (!/^[A-Za-z0-9_]{2,14}$/.test(name)) {
+      this.el.createError.textContent = 'Names need 2–14 letters, numbers or underscores.'; this.audio.uiError(); this.el.createName.focus(); return;
+    }
+    this.createPending = true;
+    this.el.createSubmit.disabled = true; this.el.createName.disabled = true;
+    this.el.createSubmit.textContent = 'Forging your hero…';
+    this.el.createError.textContent = '';
+    this.audio.uiClick();
+    if (this.cb.onCreate) this.cb.onCreate(name, cls);
+  }
+  setCreateError(msg) {
+    this.createPending = false;
+    this.el.createSubmit.disabled = false; this.el.createName.disabled = false;
+    this.el.createSubmit.textContent = 'Enter Aetheria';
+    this.el.createError.textContent = msg || 'Something went wrong. Try again.';
+    this.audio.uiError();
+  }
+  resetCreateForm() {
+    this.createPending = false;
+    this.el.createSubmit.disabled = false; this.el.createName.disabled = false;
+    this.el.createSubmit.textContent = 'Enter Aetheria';
+    this.el.createError.textContent = '';
+  }
+
+  showCreate() {
+    this.el.loading.classList.add('hidden');
+    this.el.reconnect.classList.add('hidden');
+    this.el.hud.classList.add('hidden');
+    this.el.create.classList.remove('hidden');
+    this._zoneId = null; this._cache = {};
+    this.refreshPreview(); this.tickSprites(performance.now());
+    setTimeout(() => { if (this.el.create.offsetParent !== null && window.innerWidth > 900) this.el.createName.focus(); }, 80);
+  }
+
+  hideLoading() { this.el.loading.classList.add('hidden'); }
+  setLoading(p, label) {
+    this.el.loadingFill.style.width = Math.round(clamp(p, 0.03, 1) * 100) + '%';
+    if (label) this.el.loadingText.textContent = label;
+  }
+  setReconnect(on, sub) {
+    this.el.reconnect.classList.toggle('hidden', !on);
+    if (sub) this.el.reconnectSub.textContent = sub;
+  }
+
+  // ------------------------------------------------------------------ entering the world
+  enterGame(you) {
+    this.el.loading.classList.add('hidden'); this.el.create.classList.add('hidden'); this.el.reconnect.classList.add('hidden');
+    this.el.hud.classList.remove('hidden');
+    this.resetCreateForm();
+    this._cache = {}; this._tgtSig = null; this._bossSig = null; this._slotState = []; this._ascSig = null;
+    this._deadShown = false; this.el.deathOverlay.classList.add('hidden');
+    this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden'); this.el.tooltip.classList.add('hidden');
+    this.state.modal = null;
+    this.setupHero(you);
+    this.buildSkillSlots(you.cls);
+    this.applyZone(you.zone || 'hub', false);
+    setTimeout(() => this.showZoneBanner(you.zone || 'hub'), 420);
+    this._zoneId = you.zone || 'hub';
+    this.refreshAscend();
+    this.tickSprites(performance.now());
+  }
+
+  setupHero(you) {
+    const cls = G.CLASS_BY_ID[you.cls] || G.CLASSES[0];
+    const ci = G.CLASSES.indexOf(cls), form = ci * 3 + clamp(you.tier - 1, 0, 2);
+    this.el.playerCard.style.setProperty('--accent', cls.color);
+    if (this.portraitSprite) { this.portraitSprite.form = form; this.portraitSprite.mode = 'idle'; }
+    this.el.portraitRing && this.el.portraitRing.style.setProperty('--accent', cls.color);
+  }
+
+  buildSkillSlots(clsId) {
+    const cls = G.CLASS_BY_ID[clsId] || G.CLASSES[0];
+    this.el.skillSlots.innerHTML = '';
+    this.slotEls = cls.skills.map((sk, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'slot skill-slot'; b.dataset.slot = String(idx + 1);
+      b.style.setProperty('--slot-color', idx === 2 ? cls.color2 : cls.color);
+      b.setAttribute('aria-label', sk.name);
+      b.innerHTML = `<span class="slot-key">${idx + 1}</span><span class="slot-ico">${icon(sk.glyph)}</span><span class="slot-name">${esc(sk.name)}</span><span class="slot-cost">${sk.mana}</span><span class="slot-cd"></span><span class="lock-note"></span>`;
+      b.addEventListener('click', () => this.cb.onSlot && this.cb.onSlot(idx + 1));
+      b.addEventListener('mouseenter', () => this.showSlotTooltip(idx + 1, b));
+      b.addEventListener('mouseleave', () => this.hideTooltip());
+      b.addEventListener('focus', () => this.showSlotTooltip(idx + 1, b));
+      b.addEventListener('blur', () => this.hideTooltip());
+      this.el.skillSlots.appendChild(b);
+      return b;
+    });
+  }
+
+  // ------------------------------------------------------------------ tooltips
+  hideTooltip() { this.el.tooltip.classList.add('hidden'); }
+  showSlotTooltip(which, anchor) {
+    const st = this.state, me = st.me; if (!me) return;
+    const cls = G.CLASS_BY_ID[me.cls] || G.CLASSES[0];
+    let html = '', name = '';
+    if (which === 'basic') {
+      name = cls.basicName;
+      html = `<b>${esc(cls.basicName)}</b><span class="tip-sub">Basic attack · Space / Left click a foe</span>Free, steady damage. Your hero walks into range and keeps attacking.${cls.basicStyle === 'slash' ? ' Melee range.' : ' Ranged.'}<span class="tip-stat">Range ${cls.range} tiles · Cooldown 0.82s</span>`;
+    } else if (which === 'flask') {
+      name = 'Aether Flask';
+      html = `<b>Aether Flask</b><span class="tip-sub">R · ${me.flasks} in pack</span>Restores 40% HP and 15% SP. When your pack is empty, drinking buys a refill for 30 credits.<span class="tip-stat">Cooldown 10s · Refill 30 credits</span>`;
+    } else {
+      const sk = cls.skills[which - 1]; if (!sk) return;
+      const locked = sk.unlockTier > me.tier - 1;
+      name = sk.name;
+      html = `<b>${esc(sk.name)}</b><span class="tip-sub">${locked ? 'Locked' : 'Skill'} · ${ROMAN[sk.unlockTier]} ${esc(cls.tiers[sk.unlockTier].name)}</span>${esc(sk.desc)}<span class="tip-stat">Aether ${sk.mana} · Cooldown ${sk.cooldown}s${sk.range ? ' · Range ' + sk.range : ''}${sk.radius && sk.style !== 'dash' ? ' · Area ' + sk.radius : ''}${sk.shieldPct ? ' · Shield ' + Math.round(sk.shieldPct * 100) + '%' : ''}${sk.healPct ? ' · Heal ' + Math.round(sk.healPct * 100) + '%' : ''}</span>`;
+      if (locked) html += `<span class="tip-stat tip-warn">Unlocks as ${esc(cls.tiers[sk.unlockTier].name)} (Tier ${ROMAN[sk.unlockTier]}).</span>`;
+    }
+    const tip = this.el.tooltip;
+    tip.innerHTML = html; tip.classList.remove('hidden');
+    const r = anchor.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = clamp(r.left + r.width / 2 - tw / 2, 8, window.innerWidth - tw - 8);
+    let top = r.top - th - 10;
+    if (top < 8) top = r.bottom + 10;
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+
+  // ------------------------------------------------------------------ canvas hover tooltips
+  positionTooltip(cx, cy) {
+    const tip = this.el.tooltip, tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = cx + 18, y = cy + 16;
+    if (x + tw > window.innerWidth - 8) x = cx - tw - 16;
+    if (y + th > window.innerHeight - 8) y = cy - th - 14;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+  }
+  moveTooltip(cx, cy) { const tip = this.el.tooltip; if (!tip.classList.contains('hidden')) this.positionTooltip(cx, cy); }
+  showMonsterTooltip(m, cx, cy) {
+    const def = G.MONSTERS[m.k]; if (!def) return;
+    const zone = G.ZONE_BY_ID[G.zoneAt(m.x, m.y)];
+    const tip = this.el.tooltip;
+    const pctHp = Math.max(0, Math.round(m.h / Math.max(1, m.m) * 100));
+    tip.innerHTML = `<b>${esc(def.name)}</b><span class="tip-sub">${def.boss ? 'World Boss' : 'Monster'} · Lv ${def.level}${zone ? ' · ' + esc(zone.name) : ''}</span>${esc(def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
+    tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
+  }
+  showNpcTooltip(n, cx, cy) {
+    const tip = this.el.tooltip;
+    let extra = '';
+    const me = this.state.me;
+    if (n.role === 'evolve') {
+      const local = this.localPos();
+      const near = Math.hypot(local.x - n.x, local.y - n.y) <= 5.2;
+      extra = me && me.tier >= 3 ? '<span class="tip-stat">You have reached your final form.</span>' : near ? '<span class="tip-stat tip-warn">Click or press E to talk about ascension</span>' : '<span class="tip-stat tip-warn">Click to walk over and talk</span>';
+    } else extra = '<span class="tip-stat tip-warn">Click to talk</span>';
+    tip.innerHTML = `<b>${esc(n.name)}</b><span class="tip-sub" style="color:${n.color}">${esc(n.title)}</span>${esc(n.line)}${extra}`;
+    tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
+  }
+
+  // ------------------------------------------------------------------ toasts, banner, flashes
+  celebrate(title, sub) {
+    clearTimeout(this._zbTimer); clearTimeout(this._zbShowTimer);
+    this.el.zoneBannerTitle.textContent = title;
+    this.el.zoneBannerSub.textContent = sub || 'ASCENSION COMPLETE';
+    this.el.zoneBanner.classList.add('show');
+    this._zbTimer = setTimeout(() => this.el.zoneBanner.classList.remove('show'), 3900);
+  }
+  toast(text, kind = 'info', dur = 3800) {
+    const t = document.createElement('div');
+    t.className = 'toast ' + kind; t.textContent = text;
+    this.el.toasts.appendChild(t);
+    while (this.el.toasts.children.length > 5) this.el.toasts.removeChild(this.el.toasts.firstChild);
+    this.audio.toast(kind);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, kind === 'levelup' ? Math.max(dur, 5200) : dur);
+  }
+  applyZone(zid, show = true) {
+    const z = G.ZONE_BY_ID[zid] || G.ZONES[0];
+    this.el.zonePill.style.setProperty('--zone-color', z.color);
+    this.el.zoneName.textContent = z.name;
+    this.el.zoneSub.textContent = z.level === 'Safe' ? z.subtitle : `${z.subtitle} · ${z.level}`;
+    if (show) this.showZoneBanner(zid);
+  }
+  showZoneBanner(zid, delay = 0) {
+    const z = G.ZONE_BY_ID[zid] || G.ZONES[0];
+    clearTimeout(this._zbTimer); clearTimeout(this._zbShowTimer);
+    this._zbShowTimer = setTimeout(() => {
+      this.el.zoneBannerTitle.textContent = z.name;
+      this.el.zoneBannerSub.textContent = z.level === 'Safe' ? z.subtitle : `${z.subtitle} · ${z.level}`;
+      this.el.zoneBanner.classList.add('show');
+      this._zbTimer = setTimeout(() => this.el.zoneBanner.classList.remove('show'), 2800);
+    }, delay);
+  }
+  hurt(intensity = 1) {
+    const v = clamp(0.35 + intensity * 0.03, 0.3, 0.85);
+    this.el.hurt.style.opacity = String(v);
+    clearTimeout(this._hurtTimer);
+    this._hurtTimer = setTimeout(() => { this.el.hurt.style.opacity = '0'; }, 90);
+  }
+  flash(color = 'rgba(255,245,210,0.65)') {
+    const f = this.el.flash; f.style.transition = 'none';
+    f.style.background = `radial-gradient(circle at center, ${color}, transparent 65%)`;
+    f.style.opacity = '1';
+    requestAnimationFrame(() => { f.style.transition = 'opacity 0.55s ease'; f.style.opacity = '0'; });
+  }
+
+  // ------------------------------------------------------------------ chat
+  addChat(msg, scroll = true) {
+    const box = this.el.chatMessages;
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 70;
+    const div = document.createElement('div');
+    if (msg.system) {
+      div.className = 'chat-msg system';
+      div.innerHTML = `<span class="sys-mark">✦</span>${esc(msg.text)}`;
+    } else {
+      const cls = G.CLASS_BY_ID[msg.cls] || G.CLASSES[0];
+      const mine = this.state.me && msg.from === this.state.me.id;
+      div.className = 'chat-msg' + (mine ? ' self' : '');
+      div.innerHTML = `<span class="who" style="color:${cls.color}">${esc(msg.name)}</span><span>${esc(msg.text)}</span>`;
+    }
+    box.appendChild(div);
+    while (box.children.length > 70) box.removeChild(box.firstChild);
+    if (scroll && (nearBottom || (msg.from && this.state.me && msg.from === this.state.me.id))) box.scrollTop = box.scrollHeight;
+  }
+  renderChatHistory(list) {
+    const box = this.el.chatMessages; box.innerHTML = '';
+    for (const m of list || []) this.addChat(m, false);
+    box.scrollTop = box.scrollHeight;
+  }
+  toggleChat(open) {
+    const panel = this.el.chatPanel;
+    const collapsed = panel.classList.contains('collapsed');
+    const shouldOpen = open === undefined ? collapsed : open;
+    panel.classList.toggle('collapsed', !shouldOpen);
+    if (shouldOpen) { this.el.chatInput.focus(); return true; }
+    this.el.chatInput.blur(); return false;
+  }
+  setSound(on) {
+    this.el.btnSound.querySelector('use').setAttribute('href', on ? '#i-sound' : '#i-mute');
+    this.el.btnSound.classList.toggle('off', !on);
+  }
+
+  // ------------------------------------------------------------------ modals
+  openModal(name) {
+    this.closeModals(false);
+    this.state.modal = name;
+    if (name === 'evolve') this.el.evolveModal.classList.remove('hidden');
+    else if (name === 'help') this.el.helpModal.classList.remove('hidden');
+  }
+  closeModals(clearState = true) {
+    this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden');
+    if (clearState) this.state.modal = null;
+    this.hideTooltip();
+  }
+  toggleHelp() { if (this.state.modal === 'help') this.closeModals(); else this.openModal('help'); }
+
+  openEvolve() {
+    const me = this.state.me; if (!me || me.dead) return;
+    this.openModal('evolve');
+    this.renderEvolveModal();
+  }
+
+  localPos() {
+    const st = this.state, me = st.me; if (!me) return { x: 0, y: 0 };
+    const p = st.players && st.players.get(me.id);
+    return p ? { x: p.x, y: p.y } : { x: me.x, y: me.y };
+  }
+  ascendInfo() {
+    const me = this.state.me; if (!me) return null;
+    const cls = G.CLASS_BY_ID[me.cls] || G.CLASSES[0];
+    const tier = me.tier, pos = this.localPos();
+    const near = Math.hypot(pos.x - G.EVOLVE_NPC.x, pos.y - G.EVOLVE_NPC.y) <= 5.2;
+    if (tier >= 3) return { me, cls, tier, near, allMet: true, canAscend: false, req: null, next: null };
+    const req = G.PROGRESSION.evolveReqs[tier];
+    const allMet = me.level >= req.level && me.jobLevel >= req.job && me.credits >= req.credits;
+    return { me, cls, tier, near, allMet, canAscend: allMet && near, req, next: cls.tiers[tier] };
+  }
+
+  refreshAscend() {
+    const info = this.ascendInfo(); if (!info) return;
+    const { me, cls, tier, near, allMet, req, next } = info;
+    this.ascendState = { allMet, near, canAscend: allMet && near, tier };
+    this.el.ascendCount.textContent = `${ROMAN[tier - 1]} / III`;
+    this.el.ascendChain.innerHTML = cls.tiers.map((t, i) =>
+      `<span class="ac-step ${i < tier - 1 ? 'done' : i === tier - 1 ? 'active' : ''}">${ROMAN[i]} · ${esc(t.name)}</span>`
+    ).join('<span class="ac-arrow">→</span>');
+    if (tier >= 3) {
+      this.el.ascendReqs.innerHTML = `<div class="req-row met"><span class="req-mark">✓</span>Final form achieved<span class="req-val req-sub">Ascended</span></div>`;
+      this.el.ascendBtn.classList.remove('ready'); this.el.ascendBtn.disabled = true;
+      this.el.ascendBtn.innerHTML = `${icon('crown')}<span>Ascended — Final Form</span>`;
+      return;
+    }
+    const row = (label, met, val) => `<div class="req-row ${met ? 'met' : ''}"><span class="req-mark">${met ? '✓' : ''}</span>${label}<span class="req-val">${val}</span></div>`;
+    this.el.ascendReqs.innerHTML =
+      row('Level', me.level >= req.level, `${me.level} / ${req.level}`) +
+      row('Job level', me.jobLevel >= req.job, `${me.jobLevel} / ${req.job}`) +
+      row('Credits', me.credits >= req.credits, `${me.credits} / ${req.credits}`) +
+      `<div class="req-row ${near ? 'met' : ''}"><span class="req-mark">${near ? '✓' : ''}</span>Fate Weaver Lyra<span class="req-val req-sub">${near ? 'Beside you' : 'Nexus Haven'}</span></div>`;
+    this.el.ascendBtn.disabled = false;
+    if (allMet && near) {
+      this.el.ascendBtn.classList.add('ready');
+      this.el.ascendBtn.innerHTML = `${icon('crown')}<span>Ascend to ${esc(next.name)}</span><kbd>E</kbd>`;
+    } else if (allMet) {
+      this.el.ascendBtn.classList.remove('ready');
+      this.el.ascendBtn.innerHTML = `${icon('crown')}<span>Meet Lyra in Nexus Haven</span><kbd>E</kbd>`;
+    } else {
+      this.el.ascendBtn.classList.remove('ready');
+      this.el.ascendBtn.innerHTML = `${icon('crown')}<span>Ascend to ${esc(next.name)}</span><kbd>E</kbd>`;
+    }
+  }
+
+  renderEvolveModal() {
+    const st = this.state, me = st.me; if (!me) return;
+    const info = this.ascendInfo(); if (!info) return;
+    const { cls, tier, near, allMet, req, next } = info;
+    const ci = G.CLASSES.indexOf(cls);
+    const cur = cls.tiers[tier - 1];
+    const card = this.el.evolveModal.querySelector('.modal-card');
+    card.style.setProperty('--accent', cls.color);
+    const formHtml = (ti, t, clsName, form, extraClass, former) => `<div class="evo-form ${extraClass}" style="--accent:${cls.color}">
+        <div class="ef-former">${former}</div>
+        <canvas width="100" height="100" data-evo-form="${form}"></canvas>
+        <div class="ef-tier">Tier ${ROMAN[t - 1]} · ${esc(clsName)}</div>
+        <div class="ef-name">${esc(ti.name)}</div>
+        <div class="ef-title">${esc(ti.title)}</div>
+      </div>`;
+    const chain = cls.tiers.map((t, i) => {
+      const cls2 = i < tier - 1 ? 'done' : i === tier - 1 ? 'active' : (i === tier ? 'next' : '');
+      return `<span class="ec-step ${cls2}">${ROMAN[i]} · ${esc(t.name)}</span>`;
+    }).join('<span class="ec-arrow">›</span>');
+
+    if (tier >= 3) {
+      this.el.evolveBody.innerHTML = `
+        <div class="evo-duel" style="grid-template-columns:1fr">
+          ${formHtml(cur, 3, 'Ascended', ci * 3 + 2, 'final', 'Final form')}
+        </div>
+        <div class="evo-chain">${chain}</div>
+        <div class="evo-new" style="--accent:${cls.color}">${icon('crown')}<div><b>You stand at the summit of your path.</b> ${esc(me.name)} has become ${esc(cur.name)}, ${esc(cur.title)}. Fate Weaver Lyra smiles: “There are other stories to write, wayfarer.”</div></div>`;
+      this.el.evolveActions.innerHTML = `<span class="evo-note ok">No further ascension exists for this class.</span><button class="btn gold" data-close="evolve">Keep playing</button>`;
+    } else {
+      const curOkClass = 'current';
+      const nextSkill = cls.skills.find((s) => s.unlockTier === tier) || cls.skills[cls.skills.length - 1];
+      const reqCard = (label, met, val, sub) => `<div class="evo-req ${met ? 'met' : ''}"><span class="er-label">${label}</span><span class="er-val">${val}</span>${sub || ''}</div>`;
+      this.el.evolveBody.innerHTML = `
+        <div class="evo-duel">
+          ${formHtml(cur, tier, tier === 1 ? 'Base' : 'Evolved', ci * 3 + tier - 1, curOkClass, 'Current form')}
+          <div class="evo-arrow">⟶</div>
+          ${formHtml(next, tier + 1, 'Evolution', ci * 3 + tier, 'next', 'Next form')}
+        </div>
+        <div class="evo-chain">${chain}</div>
+        <div class="evo-section-label">Requirements for ascension</div>
+        <div class="evo-reqs">
+          ${reqCard('Hero level', me.level >= req.level, `${me.level} <small>/ ${req.level}</small>`)}
+          ${reqCard('Job level', me.jobLevel >= req.job, `${me.jobLevel} <small>/ ${req.job}</small>`)}
+          ${reqCard('Credits', me.credits >= req.credits, `${me.credits} <small>/ ${req.credits}</small>`)}
+        </div>
+        <div class="evo-new" style="--accent:${cls.color}">${icon(nextSkill.glyph)}<div><b>${esc(nextSkill.name)}</b> unlocks with this form — ${esc(nextSkill.desc)} <span style="color:#8fe6ff">(Aether ${nextSkill.mana}, cooldown ${nextSkill.cooldown}s)</span></div></div>`;
+      let note = '', actions = '';
+      if (!allMet) {
+        note = `<span class="evo-note">${esc(me.name)}, you are not ready yet. Grow stronger and return to Lyra.</span>`;
+        actions = `${note}<button class="btn ghost" data-close="evolve">Close</button>`;
+      } else if (!near) {
+        note = `<span class="evo-note ok">You meet every requirement. Go to Fate Weaver Lyra in Nexus Haven (gold ✦ on your map).</span>`;
+        actions = `${note}<button class="btn ghost" data-close="evolve">Not yet</button><button class="btn gold" data-action="travel">Walk to Lyra</button>`;
+      } else {
+        note = `<span class="evo-note ok">Lyra holds out her hand: “Ready to become ${esc(next.name)}?”</span>`;
+        actions = `${note}<button class="btn ghost" data-close="evolve">Not yet</button><button class="btn gold" data-action="evolve">${icon('crown')} Ascend to ${esc(next.name)}</button>`;
+      }
+      this.el.evolveActions.innerHTML = actions;
+    }
+    this.el.evolveBody.querySelectorAll('canvas[data-evo-form]').forEach((c, i) => {
+      this.registerCanvas(c, Number(c.dataset.evoForm), 'walk', 5, i * 0.9);
+    });
+  }
+
+  // ------------------------------------------------------------------ per-frame HUD
+  set(key, val, fn) { if (this._cache[key] !== val) { this._cache[key] = val; fn(val); } }
+
+  tick(now, renderer) {
+    this.tickSprites(now);
+    const st = this.state, me = st.me;
+    if (!st.joined || !me) return;
+    this.tickHud(now, st.now());
+    if (renderer && now - this._miniAt > 100) { this._miniAt = now; renderer.drawMinimap(this.el.minimap, st); }
+  }
+
+  tickHud(now, serverNow) {
+    const st = this.state, me = st.me, el = this.el;
+    const cls = G.CLASS_BY_ID[me.cls] || G.CLASSES[0];
+    // portrait / identity
+    const form = G.CLASSES.indexOf(cls) * 3 + clamp(me.tier - 1, 0, 2);
+    if (this.portraitSprite && this.portraitSprite.form !== form) {
+      this.portraitSprite.form = form; this.el.playerCard.style.setProperty('--accent', cls.color);
+    }
+    this.set('name', me.name, (v) => { el.meName.textContent = v; });
+    this.set('lvl', String(me.level), (v) => { el.meLevelBadge.textContent = v; });
+    this.set('job', 'JOB ' + me.jobLevel + '/' + G.PROGRESSION.maxJob, (v) => { el.meJob.textContent = v; });
+    this.set('class', me.tierName + '|' + me.tierTitle, () => { el.meTitle.textContent = `${me.tierName} · ${me.tierTitle}`; });
+    // bars
+    this.set('hp', me.hp + '/' + me.maxHp, () => {
+      el.hpFill.style.width = pct(me.hp / Math.max(1, me.maxHp));
+      el.hpText.textContent = `${Math.round(me.hp)} / ${me.maxHp}`;
+    });
+    this.set('sp', me.sp + '/' + me.maxSp, () => {
+      el.spFill.style.width = pct(me.sp / Math.max(1, me.maxSp));
+      el.spText.textContent = `${Math.round(me.sp)} / ${me.maxSp}`;
+    });
+    const xpP = me.xpNext > 0 ? me.xp / me.xpNext : 1;
+    this.set('xp', me.xp + '/' + me.xpNext, () => { el.xpFill.style.width = pct(xpP); el.xpFill.title = `Experience ${me.xp} / ${me.xpNext || 'MAX'}`; });
+    const jpP = me.jobXpNext > 0 ? me.jobXp / me.jobXpNext : 1;
+    this.set('jxp', me.jobXp + '/' + me.jobXpNext, () => { el.jxpFill.style.width = pct(jpP); el.jxpFill.title = `Job experience ${me.jobXp} / ${me.jobXpNext || 'MAX'}`; });
+    this.set('credits', String(me.credits), (v) => { el.meCredits.textContent = v; });
+    this.set('flasks', String(me.flasks), (v) => { el.meFlasks.textContent = v; el.flaskCount.textContent = v; });
+    this.set('online', String(st.online || 1), (v) => { el.onlineCount.textContent = v; });
+
+    // hotbar
+    const pending = st.pendingSkill;
+    for (let i = 0; i < 4; i++) {
+      const btn = this.slotEls && this.slotEls[i]; if (!btn) continue;
+      const sk = cls.skills[i]; if (!sk) continue;
+      const s = this._slotState[i] || (this._slotState[i] = {});
+      const locked = sk.unlockTier > me.tier - 1;
+      const rem = Math.max(0, (me.cd[i + 1] || 0) - serverNow);
+      const cooling = !locked && rem > 0;
+      const cdText = cooling ? String(Math.ceil(rem / 1000)) : '';
+      const isPending = !locked && pending && pending.slot === i + 1 && pending.targetId === st.targetId;
+      const noSp = me.sp < sk.mana;
+      const lockText = `Tier ${ROMAN[sk.unlockTier]}`;
+      if (s.locked !== locked) { s.locked = locked; btn.classList.toggle('locked', locked); }
+      if (s.cooling !== cooling) { s.cooling = cooling; btn.classList.toggle('cooling', cooling); }
+      if (s.cd !== cdText) { s.cd = cdText; const c = btn.querySelector('.slot-cd'); if (c) c.textContent = cdText; }
+      if (s.pending !== isPending) { s.pending = isPending; btn.classList.toggle('pending', isPending); }
+      if (s.noSp !== noSp) { s.noSp = noSp; btn.classList.toggle('no-sp', noSp); }
+      if (s.lockText !== lockText) { s.lockText = lockText; const n = btn.querySelector('.lock-note'); if (n) n.textContent = lockText; }
+    }
+    // basic + flask
+    const remBasic = Math.max(0, (me.cd[0] || 0) - serverNow);
+    this.set('basicCool', remBasic > 0 ? '1' : '0', () => el.slotBasic.classList.toggle('cooling', remBasic > 0));
+    const remFlask = Math.max(0, (me.flaskReadyAt || 0) - serverNow);
+    const flaskCooling = remFlask > 0;
+    const flaskText = flaskCooling ? (remFlask >= 10000 ? String(Math.ceil(remFlask / 1000)) : (remFlask / 1000).toFixed(1)) : '';
+    this.set('flaskCool', flaskCooling ? flaskText : '', () => {
+      el.slotFlask.classList.toggle('cooling', flaskCooling);
+      el.flaskCd.textContent = flaskText;
+    });
+
+    // target frame
+    const id = st.targetId;
+    const m = id && st.monsters ? st.monsters.get(id) : null;
+    if (!m) {
+      if (!el.targetFrame.classList.contains('hidden')) el.targetFrame.classList.add('hidden');
+      this._tgtSig = null;
+    } else {
+      el.targetFrame.classList.remove('hidden');
+      const def = G.MONSTERS[m.k] || {};
+      const zone = G.ZONE_BY_ID[G.zoneAt(m.x, m.y)];
+      const sig = `${id}|${m.h}|${m.m}`;
+      if (this._tgtSig !== sig) {
+        this._tgtSig = sig;
+        el.targetName.textContent = def.name || m.k;
+        el.targetLevel.textContent = `Lv ${def.level || '?'}${def.boss ? ' · Boss' : ''}`;
+        el.targetFill.style.width = pct(m.h / Math.max(1, m.m));
+        el.targetText.textContent = `${m.h} / ${m.m}`;
+        el.targetSub.textContent = zone ? zone.name : '';
+      }
+    }
+
+    // boss bar
+    const b = st.boss;
+    if (!b) { if (!el.bossBar.classList.contains('hidden')) el.bossBar.classList.add('hidden'); }
+    else {
+      el.bossBar.classList.remove('hidden');
+      let sig, fillP, label;
+      if (!b.alive) {
+        const rem = Math.max(0, (b.respawnAt || 0) - serverNow);
+        sig = 'd' + Math.ceil(rem / 1000);
+        fillP = pct(1 - rem / G.BOSS.respawnMs);
+        label = `Returns in ${fmtTime(rem)}`;
+      } else {
+        sig = 'a' + b.hp + '/' + b.maxHp;
+        fillP = pct(b.hp / Math.max(1, b.maxHp));
+        label = `${Math.round(b.hp)} / ${b.maxHp}  ·  ${Math.round(b.hp / Math.max(1, b.maxHp) * 100)}%`;
+      }
+      if (this._bossSig !== sig) {
+        this._bossSig = sig;
+        el.bossBar.classList.toggle('dead', !b.alive);
+        el.bossFill.style.width = fillP;
+        el.bossText.textContent = label;
+      }
+      const sub = `Umbral Chasm · Lv ${G.MONSTERS[G.BOSS.type].level}`;
+      if (el.bossSub.textContent !== sub) el.bossSub.textContent = sub;
+    }
+
+    // zone + minimap caption + ascension + context hints (throttled)
+    const local = st.players && st.players.get(me.id);
+    if (local) {
+      const zid = G.zoneAt(local.x, local.y);
+      if (zid !== this._zoneId) { this._zoneId = zid; this.applyZone(zid, true); this.audio.tone(660, 0.18, 'sine', 0.06, 880); }
+      if (now - this._ascAt > 160) {
+        this._ascAt = now;
+        const cx = Math.round(local.x), cy = Math.round(local.y);
+        const coordSig = cx + ',' + cy;
+        if (this._coordSig !== coordSig) { this._coordSig = coordSig; el.mapCoords.textContent = `${cx}, ${cy}`; }
+        // ascension refresh
+        const info = this.ascendInfo();
+        if (info) {
+          const sig = `${info.tier}|${me.level}|${me.jobLevel}|${me.credits}|${info.near ? 1 : 0}`;
+          if (sig !== this._ascSig) { this._ascSig = sig; this.refreshAscend(); if (st.modal === 'evolve') this.renderEvolveModal(); }
+        }
+      }
+    }
+    const nearEvolve = this.ascendState.near, canAsc = this.ascendState.canAscend, tier = me.tier;
+    let ctxHtml = '';
+    if (!me.dead) {
+      if (pending && !canAsc) ctxHtml = '';
+      if (nearEvolve && tier < 3) {
+        ctxHtml = canAsc
+          ? `${icon('crown')}<b>E</b> — Ascend with Fate Weaver Lyra`
+          : `${icon('mark')}<b>E</b> — Speak with Fate Weaver Lyra`;
+      } else if (st.hoverNpc === G.NPCS[1].id) {
+        ctxHtml = `${icon('mark')}Click — Ask Gatekeeper Orin about the roads`;
+      }
+    }
+    this.set('ctx', ctxHtml, (v) => {
+      el.contextHint.innerHTML = v;
+      el.contextHint.classList.toggle('hidden', !v);
+    });
+
+    // death overlay
+    const dead = !!me.dead;
+    if (dead !== this._deadShown) {
+      this._deadShown = dead;
+      el.deathOverlay.classList.toggle('hidden', !dead);
+      if (dead) { el.contextHint.classList.add('hidden'); this.hideTooltip(); }
+    }
+    if (dead) {
+      const rem = Math.max(0, (me.respawnAt || 0) - serverNow);
+      const sec = Math.ceil(rem / 1000);
+      this.set('respawn', String(sec), (v) => { el.respawnCount.textContent = v; });
+    }
+  }
+}

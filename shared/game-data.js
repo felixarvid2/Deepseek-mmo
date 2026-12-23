@@ -1,0 +1,523 @@
+// AETHERFALL Online - shared game rules, classes, monsters and world map.
+// Imported by both the Node server (authoritative) and the browser client (UI/render).
+
+export const GAME_NAME = 'Aetherfall Online';
+
+export const WORLD = {
+  size: 90,
+  hub: { x: 45, y: 45, r: 12.5 },
+  spawn: { x: 45, y: 41.5 },
+  tileW: 64,
+  tileH: 32,
+  bossHome: { x: 22, y: 62 },
+};
+
+export const TILE_ORDER = [
+  'grass', 'moss', 'flower', 'path', 'plaza', 'deck',
+  'water', 'ash', 'lava', 'void', 'rune', 'stone',
+];
+const TILE_INDEX = Object.fromEntries(TILE_ORDER.map((name, i) => [name, i]));
+
+export const PROGRESSION = {
+  maxLevel: 40,
+  maxJob: 20,
+  startCredits: 120,
+  flaskHeal: 0.4,
+  flaskRestore: 0.15,
+  flaskCooldown: 10000,
+  flaskRefillCost: 30,
+  flaskStart: 5,
+  flaskMax: 7,
+  // To reach tier index 2 or 3 (0-based) you must meet all three requirements.
+  evolveReqs: [
+    { level: 1, job: 1, credits: 0 },
+    { level: 8, job: 5, credits: 150 },
+    { level: 20, job: 10, credits: 500 },
+  ],
+  deathRespawnMs: 2800,
+  deathCreditLoss: 0.05,
+};
+
+export function xpToNext(level) {
+  if (level >= PROGRESSION.maxLevel) return 0;
+  return Math.round(40 + (level - 1) * 22 + Math.pow(level - 1, 1.3) * 5);
+}
+
+export function jobXpToNext(job) {
+  if (job >= PROGRESSION.maxJob) return 0;
+  return Math.round(30 + (job - 1) * 22);
+}
+
+export const TIER_MULT = {
+  hp: [1, 1.28, 1.68],
+  sp: [1, 1.2, 1.45],
+  atk: [1, 1.25, 1.58],
+  def: [1, 1.22, 1.5],
+};
+
+export const CLASSES = [
+  {
+    id: 'vanguard', name: 'Vanguard', role: 'Blade & Bulwark', difficulty: 2,
+    color: '#ffd36e', color2: '#5ad9ff',
+    blurb: 'A star-forged knight who holds the line with blade and aether shield.',
+    basicName: 'Sunder Steel', range: 1.95, speed: 4.15, basicStyle: 'slash',
+    base: { hp: 190, hpGrow: 24, sp: 62, spGrow: 5.5, atk: 17, atkGrow: 2.65, def: 9, defGrow: 1.25 },
+    tiers: [
+      { name: 'Vanguard', title: 'Frontline Sellsword', lore: 'Sworn to the Waygate, trained in steel and starlight.' },
+      { name: 'Riftblade', title: 'Dimensional Duelist', lore: 'Cuts rifts in the air and steps through them to strike.' },
+      { name: 'Astral Paladin', title: 'Shield of Constellations', lore: 'A radiant bulwark whose oath bends starlight into armor.' },
+    ],
+    skills: [
+      { id: 'rend', name: 'Rend Slash', glyph: 'blade', unlockTier: 0, target: 'enemy', range: 2.3, radius: 0, mult: 1.55, cooldown: 3.0, mana: 14, style: 'slash', desc: 'A heavy overhead cut that cleaves one foe.' },
+      { id: 'guard', name: 'Guard Pulse', glyph: 'shield', unlockTier: 0, target: 'none', radius: 2.7, mult: 1.0, shieldPct: 0.18, cooldown: 8, mana: 22, style: 'cleave', desc: 'Sweep all nearby foes and raise a brief aether ward.' },
+      { id: 'riftcharge', name: 'Rift Charge', glyph: 'dash', unlockTier: 1, target: 'enemy', range: 7.5, radius: 1.3, mult: 2.1, cooldown: 9, mana: 28, style: 'dash', desc: 'Blink to a foe in a streak of light and shatter the ground.' },
+      { id: 'judgement', name: 'Judgement Star', glyph: 'star', unlockTier: 2, target: 'enemy', range: 6.5, radius: 4.2, mult: 2.9, cooldown: 16, mana: 55, style: 'judgement', desc: 'Call a falling star onto your target, scorching everything nearby.' },
+    ],
+  },
+  {
+    id: 'gearmancer', name: 'Gearmancer', role: 'Arcane Engineer', difficulty: 2,
+    color: '#ffb25e', color2: '#61e8ff',
+    blurb: 'A brass-and-plasma inventor with a wrench staff and loyal hover drones.',
+    basicName: 'Arc Discharge', range: 9.0, speed: 4.2, basicStyle: 'bolt',
+    base: { hp: 122, hpGrow: 14, sp: 122, spGrow: 11, atk: 15, atkGrow: 2.35, def: 5, defGrow: 0.75 },
+    tiers: [
+      { name: 'Gearmancer', title: 'Brassbound Inventor', lore: 'Builds tomorrow out of scrap, starlight and stubbornness.' },
+      { name: 'Cybermancer', title: 'Neon Techno-Wizard', lore: 'Fuses spellcode with chrome and commands a swarm of drones.' },
+      { name: 'Machine Oracle', title: 'Voice of the Engine', lore: 'Hears the thoughts of every machine in Aetheria.' },
+    ],
+    skills: [
+      { id: 'arcbolt', name: 'Arc Bolt', glyph: 'bolt', unlockTier: 0, target: 'enemy', range: 9.5, radius: 0, mult: 1.55, cooldown: 2.2, mana: 12, style: 'bolt', desc: 'Fire a cracking bolt of charged aether at one foe.' },
+      { id: 'overclock', name: 'Overclock Nova', glyph: 'gear', unlockTier: 0, target: 'none', radius: 2.9, mult: 1.15, cooldown: 7, mana: 24, style: 'nova', desc: 'Vent your core in a shockwave that hits everything nearby.' },
+      { id: 'dronebarrage', name: 'Drone Barrage', glyph: 'drone', unlockTier: 1, target: 'enemy', range: 10, radius: 0, mult: 2.35, cooldown: 8, mana: 32, style: 'barrage', desc: 'Your drones unload a focused volley into the target.' },
+      { id: 'singularity', name: 'Singularity Engine', glyph: 'void', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.4, mult: 3.1, cooldown: 18, mana: 60, style: 'singularity', desc: 'Collapse a pocket star onto the target area. Huge damage.' },
+    ],
+  },
+  {
+    id: 'starweaver', name: 'Starweaver', role: 'Astral Mage', difficulty: 3,
+    color: '#c49bff', color2: '#6fe6ff',
+    blurb: 'A scholar of constellations who rains comets on packs of enemies.',
+    basicName: 'Star Mote', range: 10.0, speed: 4.05, basicStyle: 'bolt',
+    base: { hp: 106, hpGrow: 11.5, sp: 148, spGrow: 13, atk: 17.5, atkGrow: 2.65, def: 4, defGrow: 0.55 },
+    tiers: [
+      { name: 'Starweaver', title: 'Apprentice of the Spire', lore: 'Reads the sky like a spellbook and never stops studying.' },
+      { name: 'Astral Mage', title: 'Weaver of Comets', lore: 'Bends gravity with a crescent staff and orbiting star shards.' },
+      { name: 'Cosmic Archon', title: 'Keeper of the Orrery', lore: 'A living constellation. Whole star systems turn at their word.' },
+    ],
+    skills: [
+      { id: 'starshard', name: 'Star Shard', glyph: 'bolt', unlockTier: 0, target: 'enemy', range: 10.5, radius: 0, mult: 1.65, cooldown: 1.9, mana: 13, style: 'bolt', desc: 'Hurl a piercing shard of condensed starlight.' },
+      { id: 'cometrain', name: 'Comet Rain', glyph: 'rain', unlockTier: 0, target: 'enemy', range: 9.5, radius: 3.2, mult: 1.35, cooldown: 7, mana: 26, style: 'rain', desc: 'Comets fall on the target and everything close to it.' },
+      { id: 'nebulaprison', name: 'Nebula Prison', glyph: 'void', unlockTier: 1, target: 'enemy', range: 9.5, radius: 3.8, mult: 1.85, cooldown: 10, mana: 36, style: 'nova', desc: 'A collapsing nebula bursts over a wide area around the target.' },
+      { id: 'supernova', name: 'Supernova', glyph: 'star', unlockTier: 2, target: 'enemy', range: 9.5, radius: 5.0, mult: 3.2, cooldown: 18, mana: 65, style: 'supernova', desc: 'Detonate a dying star. Engulfs a huge area for massive damage.' },
+    ],
+  },
+  {
+    id: 'medic', name: 'Field Medic', role: 'Nano Cleric', difficulty: 1,
+    color: '#8dffd2', color2: '#ffe08a',
+    blurb: 'A wandering healer whose lantern staff mends allies and smites the riftborn.',
+    basicName: 'Pulse Shot', range: 9.0, speed: 4.15, basicStyle: 'bolt',
+    base: { hp: 132, hpGrow: 14.5, sp: 132, spGrow: 12, atk: 12.5, atkGrow: 2.0, def: 6.5, defGrow: 0.85 },
+    tiers: [
+      { name: 'Field Medic', title: 'Lanternbearer', lore: 'Carries a lantern that never dims, even in the Umbral Chasm.' },
+      { name: 'Chrono Cleric', title: 'Keeper of Minutes', lore: 'Mends wounds before they happen and wards allies with stalled time.' },
+      { name: 'Seraph Engineer', title: 'Angelic Architect', lore: 'Rebuilt a fallen seraph with golden clockwork and grace.' },
+    ],
+    skills: [
+      { id: 'pulsebolt', name: 'Pulse Bolt', glyph: 'pulse', unlockTier: 0, target: 'enemy', range: 9.5, radius: 0, mult: 1.4, cooldown: 2.0, mana: 11, style: 'bolt', desc: 'A quick pulse of restorative light that burns enemies.' },
+      { id: 'nanomend', name: 'Nano Mend', glyph: 'heal', unlockTier: 0, target: 'none', radius: 0, healRadius: 5.0, healPct: 0.34, healAtk: 0.8, cooldown: 8, mana: 26, style: 'heal', desc: 'Restores 34% health to you and allies within 5 tiles.' },
+      { id: 'chronoward', name: 'Chrono Ward', glyph: 'ward', unlockTier: 1, target: 'none', radius: 0, wardRadius: 5.0, shieldPct: 0.32, cooldown: 12, mana: 34, style: 'ward', desc: 'Wraps you and nearby allies in a ward that absorbs damage.' },
+      { id: 'seraphprotocol', name: 'Seraph Protocol', glyph: 'seraph', unlockTier: 2, target: 'none', radius: 3.4, mult: 2.2, healRadius: 5.5, healPct: 0.5, cooldown: 20, mana: 60, style: 'protocol', desc: 'A cleansing nova burns nearby foes and heals allies for 50%.' },
+    ],
+  },
+  {
+    id: 'nightblade', name: 'Nightblade', role: 'Void Assassin', difficulty: 3,
+    color: '#ff7ad9', color2: '#8e8cff',
+    blurb: 'A rift scout turned duelist. Twin blades, smoke steps and lethal burst.',
+    basicName: 'Twin Slice', range: 1.95, speed: 4.65, basicStyle: 'slash',
+    base: { hp: 138, hpGrow: 16.5, sp: 88, spGrow: 7.5, atk: 19.5, atkGrow: 2.95, def: 5, defGrow: 0.75 },
+    tiers: [
+      { name: 'Nightblade', title: 'Rift Scout', lore: 'Grew up on the edge of the Umbral Chasm, quick and quiet.' },
+      { name: 'Void Stalker', title: 'Shadow Between Stars', lore: 'Walks through tears in space to finish a hunt in one breath.' },
+      { name: 'Phantom Sovereign', title: 'Crowned in Silence', lore: 'Rules the space between heartbeats. Few ever see the second blade.' },
+    ],
+    skills: [
+      { id: 'twinfangs', name: 'Twin Fangs', glyph: 'twin', unlockTier: 0, target: 'enemy', range: 2.2, radius: 0, mult: 1.75, cooldown: 2.4, mana: 12, style: 'twin', desc: 'Two blindingly fast cuts with both blades.' },
+      { id: 'smokestep', name: 'Smoke Step', glyph: 'smoke', unlockTier: 0, target: 'enemy', range: 7.5, radius: 1.1, mult: 1.25, cooldown: 6, mana: 18, style: 'dash', desc: 'Dissolve into smoke and reappear beside a foe.' },
+      { id: 'voidmark', name: 'Void Mark', glyph: 'mark', unlockTier: 1, target: 'enemy', range: 2.5, radius: 0, mult: 2.6, cooldown: 8, mana: 28, style: 'mark', pierce: 0.5, desc: 'Brand a foe with void energy. Ignores half of its defense.' },
+      { id: 'thousandcuts', name: 'Thousand Cuts', glyph: 'cuts', unlockTier: 2, target: 'none', radius: 3.3, mult: 2.8, cooldown: 16, mana: 50, style: 'cuts', desc: 'Become a storm of blades, striking everything around you.' },
+    ],
+  },
+  {
+    id: 'ranger', name: 'Aether Scout', role: 'Primal Marksman', difficulty: 2,
+    color: '#78f09a', color2: '#61dcff',
+    blurb: 'A wildland tracker with an aether bow that turns beasts and mechs to pin cushions.',
+    basicName: 'Quick Shot', range: 10.2, speed: 4.3, basicStyle: 'arrow',
+    base: { hp: 128, hpGrow: 14.5, sp: 98, spGrow: 8.5, atk: 18, atkGrow: 2.7, def: 5.2, defGrow: 0.75 },
+    tiers: [
+      { name: 'Aether Scout', title: 'Trailblazer', lore: 'Knows every path through the Verdant Circuit by heart.' },
+      { name: 'Aether Ranger', title: 'Shard of the Wild', lore: 'Their arrows hum with starlight and never miss twice.' },
+      { name: 'Nova Huntress', title: 'Starfall Predator', lore: 'Calls down a rain of falling stars with every drawn bowstring.' },
+    ],
+    skills: [
+      { id: 'piercingshot', name: 'Piercing Shot', glyph: 'arrow', unlockTier: 0, target: 'enemy', range: 11, radius: 0, mult: 1.6, cooldown: 2.0, mana: 12, style: 'arrow', desc: 'A long-range arrow that punches clean through armor.' },
+      { id: 'volley', name: 'Volley', glyph: 'rain', unlockTier: 0, target: 'enemy', range: 9.5, radius: 3.0, mult: 1.25, cooldown: 6.5, mana: 24, style: 'volley', desc: 'Loose a fan of arrows over the target area.' },
+      { id: 'starlightarrow', name: 'Starlight Arrow', glyph: 'star', unlockTier: 1, target: 'enemy', range: 11.5, radius: 0, mult: 2.5, cooldown: 8, mana: 30, style: 'bolt', desc: 'A brilliant charged shot that pierces one target for heavy damage.' },
+      { id: 'novarain', name: 'Nova Rain', glyph: 'star', unlockTier: 2, target: 'enemy', range: 10, radius: 4.7, mult: 3.0, cooldown: 17, mana: 58, style: 'rain', desc: 'A devastating starfall that blankets a wide area.' },
+    ],
+  },
+];
+
+export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
+export const GLYPH_COLORS = {
+  vanguard: '#ffd36e', gearmancer: '#ffb25e', starweaver: '#c49bff',
+  medic: '#8dffd2', nightblade: '#ff7ad9', ranger: '#78f09a',
+};
+
+export function classOf(player) {
+  return CLASS_BY_ID[player.cls] || CLASSES[0];
+}
+
+export function tierInfo(player) {
+  const cls = classOf(player);
+  return cls.tiers[Math.max(0, Math.min(2, player.tier - 1))];
+}
+
+export function deriveStats(clsId, tier, level) {
+  const cls = CLASS_BY_ID[clsId] || CLASSES[0];
+  const t = Math.max(0, Math.min(2, tier - 1));
+  const lv = Math.max(1, level) - 1;
+  const b = cls.base;
+  return {
+    maxHp: Math.round((b.hp + b.hpGrow * lv) * TIER_MULT.hp[t]),
+    maxSp: Math.round((b.sp + b.spGrow * lv) * TIER_MULT.sp[t]),
+    atk: Math.round((b.atk + b.atkGrow * lv) * TIER_MULT.atk[t] * 10) / 10,
+    def: Math.round((b.def + b.defGrow * lv) * TIER_MULT.def[t] * 10) / 10,
+    range: cls.range,
+    speed: cls.speed,
+  };
+}
+
+// ------------------------------------------------------------------ monsters
+export const MONSTER_ORDER = [
+  'mossbot', 'glitch_slime', 'crystal_wisp', 'thorn_drone', 'rune_hound',
+  'thicket_golem', 'ember_mech', 'void_sentinel', 'aether_wyrm',
+];
+
+export const MONSTERS = {
+  mossbot: {
+    name: 'Mossbot', level: 2, hp: 46, atk: 8, def: 1, xp: 44, jobXp: 22, credits: 10,
+    speed: 2.0, aggro: 5.0, range: 1.35, cd: 1.7, scale: 0.86, radius: 0.42, color: '#9fce6b',
+    desc: 'A decommissioned garden bot overgrown with glowing moss.',
+  },
+  glitch_slime: {
+    name: 'Glitch Slime', level: 4, hp: 72, atk: 11, def: 2, xp: 62, jobXp: 30, credits: 14,
+    speed: 1.75, aggro: 4.8, range: 1.45, cd: 1.8, scale: 0.86, radius: 0.46, color: '#ff7bd5',
+    desc: 'A droplet of corrupted code that jiggles between worlds.',
+  },
+  crystal_wisp: {
+    name: 'Crystal Wisp', level: 6, hp: 105, atk: 15, def: 2, xp: 88, jobXp: 42, credits: 20,
+    speed: 2.55, aggro: 6.2, range: 2.0, cd: 2.0, scale: 0.9, radius: 0.4, color: '#72f0ff',
+    desc: 'A shard of living starlight ringed by floating ice.',
+  },
+  thorn_drone: {
+    name: 'Thorn Drone', level: 8, hp: 150, atk: 18, def: 3, xp: 125, jobXp: 58, credits: 27,
+    speed: 2.9, aggro: 7.0, range: 1.5, cd: 1.5, scale: 0.94, radius: 0.42, color: '#ffc35e',
+    desc: 'A wasp-like survey drone that guards the marsh nests.',
+  },
+  rune_hound: {
+    name: 'Rune Hound', level: 10, hp: 190, atk: 23, def: 4, xp: 160, jobXp: 72, credits: 34,
+    speed: 3.1, aggro: 7.5, range: 1.5, cd: 1.4, scale: 0.96, radius: 0.48, color: '#a99bff',
+    desc: 'A clockwork predator with runes burning along its spine.',
+  },
+  thicket_golem: {
+    name: 'Thicket Golem', level: 12, hp: 300, atk: 28, def: 7, xp: 215, jobXp: 95, credits: 46,
+    speed: 1.85, aggro: 5.5, range: 1.95, cd: 2.1, scale: 1.0, radius: 0.6, color: '#8fe07f',
+    desc: 'A walking grove with a stone heart and very heavy fists.',
+  },
+  ember_mech: {
+    name: 'Ember Mech', level: 15, hp: 390, atk: 35, def: 8, xp: 290, jobXp: 125, credits: 60,
+    speed: 2.05, aggro: 6.5, range: 2.05, cd: 1.9, scale: 1.02, radius: 0.6, color: '#ff8a5c',
+    desc: 'A furnace-hearted war machine still patrolling the foundry.',
+  },
+  void_sentinel: {
+    name: 'Void Sentinel', level: 19, hp: 520, atk: 43, def: 10, xp: 390, jobXp: 165, credits: 80,
+    speed: 2.5, aggro: 7.0, range: 2.05, cd: 1.8, scale: 1.0, radius: 0.5, color: '#e183ff',
+    desc: 'An empty suit of rift-forged armor guarding the chasm.',
+  },
+  aether_wyrm: {
+    name: 'Aether Wyrm', level: 24, hp: 700, atk: 54, def: 12, xp: 520, jobXp: 215, credits: 100,
+    speed: 2.7, aggro: 8.0, range: 2.25, cd: 1.7, scale: 1.06, radius: 0.58, color: '#68e7ff',
+    desc: 'A serpent of starlight and scale that coils through the dark.',
+  },
+  leviathan: {
+    name: 'Aether Leviathan', level: 35, hp: 12000, atk: 88, def: 20, xp: 5000, jobXp: 2000, credits: 1500,
+    speed: 2.15, aggro: 10.5, range: 2.9, cd: 1.8, scale: 1.24, radius: 1.15, color: '#c882ff',
+    desc: 'World boss. An ancient engine-whale that swims between galaxies.',
+    boss: true,
+  },
+};
+
+export const BOSS = {
+  type: 'leviathan',
+  home: { x: WORLD.bossHome.x, y: WORLD.bossHome.y },
+  respawnMs: 180000,
+  leash: 15,
+  aoeEvery: 5200,
+  aoeRadius: 4.6,
+  aoeMult: 0.82,
+};
+
+export const SPAWN_TABLE = {
+  forest: [
+    { type: 'mossbot', count: 6 }, { type: 'glitch_slime', count: 4 },
+    { type: 'crystal_wisp', count: 3 }, { type: 'thorn_drone', count: 2 },
+  ],
+  marsh: [
+    { type: 'thorn_drone', count: 5 }, { type: 'rune_hound', count: 5 },
+    { type: 'thicket_golem', count: 4 }, { type: 'crystal_wisp', count: 2 },
+  ],
+  foundry: [
+    { type: 'ember_mech', count: 6 }, { type: 'rune_hound', count: 3 },
+    { type: 'thicket_golem', count: 2 }, { type: 'void_sentinel', count: 1 },
+  ],
+  chasm: [
+    { type: 'void_sentinel', count: 5 }, { type: 'aether_wyrm', count: 4 },
+    { type: 'ember_mech', count: 2 },
+  ],
+};
+
+export const ZONES = [
+  { id: 'hub', name: 'Nexus Haven', subtitle: 'Safe sanctuary', level: 'Safe', color: '#6fe6ff', center: [45, 45] },
+  { id: 'forest', name: 'Verdant Circuit', subtitle: 'Overgrown wilds', level: 'Lv 1-5', color: '#7df2a8', center: [33, 22] },
+  { id: 'marsh', name: 'Glasswater Marsh', subtitle: 'Moonlit wetlands', level: 'Lv 6-12', color: '#76b8ff', center: [67, 33] },
+  { id: 'foundry', name: 'Cinder Foundry', subtitle: 'Ruined forgeworks', level: 'Lv 13-20', color: '#ff9a66', center: [62, 62] },
+  { id: 'chasm', name: 'Umbral Chasm', subtitle: 'Rift-torn edge', level: 'Lv 21-30', color: '#d18cff', center: [26, 63] },
+];
+export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+
+// ------------------------------------------------------------------ npcs
+export const NPCS = [
+  { id: 'fate', name: 'Fate Weaver Lyra', title: 'Keeper of Ascension', x: 41.4, y: 43.5, form: 8, color: '#ffd77a', role: 'evolve', line: 'Your story is not finished, wayfarer. Step closer and I will weave its next chapter.' },
+  { id: 'gate', name: 'Gatekeeper Orin', title: 'Warden of the Waygate', x: 47.4, y: 41.0, form: 2, color: '#7fe4ff', role: 'flavor', line: 'The Waygate hums with four roads: Verdant north, Glasswater east, Cinder south and Umbral west. Choose with care.' },
+];
+export const EVOLVE_NPC = NPCS[0];
+
+// ------------------------------------------------------------------ helpers
+function hash2(x, y, s = 0) {
+  let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041)) >>> 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+const WILD_CENTERS = [
+  ['forest', 33, 22], ['marsh', 67, 33], ['foundry', 62, 62], ['chasm', 26, 63],
+];
+
+export function zoneAt(x, y) {
+  const dx = x - WORLD.hub.x, dy = y - WORLD.hub.y;
+  if (dx * dx + dy * dy <= WORLD.hub.r * WORLD.hub.r) return 'hub';
+  let best = 'forest', bestD = Infinity;
+  for (const [id, cx, cy] of WILD_CENTERS) {
+    const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+    if (d < bestD) { bestD = d; best = id; }
+  }
+  return best;
+}
+
+export function tileKey(x, y) {
+  return `${Math.floor(x)},${Math.floor(y)}`;
+}
+
+// ------------------------------------------------------------------ map
+function generateMap() {
+  const N = WORLD.size;
+  const tiles = new Uint8Array(N * N);
+  const blocked = new Uint8Array(N * N);
+  const vars = new Uint8Array(N * N);
+  const props = [];
+
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const z = zoneAt(x + 0.5, y + 0.5);
+      const cx = x + 0.5, cy = y + 0.5;
+      const dHub = Math.hypot(cx - 45, cy - 45);
+      let tile = 'grass', blk = 0;
+
+      if (z === 'hub') {
+        if (dHub <= 2.75) tile = 'rune';
+        else if (dHub <= 4.9) tile = 'plaza';
+        else if (dHub <= 10.0) tile = hash2(x, y, 41) > 0.44 ? 'plaza' : 'deck';
+        else tile = 'stone';
+        if ((Math.abs(x - 45) <= 1 && Math.abs(y - 45) > 3) || (Math.abs(y - 45) <= 1 && Math.abs(x - 45) > 3)) {
+          tile = dHub <= 8.4 ? 'plaza' : 'stone';
+        }
+      } else if (z === 'forest') {
+        if (Math.hypot(cx - 25, cy - 27) <= 3.4) { tile = 'water'; blk = 1; }
+        else if (hash2(x, y, 31) > 0.9) tile = 'flower';
+        else if (hash2(x, y, 32) > 0.66) tile = 'moss';
+        else tile = 'grass';
+      } else if (z === 'marsh') {
+        if (Math.hypot(cx - 68, cy - 27) <= 5.0 || Math.hypot(cx - 59, cy - 33) <= 2.4) { tile = 'water'; blk = 1; }
+        else if (hash2(x, y, 33) > 0.9) tile = 'flower';
+        else if (hash2(x, y, 34) > 0.42) tile = 'moss';
+        else tile = 'grass';
+      } else if (z === 'foundry') {
+        const pools = [[67, 65, 3.4], [53, 71, 2.6], [74, 54, 2.4]];
+        if (pools.some(([px, py, pr]) => Math.hypot(cx - px, cy - py) <= pr)) { tile = 'lava'; blk = 1; }
+        else if (hash2(x, y, 35) > 0.8) tile = 'deck';
+        else if (hash2(x, y, 36) > 0.55) tile = 'void';
+        else tile = 'ash';
+      } else {
+        // chasm
+        if (Math.hypot(cx - 24, cy - 62) <= 2.9) tile = 'rune';
+        else if (hash2(x, y, 37) > 0.52) tile = 'void';
+        else tile = 'ash';
+      }
+
+      // the four star-roads out of Nexus Haven (3 tiles wide causeways)
+      const onRoad = z !== 'hub' && (Math.abs(x - 45) <= 1 || Math.abs(y - 45) <= 1);
+      if (onRoad) { tile = 'stone'; blk = 0; }
+
+      // map border
+      if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) {
+        blk = 1;
+        if (z === 'hub') tile = 'stone';
+        else if (z === 'foundry' && tile !== 'lava') tile = 'void';
+        else if (z === 'chasm') tile = 'void';
+      }
+
+      const i = y * N + x;
+      tiles[i] = TILE_INDEX[tile];
+      blocked[i] = blk;
+      vars[i] = Math.floor(hash2(x, y, 61 + TILE_INDEX[tile]) * 4) & 3;
+    }
+  }
+
+  // central Nexus dais is solid
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (Math.hypot(x + 0.5 - 45, y + 0.5 - 45) <= 1.65) blocked[y * N + x] = 1;
+  }
+
+  function addProp(key, x, y, opts = {}) {
+    const p = { key, x, y, scale: opts.scale ?? 1, layer: opts.layer ?? 0 };
+    props.push(p);
+    const r = opts.solid || 0;
+    if (r > 0) {
+      const minX = Math.max(0, Math.floor(x - r)), maxX = Math.min(N - 1, Math.floor(x + r));
+      const minY = Math.max(0, Math.floor(y - r)), maxY = Math.min(N - 1, Math.floor(y + r));
+      for (let ty = minY; ty <= maxY; ty++) for (let tx = minX; tx <= maxX; tx++) {
+        if (Math.hypot(tx + 0.5 - x, ty + 0.5 - y) <= r) blocked[ty * N + tx] = 1;
+      }
+    }
+    return p;
+  }
+
+  // ---- hub landmarks
+  addProp('spire', 37.2, 40.2, { solid: 1.75, layer: 2 });
+  addProp('spire', 52.8, 40.2, { solid: 1.75, layer: 2 });
+  addProp('spire', 52.8, 49.8, { solid: 1.75, layer: 2 });
+  addProp('spire', 37.2, 49.8, { solid: 1.75, layer: 2 });
+  addProp('portal', 45.0, 36.55, { solid: 1.35, scale: 1.06, layer: 2 });
+  for (const [x, y, s] of [[41.2, 39.8, 0.95], [48.8, 39.8, 0.95], [48.8, 50.2, 0.95], [41.2, 50.2, 0.95]]) {
+    addProp('banner', x, y, { scale: s, layer: 1 });
+  }
+  for (const [x, y] of [[42.8, 39.6], [47.2, 39.6], [42.8, 50.4], [47.2, 50.4]]) {
+    addProp('lamp', x, y, { scale: 0.94, layer: 1 });
+  }
+  for (const [x, y] of [[43.1, 37.7], [46.9, 37.7], [43.1, 52.3], [46.9, 52.3]]) {
+    addProp('waystone', x, y, { scale: 0.8, layer: 1 });
+  }
+  for (const [x, y] of [[38.9, 45.0], [51.1, 45.0], [45.0, 38.4], [45.0, 51.6]]) {
+    addProp('tree_glow', x, y, { scale: 0.72, layer: 2 });
+  }
+  // lamps along the four star-roads
+  for (const d of [31, 24, 17, 10, 6]) {
+    addProp('lamp', 42.9, d, { scale: 0.85, layer: 1 });
+    addProp('lamp', 47.1, 90 - d, { scale: 0.85, layer: 1 });
+    addProp('lamp', d, 47.1, { scale: 0.85, layer: 1 });
+    addProp('lamp', 90 - d, 42.9, { scale: 0.85, layer: 1 });
+  }
+
+  // ---- zone features
+  const fixed = [
+    ['tree', 28.4, 18.6, { solid: 0.48 }], ['tree', 39.0, 14.5, { solid: 0.48 }], ['crystal', 19.2, 20.5, { solid: 0.36 }],
+    ['wreck', 33.6, 30.2, { solid: 0.85, scale: 0.95 }], ['pillar', 38.2, 25.5, { solid: 0.5, scale: 0.9 }],
+    ['tree_glow', 60.5, 27.2, { solid: 0.55 }], ['tree_glow', 72.2, 31.0, { solid: 0.55 }], ['crystal', 62.3, 34.6, { solid: 0.36 }],
+    ['pillar', 75.5, 36.4, { solid: 0.5, scale: 0.92 }], ['tree', 76.2, 24.0, { solid: 0.48 }],
+    ['vent', 58.5, 55.0, { solid: 0.55 }], ['vent', 72.3, 61.4, { solid: 0.55 }], ['vent', 55.8, 72.6, { solid: 0.55 }],
+    ['vent', 79.0, 68.0, { solid: 0.55 }], ['wreck', 65.0, 77.0, { solid: 0.85, scale: 1.0 }], ['wreck', 49.0, 62.5, { solid: 0.85, scale: 0.92 }],
+    ['runestone', 24.6, 67.4, { solid: 0.5 }], ['runestone', 20.0, 56.6, { solid: 0.5, scale: 0.95 }], ['runestone', 32.2, 57.0, { solid: 0.5, scale: 0.95 }],
+    ['runestone', 34.5, 67.8, { solid: 0.5, scale: 0.95 }], ['pillar', 15.5, 63.5, { solid: 0.5, scale: 0.95 }], ['pillar', 27.0, 72.0, { solid: 0.5, scale: 0.9 }],
+  ];
+  for (const [key, x, y, opts] of fixed) addProp(key, x, y, opts);
+
+  const near = (x, y, minD) => props.some((p) => Math.hypot(p.x - x, p.y - y) < minD);
+  for (let y = 3; y < N - 3; y++) {
+    for (let x = 3; x < N - 3; x++) {
+      const z = zoneAt(x + 0.5, y + 0.5);
+      if (z === 'hub') continue;
+      if (Math.abs(x - 45) <= 2 || Math.abs(y - 45) <= 2) continue;
+      const i = y * N + x;
+      if (blocked[i]) continue;
+      const tile = TILE_ORDER[tiles[i]];
+      if (tile === 'water' || tile === 'lava') continue;
+      const cx = x + 0.5 + (hash2(x, y, 71) - 0.5) * 0.45;
+      const cy = y + 0.5 + (hash2(x, y, 72) - 0.5) * 0.45;
+      if (Math.hypot(cx - 45, cy - 45) < 14.6) continue;
+      if (Math.hypot(cx - WORLD.bossHome.x, cy - WORLD.bossHome.y) < 5.4) continue;
+      const r = hash2(x, y, 73);
+      let key = null;
+      if (z === 'forest') {
+        if (r > 0.955) key = 'crystal';
+        else if (r > 0.925) key = 'tree_glow';
+        else if (r > 0.872) key = 'tree';
+      } else if (z === 'marsh') {
+        if (r > 0.958) key = 'crystal';
+        else if (r > 0.918) key = 'tree_glow';
+        else if (r > 0.862) key = 'tree';
+      } else if (z === 'foundry') {
+        if (r > 0.975) key = 'vent';
+        else if (r > 0.961) key = 'wreck';
+        else if (r > 0.942) key = 'pillar';
+      } else {
+        if (r > 0.953) key = 'runestone';
+        else if (r > 0.928) key = 'crystal_dark';
+        else if (r > 0.904) key = 'pillar';
+      }
+      if (!key) continue;
+      if (near(cx, cy, 2.15)) continue;
+      const solidBy = { tree: 0.46, tree_glow: 0.52, crystal: 0.35, crystal_dark: 0.35, vent: 0.52, wreck: 0.8, pillar: 0.48, runestone: 0.48 };
+      if (kNearBlocked(key, cx, cy, solidBy[key] || 0, tiles, blocked, N)) continue;
+      addProp(key, cx, cy, { solid: solidBy[key] || 0, scale: 0.9 + hash2(x, y, 74) * 0.18 });
+    }
+  }
+
+  return { N, tiles, blocked, vars, props, tileIndex: TILE_INDEX };
+}
+
+function kNearBlocked(key, x, y, radius, tiles, blocked, N) {
+  // never block the only walkable cell of a small island: only place if neighbours are open
+  if (radius <= 0) return false;
+  if (tiles[Math.floor(y) * N + Math.floor(x)] === TILE_INDEX.water) return true;
+  return false;
+}
+
+export const MAP = generateMap();
+
+export function tileAt(x, y) {
+  if (x < 0 || y < 0 || x >= MAP.N || y >= MAP.N) return 'void';
+  return TILE_ORDER[MAP.tiles[Math.floor(y) * MAP.N + Math.floor(x)]];
+}
+
+export function isBlocked(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  if (ix < 0 || iy < 0 || ix >= MAP.N || iy >= MAP.N) return true;
+  return MAP.blocked[iy * MAP.N + ix] === 1;
+}
+
+export function isWalkable(x, y, radius = 0.26) {
+  // checks the tile at the point and four points around it, keeping feet out of walls
+  if (isBlocked(x, y)) return false;
+  return !isBlocked(x + radius, y) && !isBlocked(x - radius, y) && !isBlocked(x, y + radius) && !isBlocked(x, y - radius);
+}
+
+export { hash2 };

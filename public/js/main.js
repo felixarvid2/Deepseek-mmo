@@ -1,0 +1,600 @@
+// AETHERFALL Online - client entry: connection, state, input, game loop
+import * as G from '/shared/game-data.js';
+import { Renderer } from './render.js';
+import { UI } from './ui.js';
+import { AudioFx } from './audio.js';
+
+const canvas = document.getElementById('game-canvas');
+const audio = new AudioFx();
+const renderer = new Renderer(canvas, audio);
+let ui = null;
+
+const state = {
+  ws: null, phase: 'loading', joined: false,
+  reconnectAttempts: 0, reconnectTimer: null, wsHadSession: false,
+  token: null,
+  me: null, players: new Map(), monsters: new Map(), boss: null, online: 1,
+  targetId: null, hoverId: null, hoverNpc: null, pendingSkill: null, autoAttack: false,
+  keys: new Set(), lastInput: { x: 0, y: 0 }, modal: null, _modalPrev: null,
+  serverOffset: 0, lastSnapAt: 0, _lastFollowSend: 0, _evoSig: '',
+  soundOff: false, chatHistory: [],
+};
+state.now = () => Date.now() + state.serverOffset;
+try { state.token = localStorage.getItem('aetherfall.token'); } catch {}
+const clsOfMe = () => (state.me ? G.CLASS_BY_ID[state.me.cls] || G.CLASSES[0] : G.CLASSES[0]);
+const ESC = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ------------------------------------------------------------------ networking
+function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
+function send(obj) {
+  if (state.ws && state.ws.readyState === 1) { state.ws.send(JSON.stringify(obj)); return true; }
+  return false;
+}
+function sendHello() {
+  const payload = { t: 'hello' };
+  if (state.token) payload.token = state.token;
+  send(payload);
+}
+function connect() {
+  clearTimeout(state.reconnectTimer); state.reconnectTimer = null;
+  if (state.ws && (state.ws.readyState === 0 || state.ws.readyState === 1)) return;
+  let ws;
+  try { ws = new WebSocket(wsUrl()); } catch { scheduleReconnect(); return; }
+  state.ws = ws;
+  ws.onopen = () => { if (state.ws !== ws) return; state.reconnectAttempts = 0; sendHello(); };
+  ws.onmessage = (ev) => {
+    if (state.ws !== ws) return;
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    handleMessage(m);
+  };
+  ws.onclose = () => { if (state.ws !== ws) return; state.ws = null; onSocketClosed(); };
+  ws.onerror = () => {};
+}
+function onSocketClosed() {
+  if (state.phase === 'creating') { if (ui) ui.setCreateError('Connection lost. Reconnecting…'); }
+  if (state.joined) state.phase = 'reconnecting';
+  scheduleReconnect();
+}
+function scheduleReconnect() {
+  if (state.reconnectTimer) return;
+  state.reconnectAttempts += 1;
+  const delay = Math.min(7000, 700 * Math.pow(1.55, Math.min(6, state.reconnectAttempts - 1)));
+  if (ui) {
+    ui.hideLoading();
+    ui.setReconnect(true, state.joined ? 'Reconnecting to Aetheria — your hero is safe.' : 'Reconnecting to the Waygate…');
+  }
+  state.reconnectTimer = setTimeout(() => { state.reconnectTimer = null; connect(); }, delay);
+}
+
+function handleMessage(m) {
+  switch (m.t) {
+    case 'needCreate': {
+      if (state.joined) toastLocal('Your saved hero was not found. Create a new wayfarer.', 'warn');
+      state.token = null;
+      try { localStorage.removeItem('aetherfall.token'); } catch {}
+      state.joined = false; state.phase = 'create'; state.me = null; state.modal = null;
+      state.players.clear(); state.monsters.clear(); state.targetId = null; state.pendingSkill = null; state.keys.clear();
+      renderer.setMode('attract'); renderer.camInit = false; renderer.fx = []; renderer.particles = []; renderer.floaters = [];
+      if (ui) { ui.setReconnect(false); ui.resetCreateForm(); ui.showCreate(); }
+      break;
+    }
+    case 'createError': {
+      state.phase = 'create';
+      if (ui) ui.setCreateError(m.error || 'That did not work. Try again.');
+      break;
+    }
+    case 'welcome': onWelcome(m); break;
+    case 'self': onSelf(m); break;
+    case 'snap': onSnap(m); break;
+    case 'fx': onFx(m.e); break;
+    case 'chat': if (ui) ui.addChat(m.msg); break;
+    case 'toast': if (ui) ui.toast(m.text, m.kind || 'info'); break;
+    case 'online': state.online = m.n; break;
+    case 'pong': break;
+    default: break;
+  }
+}
+function toastLocal(text, kind = 'info') { if (ui) ui.toast(text, kind); }
+
+function onWelcome(m) {
+  const entering = state.phase !== 'playing' || !state.joined;
+  state.me = m.you; state.token = m.you.id;
+  try { localStorage.setItem('aetherfall.token', m.you.id); } catch {}
+  state.serverOffset = m.ts - Date.now();
+  state.boss = m.boss; state.online = m.online || 1;
+  state.phase = 'playing'; state.joined = true; state.wsHadSession = true;
+  state.reconnectAttempts = 0;
+  state.targetId = null; state.hoverId = null; state.hoverNpc = null; state.pendingSkill = null; state.autoAttack = false;
+  state.keys.clear(); state.lastInput = { x: 0, y: 0 };
+  state._evoSig = `${m.you.tier}|${m.you.level}|${m.you.jobLevel}|${m.you.credits}`;
+  state._modalPrev = null;
+  if (entering) {
+    state.players.clear(); state.monsters.clear();
+    renderer.fx = []; renderer.particles = []; renderer.floaters = [];
+  }
+  renderer.setMode('game'); renderer.camInit = false;
+  if (ui) {
+    ui.setReconnect(false);
+    ui.enterGame(m.you);
+    ui.renderChatHistory(m.chat || []);
+  }
+  if (audio.unlocked && !state.soundOff) audio.startAmbient();
+  if (entering) {
+    setTimeout(() => {
+      if (state.joined && ui) ui.toast('Click a monster to attack. Press H for the field guide.', 'info', 5200);
+    }, 1100);
+  }
+}
+
+function onSelf(m) {
+  state.me = m.you; state.serverOffset = m.ts - Date.now();
+  if (!ui || !state.joined) return;
+  ui.setupHero(m.you);
+  const sig = `${m.you.tier}|${m.you.level}|${m.you.jobLevel}|${m.you.credits}`;
+  const sigChanged = sig !== state._evoSig; state._evoSig = sig;
+  ui.refreshAscend();
+  if (m.you.dead && state.modal) ui.closeModals();
+  if (state.modal === 'evolve' && sigChanged) ui.renderEvolveModal();
+  // respawn: drop any stale local movement
+  if (m.you.dead) { state.keys.clear(); state.pendingSkill = null; state.autoAttack = false; }
+}
+
+function onSnap(m) {
+  state.serverOffset = m.ts - Date.now();
+  state.lastSnapAt = performance.now();
+  state.boss = m.boss;
+  const seenP = new Set();
+  for (const d of m.p) {
+    seenP.add(d.i);
+    let e = state.players.get(d.i);
+    if (!e) { e = { rx: d.x, ry: d.y }; state.players.set(d.i, e); }
+    e.i = d.i; e.n = d.n; e.c = d.c; e.t = d.t; e.l = d.l; e.x = d.x; e.y = d.y; e.h = d.h; e.m = d.m; e.v = d.v; e.f = d.f;
+  }
+  for (const id of [...state.players.keys()]) if (!seenP.has(id)) state.players.delete(id);
+
+  const seenM = new Set();
+  for (const d of m.m) {
+    seenM.add(d.i);
+    let e = state.monsters.get(d.i);
+    if (!e) { e = { rx: d.x, ry: d.y }; state.monsters.set(d.i, e); }
+    e.i = d.i; e.k = d.k; e.x = d.x; e.y = d.y; e.h = d.h; e.m = d.m; e.v = d.v; e.f = d.f; e.tid = d.t;
+  }
+  for (const id of [...state.monsters.keys()]) if (!seenM.has(id)) state.monsters.delete(id);
+
+  if (state.targetId && !state.monsters.has(state.targetId)) {
+    state.targetId = null; state.autoAttack = false; state.pendingSkill = null;
+  }
+  if (state.hoverId && !state.monsters.has(state.hoverId)) { state.hoverId = null; ui && ui.hideTooltip(); }
+
+  // pending targeted skill: walk into range, then cast
+  if (state.pendingSkill && state.me && !state.me.dead) {
+    const ps = state.pendingSkill, m2 = state.monsters.get(ps.targetId);
+    const local = state.players.get(state.me.id);
+    const sk = clsOfMe().skills[ps.slot - 1];
+    if (!m2 || !local || !sk) { state.pendingSkill = null; }
+    else {
+      const d = Math.hypot(local.x - m2.x, local.y - m2.y);
+      if (d <= sk.range + 0.25) {
+        send({ t: 'act', slot: ps.slot, target: m2.i });
+        state.pendingSkill = null;
+      } else if (d > 25) {
+        state.pendingSkill = null; state.targetId = null; state.autoAttack = false;
+        toastLocal('That foe is too far away.', 'warn');
+      } else {
+        const perf = performance.now();
+        if (perf - state._lastFollowSend > 650) {
+          state._lastFollowSend = perf;
+          send({ t: 'follow', id: m2.i, attack: false, stopRange: Math.min(12.4, Math.max(1.0, sk.range - 0.3)) });
+        }
+      }
+    }
+  }
+}
+
+function onFx(e) {
+  if (!e || !ui) return;
+  switch (e.type) {
+    case 'cast': {
+      renderer.addCastFx(e, state);
+      audio.cast(e.style);
+      break;
+    }
+    case 'hit': {
+      renderer.addHit(e, state);
+      if (e.kind === 'player') audio.hit(!!e.crit);
+      else if (state.me && e.pid === state.me.id) {
+        const total = (e.amt || 0) + (e.absorbed || 0);
+        audio.hurt(total); ui.hurt(total > 30 ? 1.6 : 1);
+      }
+      break;
+    }
+    case 'mdeath': {
+      renderer.addDeathFx(e); audio.death(!!e.boss);
+      if (e.boss) setTimeout(() => { if (state.joined) ui.toast('The Aether Leviathan falls! The rifts calm for a while.', 'levelup', 5200); }, 350);
+      break;
+    }
+    case 'death': {
+      renderer.addPlayerDeathFx(e);
+      if (state.me && e.pid === state.me.id) {
+        audio.playerFall(); if (state.modal) ui.closeModals();
+        state.keys.clear(); state.pendingSkill = null; state.autoAttack = false;
+        state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 });
+      }
+      break;
+    }
+    case 'respawn': renderer.addRespawn(e); break;
+    case 'levelup': {
+      renderer.addLevelUp(e);
+      if (state.me && e.pid === state.me.id) { audio.levelUp(); ui.flash('rgba(255,236,170,0.5)'); }
+      break;
+    }
+    case 'evolve': {
+      renderer.addEvolve(e); audio.evolve();
+      if (state.me && e.pid === state.me.id) {
+        ui.flash('rgba(255,240,200,0.6)'); ui.closeModals(); state.pendingSkill = null;
+        const cls = G.CLASS_BY_ID[e.cls] || clsOfMe();
+        ui.celebrate(e.title, `${cls.tiers[e.tier - 1].title} · Tier ${['I', 'II', 'III'][e.tier - 1]}`);
+      } else {
+        ui.toast(`${e.name} transcended into ${e.title}!`, 'reward', 5000);
+      }
+      break;
+    }
+    case 'bossSpawn': {
+      renderer.addBossSpawn(e);
+      audio.tone(82, 0.9, 'sawtooth', 0.2, 140); audio.noise(0.8, 0.16, 360, 0, 0.5);
+      ui.toast('The Aether Leviathan rises again in the Umbral Chasm!', 'danger', 5600);
+      break;
+    }
+    default: break;
+  }
+}
+
+// ------------------------------------------------------------------ input helpers
+function sendInput(x, y) {
+  if (state.lastInput.x === x && state.lastInput.y === y) return;
+  state.lastInput = { x, y }; send({ t: 'input', x, y });
+}
+function clearKeys() { state.keys.clear(); }
+function stopAllMovement() {
+  clearKeys(); state.pendingSkill = null; state.autoAttack = false;
+  state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 });
+}
+function refreshMoveInput() {
+  if (!state.joined || !state.me || state.me.dead) return;
+  const k = state.keys;
+  const right = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+  const up = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+  let wx = right - up, wy = -right - up;
+  const len = Math.hypot(wx, wy); if (len > 0) { wx /= len; wy /= len; }
+  if (len > 0) {
+    if (state.pendingSkill) state.pendingSkill = null;
+    if (state.autoAttack) state.autoAttack = false;
+  }
+  state.lastInput = { x: wx, y: wy }; send({ t: 'input', x: wx, y: wy });
+}
+function localEntity() { return state.me ? state.players.get(state.me.id) : null; }
+function clearTarget() {
+  state.targetId = null; state.autoAttack = false; state.pendingSkill = null;
+}
+function setTarget(id, attack = true) {
+  if (!state.joined || !state.me || state.me.dead) return false;
+  const m = state.monsters.get(id); if (!m) return false;
+  const local = localEntity();
+  if (local && Math.hypot(local.x - m.x, local.y - m.y) > 26) { toastLocal('That foe is too far away. Move closer.', 'warn'); return false; }
+  state.targetId = id; state.pendingSkill = null; state.autoAttack = !!attack;
+  if (attack) {
+    clearKeys();
+    send({ t: 'follow', id, attack: true, stopRange: state.me.range });
+    state._lastFollowSend = performance.now();
+  }
+  return true;
+}
+function nearestMonster(maxDist = 15) {
+  const local = localEntity(); if (!local) return null;
+  let best = null, bd = maxDist;
+  for (const m of state.monsters.values()) {
+    if (m.h <= 0) continue;
+    const d = Math.hypot(local.x - m.x, local.y - m.y);
+    const def = G.MONSTERS[m.k]; const lim = def && def.boss ? Math.min(maxDist, 12) : maxDist;
+    if (d < bd && d <= lim) { bd = d; best = m; }
+  }
+  return best;
+}
+function basicAttack() {
+  if (!state.joined || !state.me || state.me.dead || state.modal) return;
+  let m = state.targetId ? state.monsters.get(state.targetId) : null;
+  if (!m) m = nearestMonster(15);
+  if (!m) { toastLocal('No foe nearby. Click a monster or walk into the wilds.', 'info'); audio.uiError(); return; }
+  setTarget(m.i, true);
+}
+function cycleTarget() {
+  if (!state.joined || !state.me || state.me.dead) return;
+  const local = localEntity(); if (!local) return;
+  const list = [...state.monsters.values()].filter((m) => m.h > 0 && Math.hypot(local.x - m.x, local.y - m.y) <= 20)
+    .map((m) => ({ m, d: Math.hypot(local.x - m.x, local.y - m.y) + (G.MONSTERS[m.k] && G.MONSTERS[m.k].boss ? 18 : 0) }))
+    .sort((a, b) => a.d - b.d).map((o) => o.m);
+  if (!list.length) { toastLocal('No monsters in range. Follow a road out of Nexus Haven.', 'info'); return; }
+  let idx = list.findIndex((m) => m.i === state.targetId);
+  const next = list[(idx + 1) % list.length];
+  setTarget(next.i, true);
+}
+function triggerSkill(n) {
+  if (!state.joined || !state.me || state.modal) return;
+  if (state.me.dead) return;
+  const cls = clsOfMe(), sk = cls.skills[n - 1]; if (!sk) return;
+  if (sk.unlockTier > state.me.tier - 1) {
+    toastLocal(`${sk.name} unlocks as ${cls.tiers[sk.unlockTier].name} (Tier ${['I', 'II', 'III'][sk.unlockTier]}).`, 'warn');
+    audio.uiError(); return;
+  }
+  const now = state.now();
+  if ((state.me.cd[n] || 0) > now) return;
+  if (state.me.sp < sk.mana) { toastLocal('Not enough Aether (SP).', 'warn'); audio.uiError(); return; }
+  if (sk.target === 'none') {
+    clearKeys(); state.pendingSkill = null; state.autoAttack = false;
+    send({ t: 'act', slot: n, target: state.targetId });
+    audio.uiClick(); return;
+  }
+  const m = state.targetId ? state.monsters.get(state.targetId) : null;
+  if (!m || m.h <= 0) { toastLocal('Pick an enemy target first — click a foe or press Space.', 'warn'); audio.uiError(); return; }
+  const local = localEntity(); if (!local) return;
+  const d = Math.hypot(local.x - m.x, local.y - m.y);
+  if (d > 25) { toastLocal('That foe is too far away. Move closer.', 'warn'); return; }
+  if (d <= sk.range + 0.25) {
+    clearKeys(); state.pendingSkill = null; state.autoAttack = false;
+    send({ t: 'act', slot: n, target: m.i }); audio.uiClick(); return;
+  }
+  clearKeys();
+  state.autoAttack = false;
+  state.pendingSkill = { slot: n, targetId: m.i };
+  state._lastFollowSend = performance.now();
+  send({ t: 'follow', id: m.i, attack: false, stopRange: Math.min(12.4, Math.max(1.0, sk.range - 0.3)) });
+  audio.uiClick();
+}
+function useFlask() {
+  if (!state.joined || !state.me || state.me.dead || state.modal) return;
+  if ((state.me.flaskReadyAt || 0) > state.now()) return;
+  send({ t: 'flask' }); audio.uiClick();
+}
+function handleE() {
+  if (!state.joined || !state.me || state.me.dead) return;
+  if (state.modal === 'evolve') { ui.closeModals(); return; }
+  ui.openEvolve(); audio.uiClick();
+}
+function toggleSound() {
+  state.soundOff = !state.soundOff;
+  audio.setEnabled(!state.soundOff);
+  if (ui) ui.setSound(!state.soundOff);
+  if (!state.soundOff && state.joined) { audio.unlock(); audio.startAmbient(); }
+}
+function lyraSpot() {
+  const n = G.EVOLVE_NPC;
+  const cands = [[1.5, 0.4], [1.2, 1.3], [0.2, 1.7], [-0.9, 1.5], [-1.6, 0.2], [1.8, -0.6], [0, -1.8], [0.9, -1.5]];
+  for (const [dx, dy] of cands) {
+    const x = n.x + dx, y = n.y + dy;
+    if (G.isWalkable(x, y, 0.32) && G.zoneAt(x, y) === 'hub') return { x, y };
+  }
+  return { x: n.x + 1.6, y: n.y + 0.4 };
+}
+function walkToLyra(notify = true) {
+  if (!state.joined || !state.me || state.me.dead) return;
+  const local = localEntity(); const n = G.EVOLVE_NPC;
+  if (local && Math.hypot(local.x - n.x, local.y - n.y) <= 5.2) { ui.openEvolve(); return; }
+  const spot = lyraSpot();
+  clearKeys(); state.pendingSkill = null; state.autoAttack = false;
+  send({ t: 'moveTo', x: spot.x, y: spot.y });
+  renderer.addPing(spot.x, spot.y, '#ffd67e');
+  if (notify) ui.toast('Walking to Fate Weaver Lyra in Nexus Haven…', 'info', 3200);
+  audio.uiClick();
+}
+function walkTo(wx, wy, color = '#8fe6ff') {
+  if (!Number.isFinite(wx) || !Number.isFinite(wy)) return;
+  wx = Math.max(2.4, Math.min(G.MAP.N - 2.4, wx)); wy = Math.max(2.4, Math.min(G.MAP.N - 2.4, wy));
+  let spot = null;
+  if (G.isWalkable(wx, wy, 0.3)) spot = { x: wx, y: wy };
+  else {
+    let best = null, bd = Infinity;
+    for (let r = 0.7; r <= 5; r += 0.7) {
+      for (let a = 0; a < 12; a++) {
+        const x = wx + Math.cos(a * 0.5236) * r, y = wy + Math.sin(a * 0.5236) * r;
+        if (G.isWalkable(x, y, 0.3)) { const d = Math.hypot(x - wx, y - wy); if (d < bd) { bd = d; best = { x, y }; } }
+      }
+      if (best) break;
+    }
+    spot = best;
+  }
+  if (!spot) { toastLocal('You cannot reach that place.', 'warn'); return; }
+  clearKeys(); state.pendingSkill = null; state.autoAttack = false; state.targetId = null;
+  send({ t: 'moveTo', x: spot.x, y: spot.y });
+  renderer.addPing(spot.x, spot.y, color); audio.uiClick();
+}
+
+// ------------------------------------------------------------------ DOM input
+function setupInput() {
+  window.addEventListener('keydown', (e) => {
+    const ae = document.activeElement;
+    const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+    if (typing) return;
+    const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    if (moveKeys.includes(e.code) || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+    if (e.repeat) return;
+    if (!state.joined || state.phase !== 'playing') return;
+    if (state.modal) {
+      if (e.code === 'Escape') { ui.closeModals(); }
+      else if (e.code === 'KeyH' && state.modal === 'help') ui.closeModals();
+      return;
+    }
+    switch (e.code) {
+      case 'Escape':
+        if (state.targetId || state.autoAttack) clearTarget();
+        else { stopAllMovement(); }
+        break;
+      case 'Enter': e.preventDefault(); ui.toggleChat(true); audio.uiClick(); break;
+      case 'KeyH': ui.toggleHelp(); stopAllMovement(); break;
+      case 'KeyM': toggleSound(); break;
+      case 'KeyE': handleE(); break;
+      case 'KeyR': useFlask(); break;
+      case 'Space': basicAttack(); break;
+      case 'Tab': cycleTarget(); break;
+      case 'Digit1': triggerSkill(1); break;
+      case 'Digit2': triggerSkill(2); break;
+      case 'Digit3': triggerSkill(3); break;
+      case 'Digit4': triggerSkill(4); break;
+      default:
+        if (moveKeys.includes(e.code)) {
+          if (state.me && state.me.dead) break;
+          if (!state.keys.has(e.code)) { state.keys.add(e.code); refreshMoveInput(); }
+        }
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (state.keys.delete(e.code)) refreshMoveInput();
+  });
+  window.addEventListener('blur', () => {
+    if (state.keys.size) { state.keys.clear(); if (state.joined && state.me) { state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 }); } }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.keys.size) { state.keys.clear(); if (state.joined && state.me) { state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 }); } }
+  });
+
+  // chat focus stops movement
+  if (ui.el.chatInput) {
+    ui.el.chatInput.addEventListener('focus', () => {
+      if (state.keys.size) { state.keys.clear(); if (state.joined && state.me && !state.me.dead) { state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 }); } }
+    });
+  }
+
+  // canvas mouse
+  const clearHover = () => {
+    if (state.hoverId !== null || state.hoverNpc !== null) { state.hoverId = null; state.hoverNpc = null; canvas.style.cursor = 'default'; }
+    if (ui) ui.hideTooltip();
+  };
+  canvas.addEventListener('mousemove', (e) => {
+    if (!state.joined || state.phase !== 'playing' || state.modal || (state.me && state.me.dead)) { clearHover(); return; }
+    const rect = canvas.getBoundingClientRect(); const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const mid = renderer.pickMonster(sx, sy);
+    const npc = mid ? null : renderer.pickNpc(sx, sy);
+    const hid = mid || null, nid = npc ? npc.id : null;
+    if (hid !== state.hoverId || nid !== state.hoverNpc) {
+      state.hoverId = hid; state.hoverNpc = nid;
+      canvas.style.cursor = mid ? 'crosshair' : npc ? 'pointer' : 'default';
+      if (mid) { const m = state.monsters.get(mid); if (m) ui.showMonsterTooltip(m, e.clientX, e.clientY); else ui.hideTooltip(); }
+      else if (npc) ui.showNpcTooltip(npc, e.clientX, e.clientY);
+      else ui.hideTooltip();
+    } else if (mid) ui.moveTooltip(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('mouseleave', clearHover);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('click', (e) => {
+    if (!state.joined || state.phase !== 'playing' || !state.me) return;
+    const ae = document.activeElement; if (ae && ae.tagName === 'INPUT') ae.blur();
+    if (state.modal || state.me.dead) return;
+    const rect = canvas.getBoundingClientRect(); const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const mid = renderer.pickMonster(sx, sy);
+    if (mid) { setTarget(mid, true); audio.uiClick(); return; }
+    const npc = renderer.pickNpc(sx, sy);
+    if (npc) {
+      audio.uiClick();
+      if (npc.role === 'evolve') {
+        const local = localEntity();
+        if (local && Math.hypot(local.x - npc.x, local.y - npc.y) <= 5.2) ui.openEvolve(); else walkToLyra(true);
+      } else {
+        ui.toast(`${npc.name}: “${npc.line}”`, 'info', 7200);
+      }
+      return;
+    }
+    const w = renderer.screenToWorld(sx, sy);
+    if (w.x < 2 || w.x > G.MAP.N - 2 || w.y < 2 || w.y > G.MAP.N - 2) return;
+    clearTarget();
+    walkTo(w.x, w.y, '#8fe6ff');
+  });
+
+  // minimap travel
+  ui.el.minimap.addEventListener('click', (e) => {
+    if (!state.joined || !state.me || state.me.dead || state.modal) return;
+    const rect = ui.el.minimap.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * 360, py = (e.clientY - rect.top) / rect.height * 360;
+    const w = renderer.miniToWorld(px, py, 360);
+    walkTo(w.x, w.y, '#ffd67e');
+  });
+
+  const unlock = () => {
+    audio.unlock();
+    if (state.joined && !state.soundOff) audio.startAmbient();
+    window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock);
+  };
+  window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+}
+
+// UI callbacks
+function wireUI() {
+  ui.cb = {
+    onCreate: (name, cls) => {
+      state.phase = 'creating';
+      if (!send({ t: 'hello', name, cls })) {
+        ui.setCreateError('Not connected to the Waygate. Reconnecting…');
+        scheduleReconnect();
+      }
+    },
+    onSlot: (n) => triggerSkill(n),
+    onBasic: () => basicAttack(),
+    onFlask: () => useFlask(),
+    onClearTarget: () => clearTarget(),
+    onEvolve: () => { if (state.joined && state.me && !state.me.dead) send({ t: 'evolve' }); },
+    onTravel: () => walkToLyra(true),
+    onChat: (text) => { send({ t: 'chat', text }); audio.uiClick(); },
+    onToggleSound: () => toggleSound(),
+  };
+  ui.setSound(true);
+}
+
+// ------------------------------------------------------------------ boot & loop
+let lastFrame = performance.now();
+function frame(nowMs) {
+  const dt = Math.min(0.05, Math.max(0, (nowMs - lastFrame) / 1000));
+  lastFrame = nowMs;
+  if (state.modal && !state._modalPrev && state.joined) stopAllMovement();
+  state._modalPrev = state.modal;
+  try {
+    renderer.render(dt, state);
+    if (ui) ui.tick(nowMs, renderer);
+  } catch (err) {
+    if (!frame._warned) { frame._warned = true; console.error('[frame]', err); }
+  }
+  requestAnimationFrame(frame);
+}
+
+function setBootProgress(p, label) {
+  const fill = document.getElementById('loading-fill'), text = document.getElementById('loading-text');
+  if (fill) fill.style.width = Math.round(Math.max(0.04, Math.min(1, p)) * 100) + '%';
+  if (text) text.textContent = label || 'Summoning starlight…';
+}
+
+async function boot() {
+  if (window.__aetherBooted) return;
+  window.__aetherBooted = true;
+  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging six heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
+  try {
+    await renderer.load((p, label) => setBootProgress(p * 0.9, labels[label] || (p < 0.75 ? 'Binding sprites…' : 'Raising spires and waystones…')));
+  } catch (err) {
+    console.error(err);
+    const text = document.getElementById('loading-text'); if (text) text.textContent = 'Could not load the world art. Check your connection and reload.';
+    return;
+  }
+  setBootProgress(0.97, 'Painting the map of Aetheria…');
+  ui = new UI(state, audio, renderer);
+  window.__aether = { state, renderer, ui, audio, G };
+  wireUI();
+  setupInput();
+  renderer.snapCamera(43.5, 42, 'attract');
+  requestAnimationFrame((t) => { lastFrame = t; requestAnimationFrame(frame); });
+  connect();
+  // keep the connection warm and detect silent failures
+  setInterval(() => { if (state.ws && state.ws.readyState === 1) send({ t: 'ping' }); }, 20000);
+  setInterval(() => {
+    if (state.ws && state.ws.readyState === 1 && state.joined && state.lastSnapAt && performance.now() - state.lastSnapAt > 9000) {
+      try { state.ws.close(); } catch {}
+    }
+  }, 4000);
+}
+
+boot();
