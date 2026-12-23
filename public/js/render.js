@@ -5,15 +5,19 @@ export const HERO_ANCHOR = 91.18;
 export const MONSTER_ANCHORS = {
   mossbot: 80.51, glitch_slime: 79.57, crystal_wisp: 88.46, thorn_drone: 85.92, rune_hound: 82.58,
   thicket_golem: 88.13, ember_mech: 88.46, void_sentinel: 89.19, aether_wyrm: 88.27, leviathan: 138.04,
+  frost_wolf: 81.3, aurora_wisp: 85.0, glacier_golem: 85.7, dune_stalker: 83.5, mirage_djinn: 85.0, obsidian_colossus: 85.5,
 };
 const MONSTER_VIS = {
   mossbot: 54, glitch_slime: 40, crystal_wisp: 56, thorn_drone: 50, rune_hound: 48, thicket_golem: 70,
   ember_mech: 72, void_sentinel: 74, aether_wyrm: 74, leviathan: 158,
+  frost_wolf: 54, aurora_wisp: 60, glacier_golem: 68, dune_stalker: 60, mirage_djinn: 64, obsidian_colossus: 74,
 };
-const PROP_KEYS = ['spire', 'portal', 'tree', 'tree_glow', 'crystal', 'crystal_dark', 'lamp', 'pillar', 'wreck', 'vent', 'runestone', 'waystone', 'banner'];
+const PROP_KEYS = ['spire', 'portal', 'tree', 'tree_glow', 'crystal', 'crystal_dark', 'lamp', 'pillar', 'wreck', 'vent', 'runestone', 'waystone', 'banner',
+  'ice_spire', 'frost_pine', 'sun_obelisk'];
 const MINI_COLORS = {
   grass: '#2b6650', moss: '#205245', flower: '#3a6e66', path: '#73809e', plaza: '#4c6492', deck: '#45557d',
   water: '#2973b1', ash: '#3a3246', lava: '#c7552f', void: '#352b68', rune: '#bb9148', stone: '#6a7697',
+  snow: '#c3d6f2', ice: '#8fc4ea', glacier: '#5b8fd0', sand: '#d8b472', sandstone: '#b58a55', obsidian: '#332a45',
 };
 const CAST_TTL = {
   slash: 300, twin: 380, cuts: 560, cleave: 440, bolt: 320, arrow: 300, volley: 760, rain: 860,
@@ -56,7 +60,7 @@ export class Renderer {
     this.fx = []; this.particles = []; this.floaters = []; this.pings = [];
     this.screenPos = new Map();
     this.castColors = new Map();
-    this.glows = []; this.motes = []; this.stars = [];
+    this.glows = []; this.motes = []; this.stars = []; this.weather = null;
     this.assets = { tiles: null, heroes: null, monsters: null, boss: null, props: new Map() };
     this.ground = document.createElement('canvas');
     this.minimapBase = document.createElement('canvas');
@@ -66,6 +70,7 @@ export class Renderer {
   }
 
   resize() {
+    if (!this.weather) this.weather = this.buildWeather();
     const W = Math.max(320, window.innerWidth), H = Math.max(240, window.innerHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.W = W; this.H = H; this.dpr = dpr;
@@ -147,7 +152,8 @@ export class Renderer {
     for (let j = 0; j < N; j++) {
       for (let i = 0; i < N; i++) {
         const k = j * N + i; const name = G.TILE_ORDER[G.MAP.tiles[k]];
-        if (name === 'lava' || name === 'rune' || (name === 'water' && G.hash2(i, j, 19) < 0.085)) {
+        if (name === 'lava' || name === 'rune' || (name === 'water' && G.hash2(i, j, 19) < 0.085)
+          || ((name === 'ice' || name === 'glacier') && G.hash2(i, j, 23) < 0.09)) {
           const g = this.groundOf(i + 0.5, j + 0.5);
           glows.push({ x: g.x, y: g.y, kind: name, phase: G.hash2(i, j, 7) * 6.28 });
         }
@@ -168,6 +174,18 @@ export class Renderer {
     }
     for (let i = 0; i < 190; i++) add(3 + r() * (N - 6), 3 + r() * (N - 6));
     this.motes = motes;
+  }
+
+  buildWeather() {
+    const r = rng(4242);
+    const flakes = [], dust = [];
+    for (let i = 0; i < 90; i++) {
+      flakes.push({ nx: r(), ny: r(), vy: 26 + r() * 46, amp: 8 + r() * 20, sw: 0.4 + r() * 1.1, ph: r() * 6.28, s: 1.2 + r() * 2.2, a: 0.4 + r() * 0.5, wind: 10 + r() * 16 });
+    }
+    for (let i = 0; i < 60; i++) {
+      dust.push({ nx: r(), ny: r(), vy: -(6 + r() * 16), vx: (r() - 0.5) * 20, amp: 6 + r() * 14, ph: r() * 6.28, s: 1.0 + r() * 2.0, a: 0.35 + r() * 0.5, c: r() < 0.35 ? '#fff3c4' : r() < 0.7 ? '#ffd27a' : '#ff9a4d' });
+    }
+    return { flakes, dust };
   }
 
   buildStars() {
@@ -382,6 +400,7 @@ export class Renderer {
     this.drawTileGlows(ctx, t, offX, offY);
     this.drawMotes(ctx, t, offX, offY);
     this.drawGroundDecals(ctx, state, t);
+    this.drawWeather(ctx, t);
 
     // collect drawables
     const items = [];
@@ -477,6 +496,44 @@ export class Renderer {
     ctx.restore();
   }
 
+  drawWeather(ctx, t) {
+    const w = this.weather; if (!w) return;
+    const W = this.W, H = this.H;
+    const c = this.screenToWorld(W / 2, H / 2);
+    const zid = G.zoneAt(c.x, c.y);
+    if (zid !== 'frost' && zid !== 'solstice') return;
+    ctx.save();
+    if (zid === 'frost') {
+      const haze = ctx.createLinearGradient(0, 0, 0, H);
+      haze.addColorStop(0, 'rgba(160,215,255,0.08)'); haze.addColorStop(1, 'rgba(190,230,255,0.03)');
+      ctx.fillStyle = haze; ctx.fillRect(0, 0, W, H);
+      for (const f of w.flakes) {
+        const y = ((f.ny * H + t * f.vy) % (H + 24)) - 12;
+        const x = ((f.nx * W + t * f.wind + Math.sin(t * f.sw + f.ph) * f.amp) % (W + 20) + W + 20) % (W + 20) - 10;
+        ctx.globalAlpha = f.a * (0.65 + 0.35 * Math.sin(t * 1.3 + f.ph));
+        ctx.fillStyle = '#eef8ff';
+        const s = f.s;
+        ctx.fillRect(x, y, s, s);
+        if (s > 2.4) { ctx.globalAlpha *= 0.5; ctx.fillRect(x - s * 0.6, y + s * 0.3, s * 2.2, s * 0.6); }
+      }
+    } else {
+      const sun = ctx.createLinearGradient(0, 0, W * 0.4, H);
+      sun.addColorStop(0, 'rgba(255,205,120,0.10)'); sun.addColorStop(1, 'rgba(255,150,60,0.02)');
+      ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const d of w.dust) {
+        const y = (((d.ny * H + t * d.vy) % (H + 20)) + H + 20) % (H + 20) - 10;
+        const x = ((d.nx * W + t * d.vx + Math.sin(t * 0.7 + d.ph) * d.amp) % (W + 20) + W + 20) % (W + 20) - 10;
+        ctx.globalAlpha = d.a * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.6 + d.ph)));
+        ctx.fillStyle = d.c;
+        const s = d.s;
+        ctx.fillRect(x, y, s, s);
+        ctx.globalAlpha *= 0.35; ctx.fillRect(x - s, y + s * 0.25, s * 3, s * 0.5);
+      }
+    }
+    ctx.restore();
+  }
+
   drawRing(ctx, sx, sy, rPx, color, alpha, width = 3, ratio = 0.5) {
     ctx.save(); ctx.translate(sx, sy); ctx.scale(1, ratio);
     ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width / ratio;
@@ -505,7 +562,7 @@ export class Renderer {
       const ring = (id, color, solid) => {
         const m = state.monsters.get(id); if (!m) return;
         const sp = this.worldToScreen(m.rx, m.ry);
-        const def = G.MONSTERS[m.k] || {}; const size = (def.boss ? 60 : 24) * (def.scale || 1) * z;
+        const def = G.MONSTERS[m.k] || {}; const size = (def.boss ? 60 : 24) * (def.scale || 1) * (m.e && !def.boss ? G.ELITE.scaleMult : 1) * z;
         const rx = size, ry = size * 0.42;
         ctx.save(); ctx.translate(sp.x, sp.y + 2);
         ctx.strokeStyle = color; ctx.lineWidth = solid ? 2.4 : 1.6; ctx.globalAlpha = 0.9;
@@ -615,17 +672,29 @@ export class Renderer {
 
   drawMonster(ctx, m, sp, t, state) {
     const z = this.zoom, def = G.MONSTERS[m.k]; if (!def) return;
-    const isBoss = !!def.boss;
+    const isBoss = !!def.boss, elite = !!m.e && !isBoss;
     const img = isBoss ? this.assets.boss : this.assets.monsters;
     const cell = isBoss ? 176 : 100;
     const col = isBoss ? 0 : Math.max(0, G.MONSTER_ORDER.indexOf(m.k));
     const moving = !!m.v;
     const fr = moving ? (isBoss ? 1 + Math.floor(t * 2.6 + m.i * 0.3) % 2 : 1 + Math.floor(t * 5.5 + m.i * 0.41) % 2) : 0;
-    const sc = (def.scale || 1) * z;
+    const sizeMult = (def.scale || 1) * (elite ? G.ELITE.scaleMult : 1);
+    const sc = sizeMult * z;
     const w = cell * sc, h = cell * sc;
     const anchor = (MONSTER_ANCHORS[m.k] ?? 88) * sc;
-    const vis = (MONSTER_VIS[m.k] ?? 60) * (def.scale || 1) * z;
-    this.drawShadowEllipse(ctx, sp.x, sp.y + 2 * z, (isBoss ? 58 : 23) * (def.scale || 1) * z, (isBoss ? 22 : 8.5) * (def.scale || 1) * z, isBoss ? 0.4 : 0.32);
+    const vis = (MONSTER_VIS[m.k] ?? 60) * sizeMult * z;
+    this.drawShadowEllipse(ctx, sp.x, sp.y + 2 * z, (isBoss ? 58 : 23) * sizeMult * z, (isBoss ? 22 : 8.5) * sizeMult * z, isBoss ? 0.4 : 0.32);
+    if (elite) {
+      // golden elite aura on the ground
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const a = 0.24 + 0.1 * Math.sin(t * 2.6 + m.i);
+      const gr = ctx.createRadialGradient(sp.x, sp.y, 2 * z, sp.x, sp.y, 46 * sizeMult * z);
+      gr.addColorStop(0, `rgba(255,214,120,${a})`); gr.addColorStop(0.55, `rgba(255,165,60,${a * 0.5})`); gr.addColorStop(1, 'rgba(255,140,40,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 44 * sizeMult * z, 20 * sizeMult * z, 0, 0, 6.29); ctx.fill();
+      ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffd77a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2, 30 * sizeMult * z + Math.sin(t * 3 + m.i) * 2 * z, 13 * sizeMult * z, 0, 0, 6.29); ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     if ((m.f || 1) < 0) { ctx.translate(sp.x, 0); ctx.scale(-1, 1); ctx.drawImage(img, col * cell, fr * cell, cell, cell, -w / 2, sp.y - anchor, w, h); }
     else ctx.drawImage(img, col * cell, fr * cell, cell, cell, sp.x - w / 2, sp.y - anchor, w, h);
@@ -639,17 +708,19 @@ export class Renderer {
       gr.addColorStop(0, 'rgba(200,130,255,0.55)'); gr.addColorStop(1, 'rgba(120,60,255,0)');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sp.x, sp.y - vis * 0.4, 100 * z * (def.scale || 1), vis * 0.55, 0, 0, 6.29); ctx.fill(); ctx.restore();
     }
-    if (m.h < m.m || isTarget || isHover || isBoss) {
-      const bw = isBoss ? Math.round(92 * z) : Math.round(38 * z);
-      this.drawHpBar(ctx, sp.x, topY - 12, bw, m.h / m.m, isBoss ? '#c86bff' : (isTarget ? '#ff5a76' : '#ff6f7f'));
+    if (m.h < m.m || isTarget || isHover || isBoss || elite) {
+      const bw = isBoss ? Math.round(92 * z) : Math.round((elite ? 46 : 38) * z);
+      this.drawHpBar(ctx, sp.x, topY - 12, bw, m.h / m.m, isBoss ? '#c86bff' : (isTarget ? '#ff5a76' : elite ? '#ffc24a' : '#ff6f7f'));
     }
     if (isTarget || isHover) {
-      const label = `${def.name}  ·  Lv ${def.level}`;
+      const label = `${elite ? G.ELITE.label + ' ' : ''}${def.name}  ·  Lv ${def.level}`;
       this.drawLabel(ctx, label, sp.x, topY - 20, isTarget ? '#ffd9dd' : '#ffffff', 11.5, 600);
     } else if (isBoss) {
       this.drawLabel(ctx, def.name, sp.x, topY - 22, '#f2dcff', 14, 700, 'World Boss · Lv ' + def.level, '#c9b3ef');
+    } else if (elite) {
+      this.drawLabel(ctx, `${G.ELITE.label} ${def.name} · Elite`, sp.x, topY - 20, '#ffe08a', 11, 700);
     }
-    this.screenPos.set('m' + m.i, { sx: sp.x, sy: sp.y, top: topY, w: (isBoss ? 70 : 25) * (def.scale || 1) * z, h: vis, id: m.i });
+    this.screenPos.set('m' + m.i, { sx: sp.x, sy: sp.y, top: topY, w: (isBoss ? 70 : 25) * sizeMult * z, h: vis, id: m.i });
   }
 
   // ------------------------------------------------------------------ FX DRAWING
@@ -1201,7 +1272,7 @@ export class Renderer {
     // NPCs
     for (const n of G.NPCS) {
       const p = P(n.x, n.y);
-      ctx.fillStyle = '#ffd77a'; ctx.strokeStyle = 'rgba(4,6,14,0.9)'; ctx.lineWidth = 1.4 * k;
+      ctx.fillStyle = n.color || '#ffd77a'; ctx.strokeStyle = 'rgba(4,6,14,0.9)'; ctx.lineWidth = 1.4 * k;
       ctx.beginPath(); ctx.arc(p.x, p.y, 3.2 * k, 0, 6.29); ctx.fill(); ctx.stroke();
     }
     if (!state.joined) return;
@@ -1213,8 +1284,8 @@ export class Renderer {
         ctx.beginPath(); ctx.arc(p.x, p.y, (4.4 + Math.sin(t * 3) * 0.8) * k, 0, 6.29); ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2 * k; ctx.stroke(); ctx.restore();
       } else {
-        ctx.fillStyle = state.targetId === m.i ? '#ffffff' : '#ff6b78';
-        ctx.beginPath(); ctx.arc(p.x, p.y, 2.1 * k, 0, 6.29); ctx.fill();
+        ctx.fillStyle = state.targetId === m.i ? '#ffffff' : (m.e ? '#ffd24a' : '#ff6b78');
+        ctx.beginPath(); ctx.arc(p.x, p.y, (m.e ? 3.0 : 2.1) * k, 0, 6.29); ctx.fill();
       }
     }
     // players

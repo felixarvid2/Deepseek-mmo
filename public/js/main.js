@@ -157,7 +157,7 @@ function onSnap(m) {
     seenM.add(d.i);
     let e = state.monsters.get(d.i);
     if (!e) { e = { rx: d.x, ry: d.y }; state.monsters.set(d.i, e); }
-    e.i = d.i; e.k = d.k; e.x = d.x; e.y = d.y; e.h = d.h; e.m = d.m; e.v = d.v; e.f = d.f; e.tid = d.t;
+    e.i = d.i; e.k = d.k; e.x = d.x; e.y = d.y; e.h = d.h; e.m = d.m; e.v = d.v; e.f = d.f; e.tid = d.t; e.e = d.e || 0;
   }
   for (const id of [...state.monsters.keys()]) if (!seenM.has(id)) state.monsters.delete(id);
 

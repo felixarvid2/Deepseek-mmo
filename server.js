@@ -8,7 +8,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { WebSocketServer } from 'ws';
 import {
-  WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS,
+  WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE,
   xpToNext, jobXpToNext, deriveStats, classOf, tierInfo, zoneAt, isWalkable,
 } from './shared/game-data.js';
 
@@ -169,11 +169,18 @@ function bossView() {
 }
 
 // ------------------------------------------------------------------ world spawning
-function createMonster(type, x, y) {
+function monsterLabel(m) {
+  return (m.elite ? ELITE.label + ' ' : '') + m.def.name;
+}
+
+function createMonster(type, x, y, opts = {}) {
   const def = MONSTERS[type];
+  const elite = !!opts.elite && !def.boss;
+  const maxHp = Math.round(def.hp * (elite ? ELITE.hpMult : 1));
   const m = {
     id: nextMonsterId++, type, def, x, y, homeX: x, homeY: y, spawnHomeX: x, spawnHomeY: y, zone: zoneAt(x, y),
-    hp: def.hp, maxHp: def.hp, alive: true, respawnAt: 0, deadAt: 0,
+    elite, atk: def.atk * (elite ? ELITE.atkMult : 1), armor: def.def * (elite ? ELITE.defMult : 1),
+    hp: maxHp, maxHp, alive: true, respawnAt: 0, deadAt: 0,
     targetId: null, aggroUntil: 0, nextAttackAt: 0, nextAoeAt: 0,
     nextWander: 0, wanderTo: null, wanderUntil: 0, moving: false, facing: 1, dmg: new Map(),
   };
@@ -217,7 +224,7 @@ function buildMonsters() {
         if (!pick) pick = spots.find((s) => !chosen.includes(s));
         if (!pick) break;
         chosen.push(pick);
-        createMonster(spec.type, pick.x, pick.y);
+        createMonster(spec.type, pick.x, pick.y, { elite: !!spec.elite });
       }
     }
     console.log(`[spawn] ${zone}: ${chosen.length} monsters`);
@@ -424,7 +431,7 @@ function killPlayer(p, src) {
   p.credits = Math.max(0, p.credits - lost);
   p.respawnAt = now + PROGRESSION.deathRespawnMs;
   broadcast({ t: 'fx', e: { type: 'death', pid: p.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: classOf(p).color } });
-  sendToast(p, `You were defeated by ${src.def.name}. You lost ${lost} credits and return to Nexus Haven.`, 'danger');
+  sendToast(p, `You were defeated by ${monsterLabel(src)}. You lost ${lost} credits and return to Nexus Haven.`, 'danger');
   sendSelf(p); saveSoon();
 }
 
@@ -473,7 +480,7 @@ function monsterAI(m, now, dt) {
           x: +m.x.toFixed(2), y: +m.y.toFixed(2), tx: +target.x.toFixed(2), ty: +target.y.toFixed(2), radius: 0,
         },
       });
-      applyMonsterHit(m, target, m.def.atk);
+      applyMonsterHit(m, target, m.atk);
     }
   } else {
     const dh = Math.hypot(m.x - m.homeX, m.y - m.homeY);
@@ -584,7 +591,7 @@ function award(pl, xpGain, jobGain, creditGain) {
 function doPlayerDamage(p, m, rawAtk, opts = {}) {
   if (!m.alive) return 0;
   const now = Date.now();
-  const effDef = m.def.def * (1 - (opts.pierce || 0));
+  const effDef = m.armor * (1 - (opts.pierce || 0));
   let dmg = Math.max(1, rawAtk - effDef * 0.55);
   dmg *= 0.92 + Math.random() * 0.16;
   const crit = Math.random() < 0.12;
@@ -737,18 +744,19 @@ function onMonsterDeath(m, killer) {
     const pl = players.get(pid);
     if (!pl) continue;
     const share = entries.length === 1 ? 1 : rec.amount / total;
-    const xp = Math.max(1, Math.round(m.def.xp * bonus * share));
-    const jxp = Math.max(1, Math.round(m.def.jobXp * bonus * share));
-    const cr = Math.max(1, Math.round(m.def.credits * bonus * share));
+    const rw = m.elite ? ELITE.rewardMult : 1;
+    const xp = Math.max(1, Math.round(m.def.xp * rw * bonus * share));
+    const jxp = Math.max(1, Math.round(m.def.jobXp * rw * bonus * share));
+    const cr = Math.max(1, Math.round(m.def.credits * rw * bonus * share));
     award(pl, xp, jxp, cr);
-    sendToast(pl, `Defeated ${m.def.name}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits`, 'reward');
+    sendToast(pl, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits`, 'reward');
     sendSelf(pl);
   }
   m.dmg.clear();
   broadcast({
     t: 'fx', e: {
-      type: 'mdeath', id: m.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), boss: !!m.def.boss,
-      color: m.def.color, scale: m.def.scale || 1,
+      type: 'mdeath', id: m.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), boss: !!m.def.boss, elite: m.elite ? 1 : 0,
+      color: m.def.color, scale: (m.def.scale || 1) * (m.elite ? ELITE.scaleMult : 1),
     },
   });
   if (m.def.boss) system('The Aether Leviathan has fallen! The rifts calm for a while.');
@@ -904,7 +912,7 @@ function broadcastSnap(now) {
     if (!m.alive) continue;
     ms.push({
       i: m.id, k: m.type, x: +m.x.toFixed(2), y: +m.y.toFixed(2), h: Math.max(0, Math.round(m.hp)), m: m.maxHp,
-      v: m.moving ? 1 : 0, f: m.facing, t: m.targetId || 0,
+      v: m.moving ? 1 : 0, f: m.facing, t: m.targetId || 0, e: m.elite ? 1 : 0,
     });
   }
   broadcast({ t: 'snap', ts: now, p: ps, m: ms, boss: bossView() });

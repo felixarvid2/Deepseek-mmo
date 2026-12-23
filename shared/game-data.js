@@ -15,6 +15,7 @@ export const WORLD = {
 export const TILE_ORDER = [
   'grass', 'moss', 'flower', 'path', 'plaza', 'deck',
   'water', 'ash', 'lava', 'void', 'rune', 'stone',
+  'snow', 'ice', 'glacier', 'sand', 'sandstone', 'obsidian',
 ];
 const TILE_INDEX = Object.fromEntries(TILE_ORDER.map((name, i) => [name, i]));
 
@@ -200,7 +201,13 @@ export function deriveStats(clsId, tier, level) {
 export const MONSTER_ORDER = [
   'mossbot', 'glitch_slime', 'crystal_wisp', 'thorn_drone', 'rune_hound',
   'thicket_golem', 'ember_mech', 'void_sentinel', 'aether_wyrm',
+  'frost_wolf', 'aurora_wisp', 'glacier_golem', 'dune_stalker', 'mirage_djinn', 'obsidian_colossus',
 ];
+
+// Stronger, rarer versions of wild monsters: one per zone.
+export const ELITE = {
+  label: 'Alpha', hpMult: 2.4, atkMult: 1.35, defMult: 1.3, rewardMult: 2.6, scaleMult: 1.16,
+};
 
 export const MONSTERS = {
   mossbot: {
@@ -248,6 +255,36 @@ export const MONSTERS = {
     speed: 2.7, aggro: 8.0, range: 2.25, cd: 1.7, scale: 1.06, radius: 0.58, color: '#68e7ff',
     desc: 'A serpent of starlight and scale that coils through the dark.',
   },
+  frost_wolf: {
+    name: 'Frostfang Wolf', level: 27, hp: 720, atk: 58, def: 12, xp: 560, jobXp: 230, credits: 108,
+    speed: 3.0, aggro: 8.0, range: 1.65, cd: 1.45, scale: 0.98, radius: 0.5, color: '#bfe9ff',
+    desc: 'A lean winter hunter with ice-crusted fur and a frozen howl.',
+  },
+  aurora_wisp: {
+    name: 'Aurora Wisp', level: 29, hp: 650, atk: 62, def: 11, xp: 600, jobXp: 245, credits: 115,
+    speed: 2.6, aggro: 8.2, range: 2.3, cd: 1.9, scale: 0.94, radius: 0.45, color: '#86ffd9',
+    desc: 'A ribbon of northern light that drifts across the snowfields.',
+  },
+  glacier_golem: {
+    name: 'Glacier Golem', level: 31, hp: 1050, atk: 68, def: 18, xp: 720, jobXp: 290, credits: 138,
+    speed: 1.95, aggro: 6.5, range: 2.1, cd: 2.05, scale: 1.08, radius: 0.62, color: '#9fd8ff',
+    desc: 'A walking ice shelf with a cold star burning in its chest.',
+  },
+  dune_stalker: {
+    name: 'Dune Stalker', level: 35, hp: 880, atk: 78, def: 15, xp: 820, jobXp: 330, credits: 155,
+    speed: 3.15, aggro: 8.4, range: 1.7, cd: 1.4, scale: 0.98, radius: 0.52, color: '#ffcf7a',
+    desc: 'A glass-plated burrower that hunts beneath the burning dunes.',
+  },
+  mirage_djinn: {
+    name: 'Mirage Djinn', level: 37, hp: 940, atk: 84, def: 16, xp: 900, jobXp: 360, credits: 170,
+    speed: 2.7, aggro: 8.6, range: 2.4, cd: 1.85, scale: 1.0, radius: 0.5, color: '#ffb86b',
+    desc: 'A heat-shimmer spirit bound to a sun-forged ring.',
+  },
+  obsidian_colossus: {
+    name: 'Obsidian Colossus', level: 40, hp: 1500, atk: 94, def: 24, xp: 1100, jobXp: 440, credits: 210,
+    speed: 2.05, aggro: 6.8, range: 2.2, cd: 2.1, scale: 1.14, radius: 0.66, color: '#d08bff',
+    desc: 'A towering slab of black glass split by veins of solar fire.',
+  },
   leviathan: {
     name: 'Aether Leviathan', level: 35, hp: 12000, atk: 88, def: 20, xp: 5000, jobXp: 2000, credits: 1500,
     speed: 2.15, aggro: 10.5, range: 2.9, cd: 1.8, scale: 1.24, radius: 1.15, color: '#c882ff',
@@ -270,18 +307,29 @@ export const SPAWN_TABLE = {
   forest: [
     { type: 'mossbot', count: 6 }, { type: 'glitch_slime', count: 4 },
     { type: 'crystal_wisp', count: 3 }, { type: 'thorn_drone', count: 2 },
+    { type: 'thorn_drone', count: 1, elite: true },
   ],
   marsh: [
     { type: 'thorn_drone', count: 5 }, { type: 'rune_hound', count: 5 },
     { type: 'thicket_golem', count: 4 }, { type: 'crystal_wisp', count: 2 },
+    { type: 'thicket_golem', count: 1, elite: true },
   ],
   foundry: [
     { type: 'ember_mech', count: 6 }, { type: 'rune_hound', count: 3 },
     { type: 'thicket_golem', count: 2 }, { type: 'void_sentinel', count: 1 },
+    { type: 'ember_mech', count: 1, elite: true },
   ],
   chasm: [
     { type: 'void_sentinel', count: 5 }, { type: 'aether_wyrm', count: 4 },
-    { type: 'ember_mech', count: 2 },
+    { type: 'ember_mech', count: 2 }, { type: 'aether_wyrm', count: 1, elite: true },
+  ],
+  frost: [
+    { type: 'frost_wolf', count: 5 }, { type: 'aurora_wisp', count: 4 },
+    { type: 'glacier_golem', count: 3 }, { type: 'glacier_golem', count: 1, elite: true },
+  ],
+  solstice: [
+    { type: 'dune_stalker', count: 5 }, { type: 'mirage_djinn', count: 4 },
+    { type: 'obsidian_colossus', count: 3 }, { type: 'obsidian_colossus', count: 1, elite: true },
   ],
 };
 
@@ -291,13 +339,17 @@ export const ZONES = [
   { id: 'marsh', name: 'Glasswater Marsh', subtitle: 'Moonlit wetlands', level: 'Lv 6-12', color: '#76b8ff', center: [67, 33] },
   { id: 'foundry', name: 'Cinder Foundry', subtitle: 'Ruined forgeworks', level: 'Lv 13-20', color: '#ff9a66', center: [62, 62] },
   { id: 'chasm', name: 'Umbral Chasm', subtitle: 'Rift-torn edge', level: 'Lv 21-30', color: '#d18cff', center: [26, 63] },
+  { id: 'frost', name: 'Frostspire Reach', subtitle: 'Frozen highlands', level: 'Lv 26-33', color: '#a9e4ff', center: [82, 8] },
+  { id: 'solstice', name: 'Solstice Wastes', subtitle: 'Sun-scorched dunes', level: 'Lv 34-40', color: '#ffcf7a', center: [8, 82] },
 ];
 export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
 // ------------------------------------------------------------------ npcs
 export const NPCS = [
   { id: 'fate', name: 'Fate Weaver Lyra', title: 'Keeper of Ascension', x: 41.4, y: 43.5, form: 8, color: '#ffd77a', role: 'evolve', line: 'Your story is not finished, wayfarer. Step closer and I will weave its next chapter.' },
-  { id: 'gate', name: 'Gatekeeper Orin', title: 'Warden of the Waygate', x: 47.4, y: 41.0, form: 2, color: '#7fe4ff', role: 'flavor', line: 'The Waygate hums with four roads: Verdant north, Glasswater east, Cinder south and Umbral west. Choose with care.' },
+  { id: 'gate', name: 'Gatekeeper Orin', title: 'Warden of the Waygate', x: 47.4, y: 41.0, form: 2, color: '#7fe4ff', role: 'flavor', line: 'The Waygate hums with six roads: Verdant north, Glasswater east, Cinder south, Umbral west, Frostspire up the east road and Solstice down the south road. Choose with care.' },
+  { id: 'frostwarden', name: 'Frostwarden Sela', title: 'Watcher of the Frostspire', x: 84.6, y: 25.5, form: 10, color: '#a9e4ff', role: 'flavor', line: 'Snow keeps no secrets for long. Follow the lamps north to Frostspire Reach. Its Alpha Glacier Golem sleeps deep in the drifts, and it wakes hungry.' },
+  { id: 'sunwarden', name: 'Sunwarden Kael', title: 'Keeper of the Solstice', x: 25.8, y: 84.6, form: 14, color: '#ffcf7a', role: 'flavor', line: 'Past these dunes the sun never sets. The Solstice Wastes hold the Alpha Obsidian Colossus. Bring fire, steel and friends.' },
 ];
 export const EVOLVE_NPC = NPCS[0];
 
@@ -310,6 +362,7 @@ function hash2(x, y, s = 0) {
 
 const WILD_CENTERS = [
   ['forest', 33, 22], ['marsh', 67, 33], ['foundry', 62, 62], ['chasm', 26, 63],
+  ['frost', 82, 8], ['solstice', 8, 82],
 ];
 
 export function zoneAt(x, y) {
@@ -366,6 +419,16 @@ function generateMap() {
         else if (hash2(x, y, 35) > 0.8) tile = 'deck';
         else if (hash2(x, y, 36) > 0.55) tile = 'void';
         else tile = 'ash';
+      } else if (z === 'frost') {
+        const glaciers = [[84.6, 9.0, 2.6], [75.8, 7.5, 2.2]];
+        if (glaciers.some(([px, py, pr]) => Math.hypot(cx - px, cy - py) <= pr)) { tile = 'glacier'; blk = 1; }
+        else if (hash2(x, y, 43) > 0.8) tile = 'ice';
+        else tile = 'snow';
+      } else if (z === 'solstice') {
+        const glass = [[4.8, 85.5, 2.4], [12.5, 77.0, 2.0]];
+        if (glass.some(([px, py, pr]) => Math.hypot(cx - px, cy - py) <= pr)) { tile = 'obsidian'; blk = 1; }
+        else if (hash2(x, y, 45) > 0.86) tile = 'sandstone';
+        else tile = 'sand';
       } else {
         // chasm
         if (Math.hypot(cx - 24, cy - 62) <= 2.9) tile = 'rune';
@@ -375,7 +438,10 @@ function generateMap() {
 
       // the four star-roads out of Nexus Haven (3 tiles wide causeways)
       const onRoad = z !== 'hub' && (Math.abs(x - 45) <= 1 || Math.abs(y - 45) <= 1);
-      if (onRoad) { tile = 'stone'; blk = 0; }
+      // two outer spurs: east road up to Frostspire Reach, south road out to Solstice Wastes
+      const onFrostRoad = z !== 'hub' && (Math.abs(x - 82) <= 1 && y >= 3 && y <= 45);
+      const onSolsticeRoad = z !== 'hub' && (Math.abs(y - 82) <= 1 && x >= 3 && x <= 45);
+      if (onRoad || onFrostRoad || onSolsticeRoad) { tile = 'stone'; blk = 0; }
 
       // map border
       if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) {
@@ -383,6 +449,8 @@ function generateMap() {
         if (z === 'hub') tile = 'stone';
         else if (z === 'foundry' && tile !== 'lava') tile = 'void';
         else if (z === 'chasm') tile = 'void';
+        else if (z === 'frost' && tile !== 'glacier') tile = 'ice';
+        else if (z === 'solstice' && tile !== 'obsidian') tile = 'sandstone';
       }
 
       const i = y * N + x;
@@ -436,6 +504,11 @@ function generateMap() {
     addProp('lamp', d, 47.1, { scale: 0.85, layer: 1 });
     addProp('lamp', 90 - d, 42.9, { scale: 0.85, layer: 1 });
   }
+  // lamps along the Frostspire and Solstice spurs
+  for (const d of [5, 12, 19, 26, 33, 40]) {
+    addProp('lamp', 84.15, d, { scale: 0.85, layer: 1 });
+    addProp('lamp', d, 84.15, { scale: 0.85, layer: 1 });
+  }
 
   // ---- zone features
   const fixed = [
@@ -447,6 +520,14 @@ function generateMap() {
     ['vent', 79.0, 68.0, { solid: 0.55 }], ['wreck', 65.0, 77.0, { solid: 0.85, scale: 1.0 }], ['wreck', 49.0, 62.5, { solid: 0.85, scale: 0.92 }],
     ['runestone', 24.6, 67.4, { solid: 0.5 }], ['runestone', 20.0, 56.6, { solid: 0.5, scale: 0.95 }], ['runestone', 32.2, 57.0, { solid: 0.5, scale: 0.95 }],
     ['runestone', 34.5, 67.8, { solid: 0.5, scale: 0.95 }], ['pillar', 15.5, 63.5, { solid: 0.5, scale: 0.95 }], ['pillar', 27.0, 72.0, { solid: 0.5, scale: 0.9 }],
+    // Frostspire Reach
+    ['ice_spire', 86.8, 14.6, { solid: 0.55 }], ['ice_spire', 78.2, 11.4, { solid: 0.55, scale: 0.92 }],
+    ['frost_pine', 86.6, 20.2, { solid: 0.5 }], ['frost_pine', 71.0, 6.5, { solid: 0.5, scale: 0.94 }],
+    ['crystal', 78.5, 20.5, { solid: 0.36 }],
+    // Solstice Wastes
+    ['sun_obelisk', 13.2, 74.6, { solid: 0.5 }], ['sun_obelisk', 17.5, 87.2, { solid: 0.5, scale: 0.92 }],
+    ['runestone', 22.0, 78.8, { solid: 0.48 }], ['pillar', 9.0, 88.0, { solid: 0.5, scale: 0.95 }],
+    ['crystal', 5.5, 78.5, { solid: 0.36 }],
   ];
   for (const [key, x, y, opts] of fixed) addProp(key, x, y, opts);
 
@@ -456,14 +537,17 @@ function generateMap() {
       const z = zoneAt(x + 0.5, y + 0.5);
       if (z === 'hub') continue;
       if (Math.abs(x - 45) <= 2 || Math.abs(y - 45) <= 2) continue;
+      if (Math.abs(x - 82) <= 2 && y <= 46) continue;
+      if (Math.abs(y - 82) <= 2 && x <= 46) continue;
       const i = y * N + x;
       if (blocked[i]) continue;
       const tile = TILE_ORDER[tiles[i]];
-      if (tile === 'water' || tile === 'lava') continue;
+      if (tile === 'water' || tile === 'lava' || tile === 'glacier' || tile === 'obsidian') continue;
       const cx = x + 0.5 + (hash2(x, y, 71) - 0.5) * 0.45;
       const cy = y + 0.5 + (hash2(x, y, 72) - 0.5) * 0.45;
       if (Math.hypot(cx - 45, cy - 45) < 14.6) continue;
       if (Math.hypot(cx - WORLD.bossHome.x, cy - WORLD.bossHome.y) < 5.4) continue;
+      if (NPCS.some((n) => Math.hypot(cx - n.x, cy - n.y) < 2.0)) continue;
       const r = hash2(x, y, 73);
       let key = null;
       if (z === 'forest') {
@@ -478,6 +562,14 @@ function generateMap() {
         if (r > 0.975) key = 'vent';
         else if (r > 0.961) key = 'wreck';
         else if (r > 0.942) key = 'pillar';
+      } else if (z === 'frost') {
+        if (r > 0.962) key = 'ice_spire';
+        else if (r > 0.918) key = 'frost_pine';
+        else if (r > 0.896) key = 'crystal';
+      } else if (z === 'solstice') {
+        if (r > 0.965) key = 'sun_obelisk';
+        else if (r > 0.932) key = 'pillar';
+        else if (r > 0.906) key = 'runestone';
       } else {
         if (r > 0.953) key = 'runestone';
         else if (r > 0.928) key = 'crystal_dark';
@@ -485,7 +577,7 @@ function generateMap() {
       }
       if (!key) continue;
       if (near(cx, cy, 2.15)) continue;
-      const solidBy = { tree: 0.46, tree_glow: 0.52, crystal: 0.35, crystal_dark: 0.35, vent: 0.52, wreck: 0.8, pillar: 0.48, runestone: 0.48 };
+      const solidBy = { tree: 0.46, tree_glow: 0.52, crystal: 0.35, crystal_dark: 0.35, vent: 0.52, wreck: 0.8, pillar: 0.48, runestone: 0.48, ice_spire: 0.55, frost_pine: 0.5, sun_obelisk: 0.5 };
       if (kNearBlocked(key, cx, cy, solidBy[key] || 0, tiles, blocked, N)) continue;
       addProp(key, cx, cy, { solid: solidBy[key] || 0, scale: 0.9 + hash2(x, y, 74) * 0.18 });
     }
@@ -497,7 +589,8 @@ function generateMap() {
 function kNearBlocked(key, x, y, radius, tiles, blocked, N) {
   // never block the only walkable cell of a small island: only place if neighbours are open
   if (radius <= 0) return false;
-  if (tiles[Math.floor(y) * N + Math.floor(x)] === TILE_INDEX.water) return true;
+  const ti = tiles[Math.floor(y) * N + Math.floor(x)];
+  if (ti === TILE_INDEX.water || ti === TILE_INDEX.lava || ti === TILE_INDEX.glacier || ti === TILE_INDEX.obsidian) return true;
   return false;
 }
 

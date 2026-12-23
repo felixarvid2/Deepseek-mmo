@@ -1,10 +1,11 @@
-"""Forge nine regular monsters and the Aether Leviathan world boss with pixelforge.sculpt.
+"""Forge fifteen regular monsters and the Aether Leviathan world boss with pixelforge.sculpt.
 
-Output: public/assets/monsters.png (9 columns x 3 frames, 100 px cells)
+Output: public/assets/monsters.png (15 columns x 3 frames, 100 px cells)
         public/assets/boss.png     (3 frames, 176 px cells)
 """
 from __future__ import annotations
 
+import math
 import sys
 
 import numpy as np
@@ -14,7 +15,8 @@ from art_common import (ASSETS, PREVIEW, V, cap, ell, frame_from, halo, nrm, ren
                         save_preview, sph)
 
 ORDER = ["mossbot", "glitch_slime", "crystal_wisp", "thorn_drone", "rune_hound",
-         "thicket_golem", "ember_mech", "void_sentinel", "aether_wyrm"]
+         "thicket_golem", "ember_mech", "void_sentinel", "aether_wyrm",
+         "frost_wolf", "aurora_wisp", "glacier_golem", "dune_stalker", "mirage_djinn", "obsidian_colossus"]
 CAMS = {
     "mossbot": (0.72, 1.18),
     "glitch_slime": (0.68, 1.15),
@@ -25,6 +27,12 @@ CAMS = {
     "ember_mech": (1.2, 1.56),
     "void_sentinel": (1.16, 1.48),
     "aether_wyrm": (1.24, 1.62),
+    "frost_wolf": (0.9, 1.45),
+    "aurora_wisp": (1.15, 1.55),
+    "glacier_golem": (1.32, 1.8),
+    "dune_stalker": (1.0, 1.62),
+    "mirage_djinn": (1.28, 1.72),
+    "obsidian_colossus": (1.4, 1.88),
 }
 SIZE = 100
 BOSS_SIZE = 176
@@ -293,10 +301,216 @@ def build_aether_wyrm(fr):
     return m
 
 
+def build_frost_wolf(fr):
+    b = [0, 0.06, -0.04][fr]
+    sw = [0, 0.08, -0.06][fr]
+    m = Model()
+    for s in (-1, 1):
+        for (lx, ly) in ((0.32, 0.22), (-0.36, 0.22)):
+            step = sw if lx > 0 else -sw
+            cap(m, (lx, 0.52 + b, 0.22 * s), (lx + 0.05 + step, 0.14, 0.26 * s), 0.1, 0.075, "ice", 0.02)
+            ell(m, (lx + 0.08 + step, 0.07, 0.26 * s), (0.14, 0.07, 0.095), "steel_dark", 0.02)
+    ell(m, (0.0, 0.66 + b, 0), (0.48, 0.28, 0.3), "white", 0.04)
+    ell(m, (-0.04, 0.74 + b, 0), (0.4, 0.18, 0.26), "ice", 0.03)
+    for i, x in enumerate((-0.22, 0.0, 0.2)):
+        cap(m, (x, 0.88 + b, 0), (x - 0.1, 1.12 + b, 0.02 * (i - 1)), 0.075, 0.012, "ice", 0.0)
+        sph(m, (x - 0.1, 1.12 + b, 0.02 * (i - 1)), 0.03, "cyan_g")
+    cap(m, (-0.44, 0.78 + b, 0), (-0.8, 0.98 + b + sw * 0.5, 0.06), 0.11, 0.035, "ice", 0.02)
+    sph(m, (-0.82, 0.99 + b + sw * 0.5, 0.06), 0.05, "white_g")
+    ell(m, (0.32, 0.6 + b, 0), (0.22, 0.24, 0.26), "white", 0.03)
+    ell(m, (0.5, 0.9 + b, 0), (0.23, 0.21, 0.22), "white", 0.03)
+    ell(m, (0.68, 0.84 + b, 0), (0.17, 0.11, 0.14), "ice", 0.02)
+    ell(m, (0.82, 0.86 + b, 0), (0.07, 0.06, 0.08), "ink", 0.0)
+    sph(m, (0.87, 0.88 + b, 0), 0.035, "white_g")
+    for s in (-1, 1):
+        cap(m, (0.42, 1.04 + b, 0.15 * s), (0.34, 1.34 + b, 0.24 * s), 0.085, 0.015, "ice", 0.0)
+        cap(m, (0.36, 1.3 + b, 0.22 * s), (0.32, 1.42 + b, 0.26 * s), 0.03, 0.008, "cyan_g", 0.0)
+        sph(m, (0.6, 0.94 + b, 0.12 * s), 0.045, "cyan_g")
+        ell(m, (0.2, 0.86 + b, 0.26 * s), (0.16, 0.1, 0.09), "white", 0.02)
+        cap(m, (0.76, 0.78 + b, 0.06 * s), (0.78, 0.7 + b, 0.06 * s), 0.022, 0.006, "white_g", 0.0)
+    return m
+
+
+def build_aurora_wisp(fr):
+    b = [0, 0.08, -0.05][fr]
+    m = Model()
+    ell(m, (0, 1.05 + b, 0), (0.3, 0.36, 0.26), "teal_g", 0.03)
+    ell(m, (0.04, 1.07 + b, 0.02), (0.2, 0.26, 0.19), "emerald_g", 0.02)
+    sph(m, (0, 1.2 + b, 0.06), 0.11, "white_g")
+    ell(m, (0.24, 1.02 + b, 0), (0.09, 0.16, 0.15), "ink", 0.0)
+    for z in (-0.09, 0.09):
+        sph(m, (0.32, 1.06 + b, z), 0.04, "cyan_g")
+    for s in (-1, 1):
+        for j in range(5):
+            t0 = j / 5
+            x = -0.1 + 0.5 * t0
+            y = 1.55 + 0.18 * math.sin(t0 * 2.4 + 0.5 * fr) - 0.35 * t0 * t0 + b
+            z = s * (0.18 + 0.32 * t0 + 0.05 * math.sin(t0 * 3.0))
+            ell(m, (x - 0.15, y, z), (0.16, 0.05, 0.055), ("violet", "cyan", "teal", "emerald", "cyan")[j], 0.02,
+                R=frame_from(V(0.2, 0.35, 0.2 * s)))
+            sph(m, (x - 0.15, y, z), 0.028, "white_g" if j % 2 == 0 else "cyan_g")
+    for k, (x, z) in enumerate(((-0.15, 0.12), (-0.28, -0.1), (-0.05, -0.2))):
+        cap(m, (x, 0.95 + b, z), (x - 0.35, 0.45 + b + 0.08 * k * (1 if fr == 1 else -1), z * 1.6), 0.13, 0.03,
+            "cyan" if k % 2 else "teal", 0.02)
+        sph(m, (x - 0.36, 0.44 + b, z * 1.6), 0.04, "white_g")
+    for (x, y, z) in ((0.25, 1.42, 0.2), (-0.3, 1.5, -0.12), (0.1, 0.72, 0.3)):
+        cap(m, (x, y + b, z), (x + 0.06, y + 0.16 + b, z), 0.035, 0.008, "white_g", 0.0)
+    return m
+
+
+def build_glacier_golem(fr):
+    b = [0, 0.07, -0.04][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    for s in (-1, 1):
+        cap(m, (-0.05, 0.62 + b, 0.3 * s), (0.0, 0.18, 0.34 * s), 0.24, 0.28, "steel", 0.03)
+        ell(m, (0.04, 0.13, 0.34 * s), (0.3, 0.14, 0.24), "ice", 0.03)
+    ell(m, (0.0, 0.72 + b, 0), (0.46, 0.3, 0.44), "steel_dark", 0.03)
+    ell(m, (0.02, 1.2 + b, 0), (0.56, 0.48, 0.52), "ice", 0.04)
+    ell(m, (0.06, 1.22 + b, 0), (0.48, 0.4, 0.44), "cyan", 0.03)
+    ell(m, (-0.06, 1.3 + b, 0), (0.44, 0.34, 0.38), "steel", 0.03)
+    sph(m, (0.44, 1.2 + b, 0), 0.12, "cyan_g")
+    ring(m, (0.47, 1.2 + b, 0), 0.19, "ice", 8, 0.03)
+    for s in (-1, 1):
+        ell(m, (0.0, 1.62 + b, 0.52 * s), (0.34, 0.3, 0.3), "ice", 0.04)
+        ell(m, (-0.04, 1.7 + b, 0.55 * s), (0.26, 0.16, 0.24), "steel", 0.03)
+        for k, (dx, dy, dz) in enumerate(((-0.1, 0.34, 0.08), (0.06, 0.44, -0.06), (0.2, 0.3, 0.1))):
+            cap(m, (0.0, 1.8 + b, 0.55 * s), (dx, 1.82 + dy + b, 0.55 * s + dz * s), 0.085, 0.012, "ice" if k != 1 else "white", 0.0)
+            sph(m, (dx, 1.82 + dy + b, 0.55 * s + dz * s), 0.035, "cyan_g")
+    for s in (-1, 1):
+        cap(m, (0.02, 1.5 + b, 0.66 * s), (0.12 + sw * 0.4, 1.02 + b, 0.76 * s), 0.2, 0.17, "steel_dark", 0.03)
+        ell(m, (0.16 + sw, 0.86 + b, 0.78 * s), (0.27, 0.25, 0.25), "ice", 0.03)
+        ell(m, (0.28 + sw, 0.68 + b, 0.8 * s), (0.2, 0.16, 0.2), "cyan", 0.02)
+        for k in (-1, 0, 1):
+            cap(m, (0.38 + sw, 0.64 + b, 0.8 * s + 0.08 * k), (0.46 + sw, 0.42 + b, 0.8 * s + 0.1 * k), 0.06, 0.02, "white", 0.0)
+    ell(m, (0.12, 1.86 + b, 0), (0.26, 0.22, 0.26), "ice", 0.03)
+    ell(m, (0.22, 1.8 + b, 0), (0.18, 0.14, 0.18), "steel_dark", 0.02)
+    for z in (-0.085, 0.085):
+        sph(m, (0.36, 1.84 + b, z), 0.05, "cyan_g")
+    for z, hgt in ((-0.15, 0.3), (0.0, 0.42), (0.15, 0.3)):
+        cap(m, (0.08, 2.04 + b, z), (0.0, 2.04 + b + hgt, z * 1.6), 0.055, 0.012, "ice", 0.0)
+        sph(m, (0.0, 2.04 + b + hgt, z * 1.6), 0.028, "cyan_g")
+    for (x, y, z) in ((0.5, 1.5, 0.3), (-0.4, 1.1, -0.3), (0.3, 0.5, 0.4)):
+        sph(m, (x, y + b + 0.04 * fr, z), 0.04, "white_g")
+    return m
+
+
+def build_dune_stalker(fr):
+    b = [0, 0.05, -0.04][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    for s in (-1, 1):
+        for i, x in enumerate((-0.34, -0.05, 0.24)):
+            k = sw * (i - 1) * 0.45
+            cap(m, (x, 0.55 + b, 0.3 * s), (x + 0.08 + k, 0.42 + b, 0.62 * s), 0.075, 0.055, "brass", 0.02)
+            cap(m, (x + 0.08 + k, 0.42 + b, 0.62 * s), (x + 0.1 + k, 0.1, 0.82 * s), 0.055, 0.025, "steel_dark", 0.02)
+            sph(m, (x + 0.1 + k, 0.07, 0.84 * s), 0.04, "gold_g")
+    segs = [(-0.52, 0.6, 0.24, 0.18), (-0.24, 0.68, 0.28, 0.24), (0.04, 0.74, 0.3, 0.28), (0.3, 0.7, 0.26, 0.24)]
+    for i, (x, y, r, h) in enumerate(segs):
+        ell(m, (x, y + b, 0), (r + 0.04, h, r + 0.06), "brass" if i % 2 == 0 else "gold", 0.03)
+        ell(m, (x, y + 0.16 + b, 0), (r * 0.75, 0.07, r * 0.8), "leather", 0.02)
+        sph(m, (x, y + 0.24 + b, 0), 0.045, "orange_g" if i % 2 else "lava_g")
+    for s in (-1, 1):
+        cap(m, (0.5, 0.72 + b, 0.24 * s), (0.78 + sw, 0.82 + b, 0.42 * s), 0.11, 0.09, "brass", 0.02)
+        ell(m, (0.94 + sw, 0.86 + b, 0.5 * s), (0.2, 0.1, 0.12), "gold", 0.02, R=frame_from(V(0.6, 0.2, 0.3 * s)))
+        cap(m, (0.92 + sw, 0.92 + b, 0.52 * s), (1.12 + sw, 1.0 + b, 0.3 * s), 0.045, 0.01, "steel_dark", 0.0)
+        sph(m, (0.86 + sw, 0.88 + b, 0.5 * s), 0.045, "orange_g")
+    ell(m, (0.56, 0.72 + b, 0), (0.22, 0.18, 0.22), "steel_dark", 0.03)
+    for z in (-0.1, 0.1):
+        sph(m, (0.74, 0.78 + b, z), 0.05, "lava_g")
+    for z in (-0.06, 0.06):
+        sph(m, (0.76, 0.68 + b, z), 0.03, "orange_g")
+    pts = [(-0.62, 0.72, 0), (-0.86, 0.92, 0.05), (-0.92, 1.24, 0.1), (-0.76, 1.5, 0.12), (-0.54, 1.62, 0.1)]
+    for i in range(len(pts) - 1):
+        a = pts[i]
+        e = pts[i + 1]
+        t = 0.12 - 0.015 * i
+        cap(m, (a[0], a[1] + b, a[2]), (e[0], e[1] + b, e[2]), t, t * 0.85, "brass" if i % 2 == 0 else "steel_dark", 0.03)
+        sph(m, (e[0], e[1] + b, e[2]), t * 0.6 + 0.02, "orange_g" if i > 1 else "gold")
+    sph(m, (-0.44, 1.68 + b, 0.1), 0.08, "lava_g")
+    cap(m, (-0.44, 1.68 + b, 0.1), (-0.28, 1.84 + b, 0.08), 0.06, 0.012, "steel", 0.0)
+    sph(m, (-0.28, 1.84 + b, 0.08), 0.035, "lava_g")
+    return m
+
+
+def build_mirage_djinn(fr):
+    b = [0, 0.09, -0.05][fr]
+    sw = [0, 0.08, -0.06][fr]
+    m = Model()
+    for i, (x, y, r) in enumerate(((0.0, 0.32, 0.16), (-0.12, 0.52, 0.2), (-0.2, 0.72, 0.24))):
+        ell(m, (x - 0.1 * i, y + b * 0.4, 0.06 * i), (r, r * 0.9, r * 0.85), ("orange", "gold", "brass")[i], 0.03)
+    ell(m, (0.0, 1.08 + b, 0), (0.36, 0.42, 0.32), "gold", 0.04)
+    ell(m, (0.06, 1.12 + b, 0), (0.26, 0.32, 0.24), "orange", 0.03)
+    ell(m, (-0.02, 0.86 + b, 0), (0.34, 0.1, 0.3), "magenta", 0.02)
+    sph(m, (0.3, 0.9 + b, 0.12), 0.075, "cyan_g")
+    for s in (-1, 1):
+        cap(m, (0.06, 1.36 + b, 0.34 * s), (0.28, 1.12 + b, 0.42 * s), 0.09, 0.08, "gold", 0.02)
+        cap(m, (0.28, 1.12 + b, 0.42 * s), (0.44 + sw * 0.5, 1.18 + b, 0.12 * s), 0.075, 0.055, "orange", 0.02)
+        ell(m, (0.5 + sw * 0.5, 1.2 + b, 0.1 * s), (0.08, 0.075, 0.075), "brass", 0.0)
+        ell(m, (0.34, 1.13 + b, 0.3 * s), (0.07, 0.07, 0.08), "gold_g", 0.0)
+    ell(m, (0.08, 1.56 + b, 0), (0.22, 0.22, 0.2), "orange", 0.03)
+    ell(m, (0.22, 1.52 + b, 0), (0.14, 0.13, 0.14), "gold", 0.02)
+    for z in (-0.07, 0.07):
+        sph(m, (0.32, 1.55 + b, z), 0.038, "lava_g")
+    ell(m, (0.02, 1.76 + b, 0), (0.29, 0.16, 0.26), "violet", 0.03)
+    ell(m, (-0.02, 1.86 + b, 0), (0.2, 0.12, 0.18), "magenta", 0.02)
+    sph(m, (0.22, 1.8 + b, 0.02), 0.07, "cyan_g")
+    for k in range(3):
+        sph(m, (0.24 + 0.04 * k, 1.94 + k * 0.07 + b, 0.02), 0.03, "gold_g")
+    cap(m, (0.52 + sw * 0.5, 1.24 + b, 0.1), (0.76 + sw, 1.5 + b, 0.04), 0.045, 0.012, "gold", 0.0)
+    sph(m, (0.5 + sw * 0.5, 1.2 + b, 0.1), 0.06, "lava_g")
+    ring(m, (0.0, 1.5 + b, -0.05), 0.56, "gold_g", 16, 0.036, normal=(0.5, 0.1, 0.86))
+    for i, (x, y, z) in enumerate(((0.42, 1.9, 0.25), (-0.3, 1.8, 0.4), (0.1, 2.2, -0.2))):
+        sph(m, (x, y + b + 0.05 * fr * (1 if i % 2 else -1), z), 0.045, "gold_g" if i % 2 else "orange_g")
+    return m
+
+
+def build_obsidian_colossus(fr):
+    b = [0, 0.07, -0.04][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    for s in (-1, 1):
+        cap(m, (0.0, 0.7 + b, 0.32 * s), (0.04, 0.16, 0.36 * s), 0.24, 0.3, "void", 0.03)
+        ell(m, (0.1, 0.12, 0.36 * s), (0.32, 0.13, 0.25), "shadow", 0.02)
+        ell(m, (0.06, 0.34, 0.36 * s), (0.26, 0.08, 0.22), "gold", 0.02)
+    ell(m, (0.0, 0.82 + b, 0), (0.46, 0.28, 0.42), "ink", 0.03)
+    ell(m, (0.0, 1.32 + b, 0), (0.62, 0.56, 0.58), "void", 0.04)
+    ell(m, (0.1, 1.3 + b, 0), (0.48, 0.44, 0.46), "ink", 0.03)
+    sph(m, (0.42, 1.34 + b, 0), 0.14, "lava_g")
+    for (z, ht) in ((-0.26, 0.3), (0, 0.42), (0.26, 0.3)):
+        cap(m, (0.48, 1.34 + b, 0), (0.52, 1.34 + b + ht * 0.4, z), 0.035, 0.012, "orange_g", 0.0)
+    for s in (-1, 1):
+        ell(m, (0.0, 1.74 + b, 0.58 * s), (0.4, 0.32, 0.34), "void", 0.04)
+        ell(m, (-0.04, 1.86 + b, 0.6 * s), (0.3, 0.14, 0.26), "steel_dark", 0.03)
+        for k, (dx, dy, dz) in enumerate(((-0.14, 0.5, 0.06), (0.04, 0.66, -0.04), (0.22, 0.46, 0.08))):
+            cap(m, (0.0, 1.92 + b, 0.6 * s), (dx, 1.92 + dy + b, 0.6 * s + dz * s), 0.105, 0.014, "shadow", 0.0)
+            cap(m, (dx * 0.7, 1.92 + dy * 0.72 + b, 0.6 * s + dz * 0.7 * s), (dx, 1.92 + dy + b, 0.6 * s + dz * s), 0.04, 0.008, "magenta_g", 0.0)
+    for s in (-1, 1):
+        cap(m, (0.02, 1.62 + b, 0.72 * s), (0.14 + sw * 0.4, 1.1 + b, 0.82 * s), 0.23, 0.19, "void", 0.03)
+        ell(m, (0.18 + sw, 0.92 + b, 0.84 * s), (0.3, 0.3, 0.28), "shadow", 0.03)
+        for k in (-1, 0, 1):
+            cap(m, (0.32 + sw, 0.78 + b, 0.84 * s + 0.1 * k), (0.46 + sw, 0.5 + b, 0.84 * s + 0.12 * k), 0.075, 0.018, "ink", 0.0)
+            sph(m, (0.46 + sw, 0.5 + b, 0.84 * s + 0.12 * k), 0.03, "magenta_g")
+        cap(m, (0.08, 1.62 + b, 0.74 * s), (0.16, 1.24 + b, 0.82 * s), 0.07, 0.02, "orange_g", 0.0)
+    ell(m, (0.12, 1.98 + b, 0), (0.28, 0.24, 0.28), "shadow", 0.03)
+    ell(m, (0.24, 1.92 + b, 0), (0.18, 0.16, 0.2), "ink", 0.02)
+    for z in (-0.09, 0.09):
+        sph(m, (0.38, 1.96 + b, z), 0.055, "lava_g")
+    for z, hgt in ((-0.16, 0.34), (0.0, 0.5), (0.16, 0.34)):
+        cap(m, (0.08, 2.16 + b, z), (-0.02, 2.16 + b + hgt, z * 1.7), 0.06, 0.012, "gold", 0.0)
+        sph(m, (-0.02, 2.16 + b + hgt, z * 1.7), 0.04, "gold_g")
+    for i, (x, y, z) in enumerate(((0.55, 2.0, 0.35), (-0.42, 1.5, -0.4), (0.3, 0.5, 0.42))):
+        cap(m, (x, y + b + 0.05 * fr * (1 if i % 2 else -1), z), (x + 0.12, y + 0.18 + b, z), 0.05, 0.01, "violet", 0.0)
+        sph(m, (x, y + b, z), 0.03, "magenta_g")
+    return m
+
+
 BUILDERS = {
     "mossbot": build_mossbot, "glitch_slime": build_glitch_slime, "crystal_wisp": build_crystal_wisp,
     "thorn_drone": build_thorn_drone, "rune_hound": build_rune_hound, "thicket_golem": build_thicket_golem,
     "ember_mech": build_ember_mech, "void_sentinel": build_void_sentinel, "aether_wyrm": build_aether_wyrm,
+    "frost_wolf": build_frost_wolf, "aurora_wisp": build_aurora_wisp, "glacier_golem": build_glacier_golem,
+    "dune_stalker": build_dune_stalker, "mirage_djinn": build_mirage_djinn, "obsidian_colossus": build_obsidian_colossus,
 }
 
 

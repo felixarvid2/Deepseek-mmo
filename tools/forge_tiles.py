@@ -1,6 +1,6 @@
 """Forge the isometric ground atlas with pixelforge's palette + indexed Doc.
 
-Output: public/assets/tiles.png - 4 variants per row, 12 tile kinds, 64x32 cells.
+Output: public/assets/tiles.png - 4 variants per row, 18 tile kinds, 64x32 cells.
 Row order matches TILE_ORDER in shared/game-data.js.
 """
 from __future__ import annotations
@@ -12,7 +12,8 @@ from pixelforge.canvas import Doc
 from art_common import ASSETS, PAL, PREVIEW, RAMPS, save_preview
 
 TW, TH, TEX = 64, 32, 32
-TILE_ORDER = ["grass", "moss", "flower", "path", "plaza", "deck", "water", "ash", "lava", "void", "rune", "stone"]
+TILE_ORDER = ["grass", "moss", "flower", "path", "plaza", "deck", "water", "ash", "lava", "void", "rune", "stone",
+              "snow", "ice", "glacier", "sand", "sandstone", "obsidian"]
 LUT = {name: np.array([PAL.c(f"{name}:{i}") for i in range(len(ramp))], np.uint8) for name, ramp in RAMPS.items()}
 STEP_UP = np.array([PAL.step(i, 1) for i in range(len(PAL.colors))], np.uint8)
 STEP_DN = np.array([PAL.step(i, -1) for i in range(len(PAL.colors))], np.uint8)
@@ -256,6 +257,75 @@ def make_tile(kind, variant):
                 x, y = int(rng.integers(1, TEX - 2)), int(rng.integers(1, TEX - 2))
                 ti[y:y + 2, x:x + 2] = col("moss", 2)
                 ti[y, x] = col("emerald", 3)
+
+    elif kind == "snow":
+        lv = np.floor(1.3 + (blob - 0.5) * 1.6 + (mid - 0.5) * 0.9 + (fine - 0.5) * 0.4)
+        ti = fill("ice", lv)
+        ripple = np.sin(iv * 0.5 + blob * 5 + variant)
+        ti[ripple > 0.72] = col("white", 2)
+        ti[(blob < 0.3) & (mid < 0.5)] = col("ice", 0)
+        dots(ti, rng, 5, "white", 2)
+        dots(ti, rng, 4, "cyan", 2)
+
+    elif kind == "ice":
+        lv = np.floor(1.2 + (blob - 0.5) * 2.2 + (mid - 0.5) * 1.2 + (fine - 0.5) * 0.5)
+        ti = fill("cyan", lv, "ice", blob > 0.6)
+        crack(ti, rng, 2, 9, "ice", 3)
+        sheen = (np.abs(np.sin((iu + iv) * 0.2 + variant)) > 0.96) & (blob > 0.35)
+        ti[sheen] = col("white", 2)
+        dots(ti, rng, 6, "white", 2)
+        dots(ti, rng, 5, "cyan", 3)
+
+    elif kind == "glacier":
+        lv = np.floor(1.0 + (blob - 0.5) * 2.4 + (mid - 0.5) * 1.2 + (fine - 0.5) * 0.5)
+        ti = fill("cyan", lv, "steel", blob < 0.35)
+        block = ((iu // 8 + iv // 6 + variant) % 2 == 0)
+        ti[block & (blob > 0.45)] = col("ice", 2)
+        ti[(iu % 8 == 0) | (iv % 6 == 0)] = col("steel_dark", 2)
+        ti[((iu % 8 == 1) | (iv % 6 == 1)) & (mid > 0.4)] = col("ice", 3)
+        ti[(blob > 0.72) & (mid > 0.55)] = col("white", 2)
+        crack(ti, rng, 3, 8, "ice", 3)
+        dots(ti, rng, 5, "white", 2)
+
+    elif kind == "sand":
+        lv = np.floor(1.3 + (blob - 0.5) * 1.8 + (mid - 0.5) * 1.0 + (fine - 0.5) * 0.4)
+        ti = fill("gold", lv, "brass", blob < 0.32)
+        ripple = np.sin(iv * 0.8 + np.sin(iu * 0.25 + variant) * 1.6 + blob * 4)
+        ti[ripple > 0.78] = col("gold", 4)
+        ti[ripple < -0.82] = col("leather", 2)
+        dots(ti, rng, 6, "brass", 3)
+        dots(ti, rng, 4, "orange", 2)
+
+    elif kind == "sandstone":
+        lv = np.floor(1.2 + (blob - 0.5) * 1.5 + (mid - 0.5) * 0.9 + (fine - 0.5) * 0.5)
+        ti = fill("brass", lv)
+        row = iv // 8
+        off = (row % 2) * 8
+        seam_v = ((iu + off) % 16 < 1)
+        seam_h = (iv % 8 < 1)
+        ti[seam_v | seam_h] = col("leather", 1)
+        ti[((iu + off) % 16 == 1) & ~seam_h] = col("gold", 3)
+        ti[(iv % 8 == 1) & ~seam_v] = col("gold", 3)
+        ti[((iu + off) % 16 == 15) & ~seam_h] = col("leather", 1)
+        ti[(row % 2 == variant % 2) & ~(seam_v | seam_h) & (mid > 0.55)] = col("brass", 1)
+        strata = (iv % 8 == 4) & (blob > 0.55)
+        ti[strata] = col("gold", 2)
+        crack(ti, rng, 2, 6, "leather", 0)
+        dots(ti, rng, 5, "gold", 3)
+
+    elif kind == "obsidian":
+        lv = np.floor(0.9 + (blob - 0.5) * 2.2 + (mid - 0.5) * 1.2 + (fine - 0.5) * 0.5)
+        ti = fill("void", lv, "shadow", blob < 0.38)
+        facet = ((iu // 4 + iv // 4 + variant) % 2 == 0) & (mid > 0.5)
+        ti[facet] = col("ink", 2)
+        ti[(np.abs((iu - 15.5) - (iv - 15.5)) < 1) & (blob > 0.55)] = col("steel_dark", 2)
+        crack(ti, rng, 3, 7, "magenta", 2)
+        for _ in range(4):
+            x, y = int(rng.integers(1, TEX - 2)), int(rng.integers(1, TEX - 2))
+            ti[y:y + 2, x:x + 2] = col("violet", 2)
+            ti[y, x] = col("gold", 3) if rng.random() < 0.5 else col("magenta", 3)
+        dots(ti, rng, 5, "violet", 2)
+        dots(ti, rng, 4, "ice", 2)
 
     # map texture to the isometric diamond
     idx = np.zeros((TH, TW), np.uint8)

@@ -305,6 +305,72 @@ def build_banner():
     return m
 
 
+def build_ice_spire():
+    m = Model()
+    ell(m, (0, 0.16, 0), (0.62, 0.2, 0.56), "ice", 0.03)
+    ell(m, (0, 0.3, 0), (0.44, 0.14, 0.4), "white", 0.02)
+    crystal(m, (0.0, 0.3, 0.0), (0.06, 1, 0.03), 2.5, 0.34, "cyan", "white_g")
+    crystal(m, (0.28, 0.3, 0.12), (0.42, 1, 0.22), 1.7, 0.24, "ice", "cyan_g")
+    crystal(m, (-0.26, 0.3, -0.1), (-0.5, 1, -0.16), 1.5, 0.22, "ice", "white_g")
+    crystal(m, (0.08, 0.3, -0.28), (0.18, 1, -0.5), 1.25, 0.2, "cyan", "ice")
+    crystal(m, (-0.16, 0.3, 0.28), (-0.3, 1, 0.55), 1.1, 0.18, "white", "cyan_g")
+    for (x, y, z) in ((0.42, 0.9, 0.2), (-0.4, 0.86, -0.18), (0.2, 1.5, -0.2), (-0.24, 1.28, 0.2), (0.05, 2.3, 0.05)):
+        sph(m, (x, y, z), 0.05, "white_g" if y > 1 else "cyan_g")
+    hring(m, 0.3, 0.58, "white", n=12, bead=0.04)
+    return m
+
+
+def build_frost_pine():
+    m = Model()
+    ell(m, (0, 0.12, 0), (0.36, 0.14, 0.36), "wood", 0.02)
+    cap(m, (0, 0.15, 0), (0, 0.95, 0), 0.11, 0.07, "wood", 0.02)
+    tiers = ((0.85, 0.78, 0.42, 0.53), (1.32, 0.6, 0.4, 0.5), (1.78, 0.44, 0.38, 0.46),
+             (2.2, 0.28, 0.34, 0.4), (2.56, 0.14, 0.3, 0.32))
+    for (y, r, h, snowr) in tiers:
+        ell(m, (0, y + h * 0.4, 0), (r, h, r), "teal", 0.03)
+        ell(m, (0, y + h * 0.82, 0), (snowr * 0.92, h * 0.46, snowr * 0.92), "white", 0.03)
+        ell(m, (-0.04, y + h * 0.98, 0), (snowr * 0.7, h * 0.3, snowr * 0.7), "ice", 0.02)
+        for k in range(6):
+            a = k * 1.047 + y * 1.3
+            sx = math.cos(a) * r * 0.82
+            sz = math.sin(a) * r * 0.82
+            sph(m, (sx, y + h * 0.46, sz), 0.065, "white" if k % 2 else "ice")
+            if k % 2 == 0:
+                sph(m, (sx * 1.04, y + h * 0.28, sz * 1.04), 0.035, "cyan_g")
+    sph(m, (0, 2.9, 0), 0.09, "white_g")
+    for (x, y, z) in ((0.5, 1.2, 0.3), (-0.4, 1.7, -0.3), (0.36, 2.2, 0.2)):
+        sph(m, (x, y, z), 0.045, "cyan_g")
+    return m
+
+
+def build_sun_obelisk():
+    m = Model()
+    ell(m, (0, 0.16, 0), (0.62, 0.2, 0.56), "brass", 0.03)
+    ell(m, (0, 0.34, 0), (0.46, 0.16, 0.42), "gold", 0.02)
+    hring(m, 0.42, 0.5, "orange_g", n=12, bead=0.045)
+    ell(m, (0, 1.2, 0), (0.3, 0.86, 0.24), "brass", 0.03)
+    ell(m, (0, 1.86, 0), (0.23, 0.5, 0.2), "gold", 0.03)
+    ell(m, (0, 2.38, 0), (0.14, 0.34, 0.13), "brass", 0.02)
+    cap(m, (0, 2.66, 0), (0.02, 3.08, 0), 0.11, 0.02, "gold_g", 0.0)
+    sph(m, (0.02, 3.14, 0.06), 0.14, "lava_g")
+    ring(m, (0.02, 3.1, 0.08), 0.34, "gold_g", 14, 0.04, normal=(0.45, 0.15, 0.85))
+    for k in range(8):
+        a = k * 0.785 + 0.2
+        px = 0.02 + math.cos(a) * 0.36
+        py = 3.1 + math.sin(a) * 0.36
+        cap(m, (px, py, 0.06), (px + math.cos(a) * 0.2, py + math.sin(a) * 0.2, 0.06), 0.045, 0.01,
+            "gold_g" if k % 2 else "orange_g", 0.0)
+    for y in (0.95, 1.45, 1.95):
+        for z in (-0.24, 0.24):
+            crystal(m, (0.0, y, z), (0.05, 0.9, z * 0.8), 0.34, 0.06, "lava_g" if y != 1.45 else "cyan_g", "white_g")
+    for s in (-1, 1):
+        ell(m, (0.0, 0.56, 0.52 * s), (0.2, 0.16, 0.18), "brass", 0.02)
+        sph(m, (0.12, 0.6, 0.56 * s), 0.075, "lava_g")
+    for (x, y, z) in ((0.36, 2.6, 0.3), (-0.34, 2.2, -0.26), (0.3, 1.0, 0.34)):
+        sph(m, (x, y, z), 0.045, "orange_g")
+    return m
+
+
 PROPS = {
     "spire": (build_spire, 1.75, 2.1),
     "portal": (build_portal, 1.62, 1.95),
@@ -319,6 +385,9 @@ PROPS = {
     "runestone": (build_runestone, 1.3, 1.75),
     "waystone": (build_waystone, 0.95, 1.35),
     "banner": (build_banner, 1.52, 1.55),
+    "ice_spire": (build_ice_spire, 1.3, 1.9),
+    "frost_pine": (build_frost_pine, 1.5, 1.95),
+    "sun_obelisk": (build_sun_obelisk, 1.6, 2.0),
 }
 
 

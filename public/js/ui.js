@@ -344,7 +344,10 @@ export class UI {
     const zone = G.ZONE_BY_ID[G.zoneAt(m.x, m.y)];
     const tip = this.el.tooltip;
     const pctHp = Math.max(0, Math.round(m.h / Math.max(1, m.m) * 100));
-    tip.innerHTML = `<b>${esc(def.name)}</b><span class="tip-sub">${def.boss ? 'World Boss' : 'Monster'} · Lv ${def.level}${zone ? ' · ' + esc(zone.name) : ''}</span>${esc(def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
+    const elite = !!m.e && !def.boss;
+    const title = elite ? `${G.ELITE.label} ${def.name}` : def.name;
+    const kind = def.boss ? 'World Boss' : elite ? 'Elite Monster · 2.4× HP · 2.6× rewards' : 'Monster';
+    tip.innerHTML = `<b>${esc(title)}</b><span class="tip-sub">${kind} · Lv ${def.level}${zone ? ' · ' + esc(zone.name) : ''}</span>${esc(def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
   }
   showNpcTooltip(n, cx, cy) {
@@ -719,8 +722,12 @@ export class UI {
         ctxHtml = canAsc
           ? `${icon('crown')}<b>E</b> — Ascend with Fate Weaver Lyra`
           : `${icon('mark')}<b>E</b> — Speak with Fate Weaver Lyra`;
-      } else if (st.hoverNpc === G.NPCS[1].id) {
-        ctxHtml = `${icon('mark')}Click — Ask Gatekeeper Orin about the roads`;
+      } else if (st.hoverNpc) {
+        const hn = G.NPCS.find((n) => n.id === st.hoverNpc);
+        if (hn) {
+          const topic = hn.id === 'gate' ? 'the roads' : hn.id === 'frostwarden' ? 'Frostspire Reach' : hn.id === 'sunwarden' ? 'Solstice Wastes' : null;
+          ctxHtml = `${icon('mark')}Click — Ask ${esc(hn.name)}${topic ? ' about ' + topic : ''}`;
+        }
       }
     }
     this.set('ctx', ctxHtml, (v) => {

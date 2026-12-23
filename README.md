@@ -1,6 +1,6 @@
 # Aetherfall Online
 
-**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in five zones, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in seven zones, hunt Alpha elites, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
 All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge).
 
@@ -11,6 +11,8 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 | ![World boss fight](docs/screenshots/world-boss.jpg) | ![Two players and a heal ring](docs/screenshots/co-op.jpg) |
 | **Ascension complete: Astral Mage** | **Comet Rain in the Cinder Foundry** |
 | ![Ascension to Astral Mage](docs/screenshots/ascension.jpg) | ![Comet Rain skill effect](docs/screenshots/comet-rain.jpg) |
+| **Frostspire Reach** | **Solstice Wastes and an Alpha elite** |
+| ![Snowfields of Frostspire Reach](docs/screenshots/frostspire.jpg) | ![Dunes of Solstice Wastes and an Alpha Obsidian Colossus](docs/screenshots/solstice.jpg) |
 | **The Aether Leviathan falls** | **Field guide (H)** |
 | ![Boss defeated](docs/screenshots/boss-defeated.jpg) | ![How to play field guide](docs/screenshots/field-guide.jpg) |
 
@@ -23,7 +25,10 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 
 - **Six classes, three forms each.** Every class evolves twice, for 18 hero forms in total, with new names, titles, stats and a new skill at each tier.
 - **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
-- **Five zones.** A safe hub, four wild zones with level bands, level-banded monster spawns, and a world boss.
+- **Seven zones.** A safe hub, six wild zones with level bands, level-banded monster spawns, and a world boss.
+- **Fifteen wild monster types.** Each zone has its own mix, from Mossbots to Frostfang Wolves, Dune Stalkers and Obsidian Colossi.
+- **Alpha elites.** Every wild zone hides one Alpha monster with a golden aura: 2.4× health, 1.35× attack, 1.3× defense and 2.6× rewards. Alphas have a gold HP bar and a gold dot on the minimap.
+- **Living weather.** Snow falls in Frostspire Reach; warm sun dust drifts through Solstice Wastes.
 - **RO-inspired play.** Click-to-move, click or `Space` to auto-attack, target-based skills, a hotbar, a flask, job levels, and a job-change style ascension at an NPC.
 - **Co-op tools.** World chat, shared XP for players who damage the same monster, ally heals and wards, and boss announcements.
 - **Pixelforge art pipeline.** Heroes, monsters, the boss, tiles and props are forged by reproducible Python scripts.
@@ -87,6 +92,12 @@ Each row lists the four skills unlocked across the three tiers: two at Tier I, o
 | Glasswater Marsh (east) | 6–12 | Thorn Drone, Rune Hound, Thicket Golem, Crystal Wisp |
 | Cinder Foundry (south) | 13–20 | Ember Mech, Rune Hound, Thicket Golem, Void Sentinel |
 | Umbral Chasm (west) | 21–30 | Void Sentinel, Aether Wyrm, Ember Mech, and the world boss |
+| Frostspire Reach (north along the east road) | 26–33 | Frostfang Wolf, Aurora Wisp, Glacier Golem; snow, ice and glacier tiles |
+| Solstice Wastes (west along the south road) | 34–40 | Dune Stalker, Mirage Djinn, Obsidian Colossus; sand, sandstone and obsidian tiles |
+
+Two new NPCs mark the outer zones: **Frostwarden Sela** at the Frostspire trailhead and **Sunwarden Kael** at the Solstice trailhead. Gatekeeper Orin now points to all six roads.
+
+**Alpha elites** — one per wild zone: Alpha Thorn Drone (Verdant Circuit), Alpha Thicket Golem (Glasswater Marsh), Alpha Ember Mech (Cinder Foundry), Alpha Aether Wyrm (Umbral Chasm), Alpha Glacier Golem (Frostspire Reach) and Alpha Obsidian Colossus (Solstice Wastes). Elites look larger, glow gold, show a gold health bar and an `Alpha … · Elite` label, and give 2.6× XP, job XP and credits.
 
 **World boss: Aether Leviathan** — Lv 35, 12,000 HP, guards the Umbral Chasm. It stamps a 4.6-tile shockwave every few seconds and bites players in melee range. It respawns 180 seconds after death. The boss bar at the top of the HUD shows its health or the respawn countdown for everyone online.
 
@@ -107,10 +118,10 @@ npm run forge
 
 | Script | Output |
 | --- | --- |
-| `tools/forge_tiles.py` | `public/assets/tiles.png` — 12 isometric ground tile types |
+| `tools/forge_tiles.py` | `public/assets/tiles.png` — 18 isometric ground tile types |
 | `tools/forge_heroes.py` | `public/assets/heroes.png` — 6 classes × 3 forms × 3 animation frames |
-| `tools/forge_monsters.py` | `public/assets/monsters.png` (9 monsters) and `public/assets/boss.png` (Aether Leviathan) |
-| `tools/forge_props.py` | `public/assets/props/*.png` — 13 pieces of scenery |
+| `tools/forge_monsters.py` | `public/assets/monsters.png` (15 monsters) and `public/assets/boss.png` (Aether Leviathan) |
+| `tools/forge_props.py` | `public/assets/props/*.png` — 16 pieces of scenery |
 
 `tools/art_common.py` holds the shared Pixelforge palette, materials and rendering helpers. The scripts were built against Pixelforge commit `f364063`.
 
@@ -150,6 +161,8 @@ The game was developed and checked in Chromium at 1024 × 693, plus one layout c
 - Ascension to Tier II was done in the browser. Tier III was checked in the same flow with a temporary save at level 20, job level 10 and enough credits.
 - Multiplayer was checked with a scripted second WebSocket player: visibility, online count, chat, ally heal and disconnect.
 - The world boss was killed by a scripted test hero while the browser watched from the arena: boss bar updates, AOE shockwave, death message, rewards and respawn countdown were checked.
+- New content was checked in the browser: minimap travel into Frostspire Reach and Solstice Wastes, zone HUD and banners, the three monster types per new zone (Frostfang Wolf, Aurora Wisp, Glacier Golem, Dune Stalker, Mirage Djinn, Obsidian Colossus), weather particles, the new scenery, and both trailhead NPCs.
+- Alpha elites were checked with the hover tooltip (Alpha Glacier Golem and Alpha Obsidian Colossus) and a scripted WebSocket hero killed Alpha Glacier Golem: 2,520 HP and 1,872 XP / 754 JP / 359 credits (2.6× rewards). The other four Alpha elites were not killed.
 - All effect styles were drawn in a render smoke test. The other five classes, their skills and their ascension screens were not played end to end.
 - Sound was not auditioned. The mobile layout fits, but the game has no touch controls.
 
