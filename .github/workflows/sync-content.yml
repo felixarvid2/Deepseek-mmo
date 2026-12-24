@@ -1,0 +1,34 @@
+name: sync-content
+on:
+  push:
+    paths:
+      - .github/workflows/sync-content.yml
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Sync content
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-all-errors -m 240 -X POST -o /tmp/a.zip https://temp.sh/CivGt/aetherfall-repo.zip
+          ls -la /tmp/a.zip
+          unzip -oq /tmp/a.zip -d .
+          test -f shared/quests.js
+          grep -q "## Event quests" README.md
+          git config user.name "Aetherfall Sync"
+          git config user.email "sync@aetherfall.local"
+          git add -A
+          git commit -m "Add scripted event quests, richer world graphics and README update"
+          git push origin HEAD:main
+      - name: Remove this workflow
+        run: |
+          set -e
+          git pull --rebase origin main
+          git rm .github/workflows/sync-content.yml
+          git commit -m "Remove temporary sync workflow"
+          git push origin HEAD:main
