@@ -13,7 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch content
         run: |
-          curl -fsSL "https://tmpfiles.org/dl/1798133529.faaabdce7ef138c8/wzAlPZfvdsD8/aetherfall-repo.zip" -o /tmp/c.zip
+          ok=0
+          for i in 1 2 3; do
+            echo "attempt $i"
+            if curl -fL -A "Mozilla/5.0" --retry 2 "https://tmpfiles.org/dl/1798133974.4855bef9e6283220/wDAOPKlEl29f/afreposync2.zip" -o /tmp/c.zip && unzip -tq /tmp/c.zip >/dev/null; then ok=1; break; fi
+            sleep 5
+          done
+          test "$ok" = "1"
           rm -rf /tmp/afpack && mkdir -p /tmp/afpack
           unzip -q /tmp/c.zip -d /tmp/afpack
           tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
