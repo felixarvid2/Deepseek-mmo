@@ -1,6 +1,6 @@
 # Aetherfall Online
 
-**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in eight zones, hunt Alpha elites, play nine scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+**A starlit techno-fantasy MMORPG for the browser.** Eight classes, two ascensions each, one shared world. Click to move, fight monsters in eight zones, hunt Alpha elites, play twelve scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
 All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge). The adaptive soundtrack is built with [Tone.js](https://tonejs.github.io/), and wild monster movement uses [Yuka](https://github.com/Mugen87/yuka).
 
@@ -23,12 +23,12 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 
 ## Features
 
-- **Six classes, three forms each.** Every class evolves twice, for 18 hero forms in total, with new names, titles, stats and a new skill at each tier.
+- **Eight classes, three forms each.** Every class evolves twice, for 24 hero forms in total, with new names, titles, stats and a new skill at each tier.
 - **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
 - **Eight zones.** A safe hub, seven wild zones with level bands, level-banded monster spawns, and a world boss.
 - **Twenty-one wild monster types.** Each zone has its own mix, from Mossbots to Sporelings, Reef Serpents and Obsidian Colossi.
 - **Alpha elites.** Every wild zone hides one Alpha monster with a golden aura: 2.4× health, 1.35× attack, 1.3× defense and 2.6× rewards. Alphas have a gold HP bar and a gold dot on the minimap.
-- **Nine scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
+- **Twelve scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
 - **Fishing, gathering and Tide Chests.** Cast a line at shimmering pools in four zones, pick glowing herb patches, and open one hidden Tide Chest in every wild zone. New fish species pay a big first-catch bonus. Your journal keeps a catch log and satchel. See [Field activities](#field-activities).
 - **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, zone weather in every wild zone (fireflies and pollen, marsh mist and spores, foundry embers, void dust, snow and whiteouts, heat haze, violet spore motes and sea spray), animated event props, rings and activity spots, and quest markers on NPCs and the minimap.
 - **Effekseer particle effects.** A transparent WebGL layer draws Effekseer effects over the world: golden ground rings for pings, quest completions, level-ups, respawns and elite kills; a dome ward for heals, wards, flasks and shields; rising firework sparks for level-ups, evolutions, quest completions, big skills and boss spawns; spark trails for hits and deaths; and a rising vortex for novas, boss slams, evolutions and boss spawns.
@@ -88,6 +88,9 @@ Quest givers show a marker over their heads and on the minimap: `!` new quest, `
 | The Lantern Cap | Sporekeeper Mael | 8 | — | Wake three lantern caps; sporelings ambush each one. Escort the Lantern Sprite to the Grove Heart while gloom moths dive in. Choose: plant the lantern seed, or keep it. |
 | The Moonfin's Debt | Tidekeeper Neris | 16 | — | Catch the Silver Moonfin at a Tideglass fishing spot (its bite chance rises while the quest is active). Its song wakes the reef: hold the lagoon for 22 seconds against four waves. Choose: release the Moonfin, or keep it. |
 | The Dreaming Grove | Sporekeeper Mael | 12 | The Lantern Cap | Ring four dream bells in the carved order (Dawn, Dusk, Star, Deep); a wrong bell resets the sequence and gloom moths ambush after the second. Break two Spore Lanterns to expose the Elder Cap Brute, defeat it, then choose: scatter the dream light, or bottle it. |
+| The Lantern Thief | Gatekeeper Orin | 8 | The Drowned Bell | Catch the Lantern Thief as it darts around the Glasswater marsh. Relight the Glasswater Beacon and hold it for 22 seconds against four waves. Choose: share the beacon flame, or keep it. |
+| The Ashen Accord | Fate Weaver Lyra | 15 | The Cinder Heart | Stamp the three foundry seals in the order on the brass plate (Bellows, Anvil, Kiln); a wrong seal resets the sequence and two Ember Mechs ambush after the second. Break two Coal Heralds to expose the Ash King, defeat it, then choose: quench the Ash Crown, or wear it. |
+| The Icebound Oath | Frostwarden Sela | 28 | The Frozen Chorus | Thaw three oath stones across the Frostspire snowfields; frost wolves ambush from the snow at each of the first two. Break two Ice Mirrors to expose the Winter Regent, defeat it, then choose: break the oathbrand, or take it. |
 
 Event rules:
 
@@ -117,6 +120,8 @@ These side activities work in every state of the game and save with your hero.
 | Field Medic | Nano Cleric | Chrono Cleric | Seraph Engineer | Pulse Bolt, Nano Mend, Chrono Ward, Seraph Protocol |
 | Nightblade | Void Assassin | Void Stalker | Phantom Sovereign | Twin Fangs, Smoke Step, Void Mark, Thousand Cuts |
 | Aether Scout | Primal Marksman | Aether Ranger | Nova Huntress | Piercing Shot, Volley, Starlight Arrow, Nova Rain |
+| Stormcaller | Tempest Conduit | Tempest Adept | Thunder Sovereign | Chain Arc, Squall Ring, Thunder Step, Maelstrom |
+| Runeguard | Rune-clad Bulwark | Rune Warden | Colossus Warden | Rune Strike, Aegis Rune, Rune Quake, Skyfall Rune |
 
 Each row lists the four skills unlocked across the three tiers: two at Tier I, one at Tier II and one at Tier III. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
 
@@ -163,7 +168,7 @@ npm run forge
 | Script | Output |
 | --- | --- |
 | `tools/forge_tiles.py` | `public/assets/tiles.png` — 22 isometric ground tile types |
-| `tools/forge_heroes.py` | `public/assets/heroes.png` — 6 classes × 3 forms × 3 animation frames |
+| `tools/forge_heroes.py` | `public/assets/heroes.png` — 8 classes × 3 forms × 3 animation frames |
 | `tools/forge_monsters.py` | `public/assets/monsters.png` (21 monsters) and `public/assets/boss.png` (Aether Leviathan) |
 | `tools/forge_props.py` | `public/assets/props/*.png` — 18 pieces of scenery |
 
@@ -210,10 +215,12 @@ data/                 Runtime save file (git-ignored)
 
 ## Testing notes
 
-Event quests were checked end to end with a scripted WebSocket bot (`node tools/preview/test_quest.mjs 1..9`, a local helper that is not part of the repository): accept, every stage, wrong-order resets, ambushes, wards, waves, chase, escort, fishing, whiteout, each choice bonus, completion, and save/resume across a server restart. All nine quests passed, and quests 1–6 passed again after the new zones were added.
+Event quests were checked end to end with a scripted WebSocket bot (`node tools/preview/test_quest.mjs 1..12`, a local helper that is not part of the repository): accept, every stage, wrong-order resets, ambushes, wards, waves, chase, escort, fishing, whiteout, each choice bonus, completion, and save/resume across a server restart. All twelve quests passed (quests 10–12 with the new classes), and quests 1–6 passed again after the new zones were added.
 
 - New content (scripted WebSocket checks): The Lantern Cap, The Moonfin's Debt and The Dreaming Grove passed every stage. Fishing was checked with `node tools/preview/test_activities.mjs` and in quest 8: casting, the Bite! window, reeling too early (no catch), reeling on the bite, catch log, first-catch species bonus, cancel by moving and by `Esc`, splash effects. Foraging, pick-clean restock, Tide Chests and looted-chest lockout were checked, and the field log survived a server restart. The scripted bots are not in the repository.
 - New content (browser): created a new hero and saw Gloamcap Hollow and Tideglass Shore rendered with their tiles, props, weather, zone banners, minimap dots for spots, and the zone HUD. Checked the updated field guide, the journal Field notes section with catch log and satchel, and one full catch at the Verdant pond (F to cast, gold Bite! bar, F to reel, catch toast and catch log update). `Esc` cancelled a cast. The console showed no errors. The quest dialogs and scripted event scenes of quests 7–9 were not viewed in the browser; the Ascension panel note for Gloamcap Hollow was also seen in the HUD.
+- New content (scripted WebSocket checks): The Lantern Thief (Runeguard, Tier I), The Ashen Accord (Stormcaller, Tier III) and The Icebound Oath passed every stage: accept, wrong-order resets, ambushes, waves, boss wards and exposure, each choice bonus (Job XP), turn-in and rewards. `npm run check` and `node tools/preview/test_activities.mjs` passed; quests 1 and 3 passed again.
+- New content (browser): the creation screen showed 8 class cards in a 4 × 2 grid at 1024 × 693 and a single column at 390 × 844 with no sideways scroll. Selecting Stormcaller and Runeguard showed their tier I–III sprites, skill icons (including the new tempest and hammer glyphs) and ascension chains. A new Stormcaller hero was created and entered the world; its hotbar showed all four skills and Squall Ring cast with its ring effect. A Runeguard Tier III hero fixture stood in the world, showed the new Rune Strike / Aegis Rune / Rune Quake / Skyfall Rune hotbar, and Aegis Rune cast with a shield and ward effect. The Gatekeeper Orin, Fate Weaver Lyra and Frostwarden Sela quest dialogs listed The Lantern Thief, The Ashen Accord and The Icebound Oath with their rewards. The console showed no errors. The quest scenes of quests 10–12 and the new bosses were not viewed in the browser.
 - Old content: the creation screen, quest dialog, Accept button, quest tracker, quest tooltips and the forest quest glade were checked in an earlier pass; the other zone events were not viewed in the browser.
 
 The game was developed and checked in Chromium at 1024 × 693, plus one layout check at 390 × 844.

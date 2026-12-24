@@ -166,12 +166,49 @@ export const CLASSES = [
       { id: 'novarain', name: 'Nova Rain', glyph: 'star', unlockTier: 2, target: 'enemy', range: 10, radius: 4.7, mult: 3.0, cooldown: 17, mana: 58, style: 'rain', desc: 'A devastating starfall that blankets a wide area.' },
     ],
   },
+  {
+    id: 'stormcaller', name: 'Stormcaller', role: 'Tempest Conduit', difficulty: 3,
+    color: '#8fb8ff', color2: '#fff07a',
+    blurb: 'A wandering storm-bearer who calls down lightning and rides the squall.',
+    basicName: 'Spark Lance', range: 9.5, speed: 4.1, basicStyle: 'bolt',
+    base: { hp: 112, hpGrow: 12.5, sp: 152, spGrow: 13.5, atk: 17.5, atkGrow: 2.65, def: 4.5, defGrow: 0.6 },
+    tiers: [
+      { name: 'Stormcaller', title: 'Voice of the Squall', lore: 'Heard thunder answer once as a child and has followed it ever since.' },
+      { name: 'Tempest Adept', title: 'Lightning Herald', lore: 'Rides the storm wind and calls lightning down like a shepherd calls sheep.' },
+      { name: 'Thunder Sovereign', title: 'Crown of the Maelstrom', lore: 'The sky opens when they raise a hand. Storms bow to their name.' },
+    ],
+    skills: [
+      { id: 'chainarc', name: 'Chain Arc', glyph: 'bolt', unlockTier: 0, target: 'enemy', range: 9.5, radius: 0, mult: 1.55, cooldown: 2.1, mana: 12, style: 'bolt', desc: 'Snap a crackling arc of lightning at one foe.' },
+      { id: 'squall', name: 'Squall Ring', glyph: 'tempest', unlockTier: 0, target: 'none', radius: 3.0, mult: 1.2, cooldown: 7, mana: 24, style: 'nova', desc: 'Clap thunder around you and shock everything nearby.' },
+      { id: 'thunderstep', name: 'Thunder Step', glyph: 'dash', unlockTier: 1, target: 'enemy', range: 7.5, radius: 1.4, mult: 2.0, cooldown: 9, mana: 28, style: 'dash', desc: 'Turn into a bolt of lightning, strike a foe and land in the crackle.' },
+      { id: 'maelstrom', name: 'Maelstrom', glyph: 'star', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.9, mult: 3.15, cooldown: 18, mana: 62, style: 'supernova', desc: 'Open a storm eye on the target area. Lightning tears the ground.' },
+    ],
+  },
+  {
+    id: 'runeguard', name: 'Runeguard', role: 'Rune-clad Bulwark', difficulty: 1,
+    color: '#ff7b6b', color2: '#ffd98a',
+    blurb: 'A stone-blooded guardian who carves glowing runes into armor, shield and maul.',
+    basicName: 'Rune Maul', range: 2.0, speed: 4.1, basicStyle: 'slash',
+    base: { hp: 205, hpGrow: 25, sp: 74, spGrow: 6.5, atk: 15.5, atkGrow: 2.4, def: 11, defGrow: 1.4 },
+    tiers: [
+      { name: 'Runeguard', title: 'Stonebound Warden', lore: 'Carved their first rune at the gate of a fallen keep and never stopped.' },
+      { name: 'Rune Warden', title: 'Keeper of the Old Marks', lore: 'Their shield hums with old words that turn blades aside.' },
+      { name: 'Colossus Warden', title: 'Mountain Made Flesh', lore: 'A walking fortress of glowing stone. Armies break on their shield.' },
+    ],
+    skills: [
+      { id: 'runestrike', name: 'Rune Strike', glyph: 'hammer', unlockTier: 0, target: 'enemy', range: 2.4, radius: 0, mult: 1.6, cooldown: 2.5, mana: 12, style: 'slash', desc: 'Swing your maul with a glowing rune edge at one foe.' },
+      { id: 'aegisrune', name: 'Aegis Rune', glyph: 'shield', unlockTier: 0, target: 'none', radius: 0, wardRadius: 4.6, shieldPct: 0.22, cooldown: 9, mana: 24, style: 'ward', desc: 'Raise a rune wall around you and nearby allies that absorbs damage.' },
+      { id: 'runquake', name: 'Rune Quake', glyph: 'pulse', unlockTier: 1, target: 'none', radius: 3.2, mult: 1.7, cooldown: 9, mana: 30, style: 'nova', desc: 'Strike the ground and crack the runes beneath every nearby foe.' },
+      { id: 'skyfallrune', name: 'Skyfall Rune', glyph: 'hammer', unlockTier: 2, target: 'enemy', range: 6.5, radius: 4.0, mult: 2.85, cooldown: 16, mana: 55, style: 'judgement', desc: 'Draw a giant rune in the sky and slam it onto the target area.' },
+    ],
+  },
 ];
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 export const GLYPH_COLORS = {
   vanguard: '#ffd36e', gearmancer: '#ffb25e', starweaver: '#c49bff',
   medic: '#8dffd2', nightblade: '#ff7ad9', ranger: '#78f09a',
+  stormcaller: '#8fb8ff', runeguard: '#ff7b6b',
 };
 
 export function classOf(player) {

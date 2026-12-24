@@ -402,6 +402,149 @@ export const QUESTS = [
       { type: 'talk', npc: 'sporewarden', text: 'Return to Sporekeeper Mael at the edge of the hollow.' },
     ],
   },
+
+  // ------------------------------------------------------------------ Q10: Glasswater Marsh (second chapter)
+  {
+    id: 'lantern_thief', name: 'The Lantern Thief', chapter: 'Glasswater Marsh',
+    giver: 'gate', minLevel: 8, requires: ['drowned_bell'], zone: 'marsh', icon: '🏮',
+    summary: 'Chase down the light-fingered slime that stole the Glasswater Beacon, relight the beacon and hold it while the mist rises, then decide what to do with the stolen flame.',
+    intro: 'A light-fingered slime has stolen the flame of the Glasswater Beacon, and now the fisherfolk row home blind. Catch the Lantern Thief in the marsh, relight the beacon and hold it while the mist rises. Then decide what to do with the stolen flame.',
+    progressLine: 'The Lantern Thief hops through the mossy south of Glasswater Marsh, east of Nexus Haven. Get close to it, then press F or click it.',
+    turnInLine: 'A light on the water again. That is what the beacon means. Well done, wayfarer.',
+    rewards: { xp: 300, jobXp: 150, credits: 120 },
+    steps: [
+      {
+        type: 'chase',
+        text: 'Chase down the Lantern Thief and catch it!',
+        anchor: { x: 63.0, y: 36.0 },
+        arena: 6.5,
+        mon: 'glitch_slime', name: 'Lantern Thief', scale: 1.05, color: '#ffd36e',
+        startMsg: 'A fat golden slime bounces away with the beacon flame in its belly! Run it down!',
+        caughtMsg: 'The Lantern Thief squelches and gives up the flame. It still feels warm.',
+      },
+      {
+        type: 'defend', autoStart: true,
+        text: 'Relight the Glasswater Beacon and hold it while the mist rises.',
+        anchor: { x: 71.5, y: 36.5, r: 9.5, label: 'Glasswater Beacon', prop: 'crystal', color: '#ffd36e', scale: 1.05 },
+        duration: 22,
+        startMsg: 'The beacon flares! Marsh creatures crawl out of the reeds — hold the light!',
+        doneMsg: 'The mist thins and the beacon burns steady. Boats will find the shore tonight.',
+        leaveMsg: 'You moved too far from the beacon. The flame gutters.',
+        waves: [
+          { at: 0, monsters: [{ type: 'thorn_drone', n: 3, hpMult: 0.55, atkMult: 0.8 }] },
+          { at: 7, monsters: [{ type: 'rune_hound', n: 1, hpMult: 0.55, atkMult: 0.75 }, { type: 'crystal_wisp', n: 2, hpMult: 0.55, atkMult: 0.8 }] },
+          { at: 14, monsters: [{ type: 'thorn_drone', n: 2, hpMult: 0.6, atkMult: 0.8 }, { type: 'rune_hound', n: 1, hpMult: 0.6, atkMult: 0.8 }] },
+          { at: 18, monsters: [{ type: 'thicket_golem', n: 1, hpMult: 0.4, atkMult: 0.6 }] },
+        ],
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the stolen flame.',
+        prompt: 'The stolen flame floats above the beacon, bright and weightless. It waits for your word.',
+        choices: [
+          { id: 'share', label: 'Set the flame on the beacon for every boat', result: 'You lift the flame into the beacon cup. It takes hold at once and throws gold light across the whole marsh.', bonus: { jobXp: 70 } },
+          { id: 'keep', label: 'Take a spark of the flame for your lantern', result: 'You coax a small spark into your lantern. The beacon still burns, a little paler than before.', bonus: { credits: 100 } },
+        ],
+      },
+      { type: 'talk', npc: 'gate', text: 'Tell Gatekeeper Orin that the beacon burns again.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q11: Cinder Foundry (second chapter)
+  {
+    id: 'ashen_accord', name: 'The Ashen Accord', chapter: 'Cinder Foundry',
+    giver: 'fate', minLevel: 15, requires: ['cinder_heart'], zone: 'foundry', icon: '🔥',
+    summary: 'Stamp the three foundry seals in the order on the brass plate, wake the Ash King, break its Coal Heralds, then decide what becomes of the Ash Crown.',
+    intro: 'The old smiths of the Cinder Foundry signed a pact with fire and sealed it in an Ash Crown. Stamp the three foundry seals in the order on the brass plate: Bellows, then Anvil, then Kiln. The Ash King will wake to defend its crown. Break its Coal Heralds and put it down. Then decide what becomes of the crown.',
+    progressLine: 'The foundry seals stand in the middle of the Cinder Foundry, south-east of Nexus Haven. The brass plate reads: Bellows, then Anvil, then Kiln.',
+    turnInLine: 'The accord is closed, one way or another. The foundry will burn a little quieter now.',
+    rewards: { xp: 760, jobXp: 350, credits: 240 },
+    steps: [
+      {
+        type: 'sequence',
+        text: 'Stamp the three foundry seals in the order on the brass plate.',
+        clue: 'Bellows → Anvil → Kiln',
+        order: ['bellows', 'anvil', 'kiln'],
+        objects: [
+          { role: 'bellows', short: 'Bellows', label: 'Seal of the Bellows', x: 55.5, y: 59.5, prop: 'vent', color: '#ff9a66' },
+          { role: 'anvil', short: 'Anvil', label: 'Seal of the Anvil', x: 61.5, y: 70.5, prop: 'pillar', color: '#ffd36e' },
+          { role: 'kiln', short: 'Kiln', label: 'Seal of the Kiln', x: 69.5, y: 58.5, prop: 'vent', color: '#ff6b5c' },
+        ],
+        wrongMsg: 'The seals hiss and go cold. Read the brass plate again: Bellows, Anvil, Kiln.',
+        ambushAfter: { when: 2, monsters: [{ type: 'ember_mech', n: 2, hpMult: 0.65, atkMult: 0.8 }], msg: 'The half-stamped seals wake two Ember Mechs!' },
+      },
+      {
+        type: 'boss',
+        text: 'Break the Coal Heralds, then defeat the Ash King.',
+        anchor: { x: 61.0, y: 63.0, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'ember_mech', name: 'Ash King', x: 61.5, y: 62.5, hpMult: 1.45, atkMult: 0.95, scaleMult: 1.34, speedMult: 0.9, elite: true, warded: true, color: '#ff7b5c', aggro: 11 },
+          { role: 'ward', type: 'rune_hound', name: 'Coal Herald', x: 58.5, y: 63.5, hpMult: 0.7, atkMult: 0.5, scaleMult: 0.85, speedMult: 0.5, color: '#ffd36e', aggro: 6 },
+          { role: 'ward', type: 'rune_hound', name: 'Coal Herald', x: 63.5, y: 60.5, hpMult: 0.7, atkMult: 0.5, scaleMult: 0.85, speedMult: 0.5, color: '#ffd36e', aggro: 6 },
+        ],
+        startMsg: 'The forge floor cracks! The Ash King rises behind its Coal Heralds — break the heralds first!',
+        wardsBrokenMsg: 'The Coal Heralds crumble — the Ash King is exposed!',
+        textWarded: 'Coal Heralds left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what becomes of the Ash Crown.',
+        prompt: 'The Ash Crown rolls to your feet, still glowing along its cracks. It hums a promise of fire.',
+        choices: [
+          { id: 'quench', label: 'Quench the crown in the cooling trough', result: 'You sink the crown into cold water. Steam roars up, and the promise of fire dies with it.', bonus: { jobXp: 100 } },
+          { id: 'wear', label: 'Take the crown for yourself', result: 'You wrap the crown in cloth and stow it away. It stays warm against your back.', bonus: { credits: 150 } },
+        ],
+      },
+      { type: 'talk', npc: 'fate', text: 'Return to Fate Weaver Lyra in Nexus Haven.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q12: Frostspire Reach (second chapter)
+  {
+    id: 'icebound_oath', name: 'The Icebound Oath', chapter: 'Frostspire Reach',
+    giver: 'frostwarden', minLevel: 28, requires: ['frozen_chorus'], zone: 'frost', icon: '⚔',
+    summary: 'Thaw the three oath stones of the western snowfields, break the Ice Mirrors, defeat the Winter Regent, then decide what to do with its oathbrand.',
+    intro: 'A winter knight sleeps under the snow of the western drifts, bound by an oath that has frozen solid. Thaw the three oath stones. The Winter Regent will wake to keep its vow. Break its Ice Mirrors and put it to rest at last. Then decide what to do with its oathbrand.',
+    progressLine: 'The three oath stones stand in the western snowfields of Frostspire Reach, between the north road and the trailhead.',
+    turnInLine: 'The knight sleeps free at last. The Frostspire owes you a quiet night, wayfarer.',
+    rewards: { xp: 1500, jobXp: 650, credits: 450 },
+    steps: [
+      {
+        type: 'gather',
+        text: 'Thaw the three oath stones in Frostspire Reach.',
+        objects: [
+          { role: 'stone1', short: 'Ridge Stone', label: 'Oath Stone of the Ridge', x: 76.0, y: 16.5, prop: 'runestone', color: '#bfe9ff', scale: 0.9 },
+          { role: 'stone2', short: 'Drift Stone', label: 'Oath Stone of the Drift', x: 70.0, y: 12.5, prop: 'runestone', color: '#bfe9ff', scale: 0.9 },
+          { role: 'stone3', short: 'Snow Stone', label: 'Oath Stone of the Snow', x: 67.5, y: 9.5, prop: 'runestone', color: '#bfe9ff', scale: 0.9 },
+        ],
+        ambush: { monsters: [{ type: 'frost_wolf', n: 2, hpMult: 0.65, atkMult: 0.75 }], msg: 'Frostfang Wolves were sleeping in the drifts beside the stone!' },
+        msg: 'The last oath stone cracks open with a low, mournful chime. Something armored moves under the snow.',
+      },
+      {
+        type: 'boss',
+        text: 'Break the two Ice Mirrors, then defeat the Winter Regent.',
+        anchor: { x: 72.0, y: 11.0, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'glacier_golem', name: 'Winter Regent', x: 71.0, y: 11.5, hpMult: 1.15, atkMult: 0.8, scaleMult: 1.2, speedMult: 0.9, elite: true, warded: true, color: '#bfe9ff', aggro: 11 },
+          { role: 'ward', type: 'aurora_wisp', name: 'Ice Mirror', x: 74.5, y: 13.5, hpMult: 1.1, atkMult: 0.4, scaleMult: 1.15, speedMult: 0.25, color: '#bfe9ff', aggro: 6 },
+          { role: 'ward', type: 'aurora_wisp', name: 'Ice Mirror', x: 68.0, y: 8.5, hpMult: 1.1, atkMult: 0.4, scaleMult: 1.15, speedMult: 0.25, color: '#bfe9ff', aggro: 6 },
+        ],
+        startMsg: 'The snow bursts open! The Winter Regent rises behind its Ice Mirrors — break the mirrors first!',
+        wardsBrokenMsg: 'The Ice Mirrors shatter — the Winter Regent is exposed!',
+        textWarded: 'Ice Mirrors left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the oathbrand.',
+        prompt: 'The Winter Regent kneels in the snow and holds out its oathbrand, cold and pale.',
+        choices: [
+          { id: 'break', label: 'Break the oathbrand and release the knight', result: 'You snap the oathbrand over your knee. The knight sighs once, and the snow settles where it stood.', bonus: { jobXp: 150 } },
+          { id: 'take', label: 'Take the oathbrand with you', result: 'You hang the oathbrand at your belt. Your breath fogs a little colder than before.', bonus: { credits: 220 } },
+        ],
+      },
+      { type: 'talk', npc: 'frostwarden', text: 'Return to Frostwarden Sela at the Frostspire trailhead.' },
+    ],
+  },
 ];
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

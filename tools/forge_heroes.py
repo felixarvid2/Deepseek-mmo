@@ -1,6 +1,6 @@
-"""Forge the 18 hero forms (6 classes x 3 evolution tiers) with pixelforge.sculpt.
+"""Forge the 24 hero forms (8 classes x 3 evolution tiers) with pixelforge.sculpt.
 
-Output: public/assets/heroes.png - 18 columns (class*3 + tier) x 3 rows
+Output: public/assets/heroes.png - 24 columns (class*3 + tier) x 3 rows
         (0 = idle, 1/2 = walk cycle frames), 100x100 px cells, bottom centred.
 """
 from __future__ import annotations
@@ -654,12 +654,183 @@ def build_ranger(tier, fr):
     return m
 
 
-BUILDERS = [build_vanguard, build_gearmancer, build_starweaver, build_medic, build_nightblade, build_ranger]
-CLASS_IDS = ["vanguard", "gearmancer", "starweaver", "medic", "nightblade", "ranger"]
+# ------------------------------------------------------------------ 6. Stormcaller line
+def build_stormcaller(tier, fr):
+    bob, stride = pose(fr)
+    m = Model()
+    if tier == 0:
+        robe, panel, hem, hair_m, trim, glow = "violet", "teal", "cyan", "ice", "brass", "cyan_g"
+    elif tier == 1:
+        robe, panel, hem, hair_m, trim, glow = "steel_dark", "cyan", "cyan_g", "ice", "gold", "cyan_g"
+    else:
+        robe, panel, hem, hair_m, trim, glow = "white", "violet", "gold_g", "ice", "gold", "ice_g"
+    c = dict(robe=True, leg=robe, boot="leather" if tier < 2 else "gold", skirt=robe, torso=robe, chest=panel,
+             accent=trim, hem=hem, tabard=panel, belt="leather" if tier < 2 else "gold",
+             buckle=trim if tier < 2 else "cyan_g", emblem=glow)
+    body(m, c, bob, stride)
+    # storm mantle across the shoulders
+    ell(m, (0.02, 1.4 + bob, 0), (0.23, 0.075, 0.36), panel if tier < 2 else "gold", 0.03)
+    ell(m, (0.12, 1.44 + bob, 0), (0.045, 0.03, 0.3), trim, 0.0)
+    for s in (-1, 1):
+        if tier == 0:
+            ell(m, (0.0, 1.39 + bob, 0.28 * s), (0.1, 0.085, 0.09), robe, 0.02)
+        else:
+            pauldron(m, s, "steel" if tier == 1 else "gold", glow, 0.9 + 0.05 * tier, bob, spikes=(tier == 2))
+    S_l, S_r = (0, 1.36 + bob, 0.27), (0, 1.36 + bob, -0.27)
+    arm(m, S_l, (0.36, 1.03 + bob, 0.43), robe, robe if tier < 2 else "white",
+        "leather" if tier < 2 else "gold", (0.4, -0.35, 0.9), bracelet=trim, scale=0.92)
+    arm(m, S_r, (0.34, 1.16 + bob, -0.4), robe, robe if tier < 2 else "white",
+        "leather" if tier < 2 else "gold", (0.4, -0.3, -0.9), bracelet=trim, scale=0.92)
+    if tier < 2:
+        hood_head(m, bob, robe, trim=("brass" if tier == 0 else "gold"), glow=(tier == 1), peak=True)
+        if tier == 1:
+            halo(m, (-0.12, 2.04 + bob, 0), 0.22, "cyan_g", 10, 0.028)
+    else:
+        hair(m, bob, hair_m, style="long", glow_eyes=True)
+        crown(m, (0.02, 1.92 + bob, 0), "gold_g", 5, 0.155, 0.22)
+        halo(m, (-0.13, 2.13 + bob, 0), 0.33, "cyan_g", 18, 0.036)
+        halo(m, (-0.13, 2.13 + bob, 0), 0.25, "gold", 6, 0.05)
+        for s in (-1, 1):
+            wing(m, s, 1.16, ["cyan", "violet", "white", "ice"], glow="cyan_g", base=(-0.14, 1.36 + bob, 0.13))
+    base = (0.38, 0.26, 0.5)
+    if tier == 0:
+        staff(m, base, (0.33, 1.86 + bob, 0.47), "wood", 0.04, ("brass",))
+        c0 = V(0.33, 2.02 + bob, 0.47)
+        sph(m, tuple(c0), 0.1, "cyan_g")
+        ring(m, tuple(c0), 0.16, "brass", 8, 0.03, normal=(0.3, 0.15, 0.9))
+        for s in (-1, 1):
+            cap(m, tuple(c0 + V(-0.02, 0.04, 0)), tuple(c0 + V(-0.06, 0.26, 0.09 * s)), 0.03, 0.012, "brass", 0.0)
+    elif tier == 1:
+        staff(m, base, (0.33, 1.82 + bob, 0.47), "steel", 0.042, ("gold",))
+        c0 = V(0.33, 2.04 + bob, 0.47)
+        sph(m, tuple(c0), 0.12, "cyan_g")
+        ring(m, tuple(c0), 0.23, "gold_g", 12, 0.034, normal=(0.3, 0.2, 0.9))
+        for s in (-1, 1):
+            d = nrm(V(0.25, 0.9, 0.35 * s))
+            cap(m, tuple(c0 + d * 0.1), tuple(c0 + d * 0.42), 0.03, 0.01, "gold", 0.0)
+            sph(m, tuple(c0 + d * 0.46), 0.045, "cyan_g")
+    else:
+        staff(m, base, (0.33, 1.76 + bob, 0.47), "gold", 0.05, ("white_g",))
+        c0 = V(0.33, 2.07 + bob, 0.47)
+        sph(m, tuple(c0), 0.15, "cyan_g")
+        ring(m, tuple(c0), 0.3, "gold_g", 18, 0.038, normal=(0.32, 0.22, 0.9))
+        ring(m, tuple(c0), 0.2, "ice_g", 12, 0.03, normal=(0.2, 0.35, 0.9))
+        sph(m, tuple(c0), 0.07, "white_g")
+        for s in (-1, 1):
+            d = nrm(V(0.2, 0.95, 0.5 * s))
+            cap(m, tuple(c0 + d * 0.12), tuple(c0 + d * 0.62), 0.035, 0.008, "gold_g", 0.0)
+            cap(m, tuple(c0 + d * 0.3), tuple(c0 + d * 0.44 + V(0.16, 0, 0.1 * s)), 0.02, 0.006, "ice_g", 0.0)
+    if tier >= 1:
+        cape(m, "steel_dark" if tier == 1 else "white", trim, width=0.34, sway=stride * 0.3)
+    charges = {
+        0: [(-0.42, 1.92, 0.24, "cyan_g"), (0.48, 1.7, -0.26, "cyan_g")],
+        1: [(-0.5, 2.06, 0.2, "cyan_g"), (0.56, 1.8, -0.28, "cyan_g"), (-0.42, 1.56, -0.3, "gold_g")],
+        2: [(-0.52, 2.18, 0.2, "ice_g"), (0.56, 1.84, -0.28, "gold_g"), (-0.42, 1.58, -0.3, "cyan_g"), (0.22, 2.46, 0.06, "gold_g")],
+    }[tier]
+    for i, (ox, oy, oz, mt) in enumerate(charges):
+        yy = oy + bob + (0.04 if (fr == 1 and i % 2 == 0) or (fr == 2 and i % 2 == 1) else -0.02)
+        sph(m, (ox, yy, oz), 0.055 if tier < 2 else 0.062, mt)
+    return m
+
+
+# ------------------------------------------------------------------ 7. Runeguard line
+def maul(m, hand, d, length, mat, trim, glow, shaft="wood", shaft_r=0.04):
+    d = nrm(V(*d))
+    h = V(*hand)
+    cap(m, tuple(h - d * 0.16), tuple(h + d * 0.1), 0.04, 0.04, "leather", 0.0)
+    sph(m, tuple(h - d * 0.2), 0.06, trim)
+    c = h + d * 0.14
+    cap(m, tuple(c), tuple(c + d * (0.12 + length)), shaft_r, shaft_r * 0.92, shaft, 0.0)
+    head = c + d * (0.14 + length)
+    n = np.cross(d, V(0, 0, 1))
+    if np.linalg.norm(n) < 0.05:
+        n = V(1, 0, 0)
+    n = nrm(n)
+    for s in (-1, 1):
+        cap(m, tuple(head), tuple(head + n * 0.3 * s), 0.16, 0.13, mat, 0.0)
+        ell(m, tuple(head + n * 0.34 * s), (0.08, 0.15, 0.15), trim, 0.0, R=frame_from(n))
+    cap(m, tuple(head - n * 0.16), tuple(head + n * 0.16), 0.185, 0.185, mat, 0.0)
+    cap(m, tuple(head - n * 0.2), tuple(head + n * 0.2), 0.05, 0.05, trim, 0.0)
+    sph(m, tuple(head + V(0.14, 0.02, 0.06)), 0.085, glow)
+    cap(m, tuple(head), tuple(head + d * 0.22), 0.07, 0.02, trim, 0.0)
+    return head
+
+
+def build_runeguard(tier, fr):
+    bob, stride = pose(fr)
+    m = Model()
+    if tier == 0:
+        torso, chest, leg, boot, trim, tabard, glow, helm_mat, plume = (
+            "steel", "leather", "leather", "leather", "brass", "red", "red_g", "steel", "red")
+    elif tier == 1:
+        torso, chest, leg, boot, trim, tabard, glow, helm_mat, plume = (
+            "steel_dark", "red", "steel_dark", "leather", "gold", "red", "lava_g", "steel", "lava_g")
+    else:
+        torso, chest, leg, boot, trim, tabard, glow, helm_mat, plume = (
+            "white", "gold", "gold", "gold", "gold", "red", "lava_g", None, "red")
+    c = dict(leg=leg, boot=boot, torso=torso, chest=chest, accent=trim, belt="leather" if tier < 2 else "gold",
+             buckle=trim, emblem=glow, greave=("steel" if tier == 1 else ("gold" if tier == 2 else None)))
+    body(m, c, bob, stride)
+    # long tabard down the chest
+    ell(m, (0.2, 1.0 + bob * 0.6, 0), (0.055, 0.34, 0.12), tabard, 0.02)
+    for s in (-1, 1):
+        pauldron(m, s, "steel" if tier < 2 else "gold", trim if tier < 2 else glow,
+                 1.0 + 0.08 * tier, bob, spikes=(tier >= 1))
+    S_l, S_r = (0, 1.36 + bob, 0.28), (0, 1.36 + bob, -0.28)
+    upper = "steel" if tier < 2 else "white"
+    fore = "steel_dark" if tier < 2 else "gold"
+    glove = "leather" if tier < 2 else "gold"
+    Hw = arm(m, S_l, (0.44, 1.02 + bob, 0.5), upper, fore, glove, (0.5, -0.3, 0.9), bracelet=trim)
+    Ho = arm(m, S_r, (0.26, 1.05 + bob, -0.42), upper, fore, glove, (0.4, -0.3, -0.9), bracelet=trim)
+    if tier == 2:
+        hair(m, bob, "hair", style="long")
+        crown(m, (0.02, 1.92 + bob, 0), "gold_g", 5, 0.155, 0.2)
+        halo(m, (-0.13, 2.11 + bob, 0), 0.32, "lava_g", 18, 0.036)
+        halo(m, (-0.13, 2.11 + bob, 0), 0.24, "gold", 6, 0.05)
+        for s in (-1, 1):
+            wing(m, s, 1.12, ["steel", "gold", "red", "white"], glow="lava_g", base=(-0.14, 1.36 + bob, 0.13))
+        cape(m, "white", "gold", width=0.34, sway=stride * 0.3)
+    else:
+        helm_head(m, bob, helm_mat, trim, plume=plume, crest=True, glow=(tier == 1))
+        if tier == 1:
+            cape(m, "red", "gold", width=0.3, sway=stride * 0.25)
+    # maul held high in the right hand
+    if tier == 0:
+        maul(m, Hw, (0.46, 0.82, 0.34), 0.42, "steel", "brass", "red_g", shaft="wood", shaft_r=0.04)
+    elif tier == 1:
+        maul(m, Hw, (0.46, 0.82, 0.34), 0.54, "steel_dark", "gold", "lava_g", shaft="steel_dark", shaft_r=0.046)
+    else:
+        maul(m, Hw, (0.46, 0.82, 0.34), 0.64, "gold", "white_g", "lava_g", shaft="gold", shaft_r=0.052)
+    # rune shield on the left arm
+    n = nrm((0.5, 0.05, 0.86))
+    sc = Ho + n * 0.07 + V(0, 0.03, 0)
+    if tier == 0:
+        shield(m, sc, n, 0.3, 0.34, "steel", "brass", "red_g", "brass")
+    elif tier == 1:
+        shield(m, sc, n, 0.34, 0.39, "steel_dark", "red", "lava_g", "gold")
+    else:
+        shield(m, sc, n, 0.38, 0.44, "white", "gold_g", "lava_g", "gold")
+    # orbiting rune stones
+    stones = {
+        0: [(-0.42, 1.5, 0.3, "red_g")],
+        1: [(-0.44, 1.62, 0.3, "lava_g"), (0.52, 1.74, -0.3, "gold_g")],
+        2: [(-0.46, 1.7, 0.32, "lava_g"), (0.56, 1.82, -0.3, "gold_g"), (0.24, 2.44, 0.08, "lava_g")],
+    }[tier]
+    for i, (ox, oy, oz, mt) in enumerate(stones):
+        yy = oy + bob + (0.04 if (fr == 1 and i % 2 == 0) or (fr == 2 and i % 2 == 1) else -0.02)
+        F = frame_from(nrm((0.3, 0.4, 0.5)))
+        ell(m, (ox, yy, oz), (0.05, 0.075, 0.075), mt, 0.0, R=F)
+    return m
+
+
+BUILDERS = [build_vanguard, build_gearmancer, build_starweaver, build_medic, build_nightblade, build_ranger,
+            build_stormcaller, build_runeguard]
+CLASS_IDS = ["vanguard", "gearmancer", "starweaver", "medic", "nightblade", "ranger", "stormcaller", "runeguard"]
+NCLASSES = len(BUILDERS)
 
 
 def main():
-    sheet = Image.new("RGBA", (SIZE * 18, SIZE * 3), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (SIZE * NCLASSES * 3, SIZE * 3), (0, 0, 0, 0))
     edge_hits = []
     for ci, builder in enumerate(BUILDERS):
         for tier in range(3):
@@ -679,21 +850,21 @@ def main():
                 sheet.alpha_composite(Image.fromarray(rgba), (f * SIZE, fr * SIZE))
             print(f"rendered {CLASS_IDS[ci]} tier {tier + 1}", flush=True)
     sheet.save(ASSETS / "heroes.png")
-    # previews: all 18 idle forms, and the three frames for the final forms
-    idle = Image.new("RGBA", (SIZE * 6, SIZE * 3), (0, 0, 0, 0))
-    for ci in range(6):
+    # previews: every idle form, and the three frames for the final forms
+    idle = Image.new("RGBA", (SIZE * NCLASSES, SIZE * 3), (0, 0, 0, 0))
+    for ci in range(NCLASSES):
         for tier in range(3):
             f = ci * 3 + tier
             idle.alpha_composite(sheet.crop((f * SIZE, 0, (f + 1) * SIZE, SIZE)), (ci * SIZE, tier * SIZE))
     save_preview(idle, "heroes_forms.png", zoom=2)
     rows = []
-    for ci in range(6):
+    for ci in range(NCLASSES):
         strip = Image.new("RGBA", (SIZE * 3, SIZE), (0, 0, 0, 0))
         f = ci * 3 + 2
         for fr in range(3):
             strip.alpha_composite(sheet.crop((f * SIZE, fr * SIZE, (f + 1) * SIZE, (fr + 1) * SIZE)), (fr * SIZE, 0))
         rows.append(strip)
-    anim = Image.new("RGBA", (SIZE * 3, SIZE * 6), (0, 0, 0, 0))
+    anim = Image.new("RGBA", (SIZE * 3, SIZE * NCLASSES), (0, 0, 0, 0))
     for i, strip in enumerate(rows):
         anim.alpha_composite(strip, (0, i * SIZE))
     save_preview(anim, "heroes_final_frames.png", zoom=2)

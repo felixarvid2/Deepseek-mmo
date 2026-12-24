@@ -145,7 +145,7 @@ kbd {
 #preview-canvas { position: relative; z-index: 1; width: 132px; height: 132px; flex: none; image-rendering: pixelated; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55)); }
 .preview-nameplate { position: relative; z-index: 1; min-width: 0; padding-left: 2px; }
 .preview-tier { font-family: 'Chakra Petch', sans-serif; font-size: 9.5px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); text-transform: uppercase; margin-bottom: 2px; }
-.preview-name { font-family: 'Cinzel', serif; font-weight: 700; font-size: clamp(22px, 2.1vw, 28px); line-height: 1.06; letter-spacing: 0.02em; }
+.preview-name { font-family: 'Cinzel', serif; font-weight: 700; font-size: clamp(17px, 1.7vw, 24px); line-height: 1.06; letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .preview-title { font-size: 12.5px; color: #a5b5d6; margin-top: 3px; line-height: 1.25; }
 .tier-preview { display: flex; gap: 5px; flex: none; }
 .tier-preview button {
@@ -196,12 +196,12 @@ kbd {
 .create-error { color: #ff9ba3; font-size: 12px; min-height: 17px; margin-top: 4px; }
 .create-note { font-size: 11px; color: #7084a8; line-height: 1.35; }
 
-.class-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 11px; min-height: 0; }
+.class-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 9px; min-height: 0; }
 .class-card {
-  position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 11px 12px 10px;
+  position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 8px 10px 8px;
   border-radius: 14px; border: 1px solid rgba(122, 190, 255, 0.15);
   background: linear-gradient(160deg, rgba(17, 24, 50, 0.9), rgba(8, 11, 26, 0.88));
-  display: flex; flex-direction: column; gap: 6px; overflow: hidden; min-height: 0; isolation: isolate;
+  display: flex; flex-direction: column; gap: 5px; overflow: hidden; min-height: 0; isolation: isolate;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   --accent: #6fe6ff;
 }
@@ -216,20 +216,20 @@ kbd {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent), 0 12px 32px color-mix(in srgb, var(--accent) 20%, transparent), inset 0 0 34px color-mix(in srgb, var(--accent) 8%, transparent);
 }
-.cc-top { display: flex; gap: 8px; align-items: center; position: relative; z-index: 1; flex: none; }
+.cc-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: relative; z-index: 1; flex: none; }
 .cc-sprite {
-  width: 76px; height: 76px; flex: none; image-rendering: pixelated;
+  width: 44px; height: 44px; flex: none; image-rendering: pixelated;
   background: radial-gradient(circle at 50% 56%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%);
   border-radius: 12px; filter: drop-shadow(0 6px 9px rgba(0, 0, 0, 0.5));
 }
 .cc-head { min-width: 0; }
-.cc-name { font-family: 'Cinzel', serif; font-weight: 700; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.08; }
-.cc-role { font-family: 'Chakra Petch', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-top: 3px; }
-.cc-diff { font-size: 10.5px; color: #8ea0c2; margin-top: 4px; letter-spacing: 0.03em; white-space: nowrap; }
+.cc-name { font-family: 'Cinzel', serif; font-weight: 700; font-size: clamp(14px, 1.25vw, 19px); line-height: 1.08; }
+.cc-role { font-family: 'Chakra Petch', sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-top: 2px; }
+.cc-diff { font-size: 10.5px; color: #8ea0c2; margin-top: 2px; letter-spacing: 0.03em; white-space: nowrap; }
 .cc-diff i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-right: 2px; vertical-align: 1px; }
 .cc-diff i.off { background: rgba(140, 160, 200, 0.25); }
-.cc-blurb { font-size: 12px; line-height: 1.38; color: #aebbd8; margin: 0; position: relative; z-index: 1; flex: 1; }
-.cc-chain { font-family: 'Chakra Petch', sans-serif; font-size: 10px; font-weight: 500; color: #9eb0d3; position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; flex: none; line-height: 1.3; }
+.cc-blurb { font-size: 11.5px; line-height: 1.32; color: #aebbd8; margin: 0; position: relative; z-index: 1; flex: 1; }
+.cc-chain { font-family: 'Chakra Petch', sans-serif; font-size: 9.5px; font-weight: 500; color: #9eb0d3; position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 2px; flex: none; line-height: 1.2; }
 .cc-chain b { color: #e6eeff; font-weight: 600; }
 .cc-chain i { color: #5c6f94; font-style: normal; }
 .cc-chain .evo-arrow { color: var(--accent); opacity: 0.8; }

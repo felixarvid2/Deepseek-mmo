@@ -776,7 +776,7 @@ function setBootProgress(p, label) {
 async function boot() {
   if (window.__aetherBooted) return;
   window.__aetherBooted = true;
-  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging six heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
+  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging eight heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
   try {
     await renderer.load((p, label) => setBootProgress(p * 0.9, labels[label] || (p < 0.75 ? 'Binding sprites…' : 'Raising spires and waystones…')));
   } catch (err) {

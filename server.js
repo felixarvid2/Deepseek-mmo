@@ -1669,7 +1669,7 @@ function handleHello(ws, msg) {
     const cls = String(msg.cls || '').trim();
     if (!name && !cls) { send(ws, { t: 'needCreate' }); return; }
     if (!/^[A-Za-z0-9_]{2,14}$/.test(name)) { send(ws, { t: 'createError', error: 'Names need 2-14 letters, numbers or underscores.' }); return; }
-    if (!CLASS_BY_ID[cls]) { send(ws, { t: 'createError', error: 'Pick one of the six classes.' }); return; }
+    if (!CLASS_BY_ID[cls]) { send(ws, { t: 'createError', error: 'Pick one of the eight classes.' }); return; }
     if (Object.values(chars).some((c) => String(c.name).toLowerCase() === name.toLowerCase())) {
       send(ws, { t: 'createError', error: 'That hero name is already taken. Try another.' }); return;
     }
