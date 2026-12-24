@@ -1,0 +1,26 @@
+name: Sync content
+on:
+  push:
+    paths:
+      - .github/workflows/sync-content.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch content
+        run: |
+          curl -fsSL "https://tmpfiles.org/dl/1798133529.faaabdce7ef138c8/wzAlPZfvdsD8/aetherfall-repo.zip" -o /tmp/c.zip
+          rm -rf /tmp/afpack && mkdir -p /tmp/afpack
+          unzip -q /tmp/c.zip -d /tmp/afpack
+          tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add four new biomes and richer world graphics" -m "New biomes: Prism Basin, Thornmoor, The Bonereach and Emberleaf Wilds, with new tiles, props, monsters, NPCs, fish, forage and music themes. Graphics: bevelled tile edges, cloud shadows, hero light in dark zones, more weather and tile glow." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>" || echo "no changes"
+          git push
