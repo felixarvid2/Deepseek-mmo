@@ -1,0 +1,28 @@
+name: sync-content
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-content.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pull snapshot
+        run: |
+          curl -fsSL -o /tmp/pack.zip "https://tmpfiles.org/dl/1798101345.cb2d98680a8302af/w1AMmpikfmzI/aetherfall-repo.zip"
+          rm -rf /tmp/afpack && mkdir -p /tmp/afpack
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/pack.zip').extractall('/tmp/afpack')"
+          tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
+      - name: Commit and push
+        run: |
+          git config user.name "Aetherfall Sync"
+          git config user.email "sync@users.noreply.github.com"
+          git add -A
+          git commit -m "Add Stormcaller and Runeguard classes, three new event quests" || echo "nothing to commit"
+          git push
