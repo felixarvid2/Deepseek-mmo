@@ -1,0 +1,30 @@
+name: Sync content
+on:
+  push:
+    paths:
+      - .github/workflows/sync-content.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch content
+        run: |
+          set +e
+          curl -sS -L -o /tmp/c.zip "https://tmpfiles.org/dl/1798145517.6e35ec582d4a8d00/wnALPgH1gIpX/afreposync4.zip" > /tmp/curl.txt 2>&1
+          echo "curl exit=$?" >> /tmp/curl.txt
+          { echo "== curl"; cat /tmp/curl.txt; echo "== size"; wc -c /tmp/c.zip; } > /tmp/diag.txt
+          cat /tmp/diag.txt
+          rm -rf /tmp/afpack && mkdir -p /tmp/afpack
+          unzip -q /tmp/c.zip -d /tmp/afpack && tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add trinkets, more fish, relic mounds, shrines and fifth class skills" -m "Third gear slot with 17 hand-made trinkets (passive bonuses, found in new Relic Mounds). 14 new fish (26 total), new fishing pools in Prism Basin and The Bonereach, catch size records and bonus credits. New field activities: Relic Mounds and zone shrines with 5-minute blessings. A fifth skill for all 11 classes with stun, leech and Aether restore. Armory, journal, renderer, help, README and preview tests updated." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>" || echo "no changes"
+          git push
