@@ -2,7 +2,7 @@
 
 **A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in seven zones, hunt Alpha elites, play six scripted event quests, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
-All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge).
+All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge). The adaptive soundtrack is built with [Tone.js](https://tonejs.github.io/), and wild monster movement uses [Yuka](https://github.com/Mugen87/yuka).
 
 | Class selection | Ascended preview |
 | --- | --- |
@@ -31,6 +31,8 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 - **Six scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
 - **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, zone weather in every wild zone (fireflies and pollen, marsh mist and spores, foundry embers, void dust, snow and whiteouts, heat haze), animated event props and rings, and quest markers on NPCs and the minimap.
 - **Living weather.** Snow falls in Frostspire Reach; warm sun dust drifts through Solstice Wastes.
+- **Adaptive soundtrack (Tone.js).** Every zone has its own theme with its own tempo, key, chords, melody and instruments: a calm hub chime, a plucked forest tune, a bell-led marsh, a driving foundry, a deep chasm drone, icy Frostspire bells and warm Solstice strings. The music reacts to play: exploring is pad, bass and melody; a fight adds drums; a scripted event or the world boss adds a snare and a saw lead. Zone changes wait for the next bar line, so they never click.
+- **Smarter wild monsters (Yuka).** Wild monsters steer with a seek force toward their target and a separation force from close neighbours. Packs curve toward you and spread around you instead of stacking on one line. Quest monsters and the boss keep their scripted movement.
 - **RO-inspired play.** Click-to-move, click or `Space` to auto-attack, target-based skills, a hotbar, a flask, job levels, and a job-change style ascension at an NPC.
 - **Co-op tools.** World chat, shared XP for players who damage the same monster, ally heals and wards, and boss announcements.
 - **Pixelforge art pipeline.** Heroes, monsters, the boss, tiles and props are forged by reproducible Python scripts.
@@ -66,7 +68,7 @@ Open <http://localhost:3000>. No build step is needed: the browser loads ES modu
 | `E` | Open the Path of Ascension; use **Walk to Lyra** inside it if she is far away |
 | `Enter` | Open world chat; `Enter` sends, `Esc` cancels |
 | `Left click minimap` | Travel to a point on the map |
-| `H` / `M` | Field guide / mute sound |
+| `H` / `M` | Field guide / mute sound and music |
 | `Esc` | Clear target or close the open window |
 
 ## Event quests
@@ -164,8 +166,12 @@ public/
   js/render.js        Canvas renderer: world, sprites, effects, minimap
   js/ui.js            HUD, creation screen, chat, tooltips, evolution UI
   js/audio.js         Web Audio sound effects and ambient loop
+  js/music.js         Tone.js adaptive soundtrack: zone themes and combat layers
+  js/themes.js        Music theme data: tempo, scales, chords, melodies, drums
+  vendor/Tone.js      Tone.js 15.1.22 (vendored, MIT) for the soundtrack
   assets/             Pixelforge-generated sprites and tiles
   fonts/              Cinzel, Chakra Petch and Outfit web fonts
+shared/vendor/yuka.module.js  Yuka 0.7.8 (vendored, MIT) for monster steering
 tools/art_common.py   Pixelforge palette, materials and helpers
 tools/forge_*.py      Art generators
 docs/screenshots/     Images used in this README
@@ -175,6 +181,7 @@ data/                 Runtime save file (git-ignored)
 ## Technical notes
 
 - The server owns all game state: movement and pathfinding, cooldowns, damage, monster AI, respawns, XP and saves, so a modified client cannot cheat the rules.
+- Both libraries are vendored in the repository and run offline: the server imports Yuka (`shared/vendor/yuka.module.js`), and the browser loads Tone.js (`public/vendor/Tone.js`) before the game module. If Tone.js does not start, the old synth drone plays instead.
 - Snapshots go out every 150 ms. Inputs from the client are movement keys, move-to points, target commands and skill requests.
 - Party XP: players who damaged the same monster within the last 25 seconds share its XP, job XP and credits, with a 20% bonus when more than one player helped.
 - Chat is rate-limited, cut to 160 characters and cleaned of control characters before broadcast. Names must be 2–14 letters, numbers or underscores, and hero names are unique.
@@ -191,10 +198,13 @@ The game was developed and checked in Chromium at 1024 × 693, plus one layout c
 - The world boss was killed by a scripted test hero while the browser watched from the arena: boss bar updates, AOE shockwave, death message, rewards and respawn countdown were checked.
 - New content was checked in the browser: minimap travel into Frostspire Reach and Solstice Wastes, zone HUD and banners, the three monster types per new zone (Frostfang Wolf, Aurora Wisp, Glacier Golem, Dune Stalker, Mirage Djinn, Obsidian Colossus), weather particles, the new scenery, and both trailhead NPCs.
 - Alpha elites were checked with the hover tooltip (Alpha Glacier Golem and Alpha Obsidian Colossus) and a scripted WebSocket hero killed Alpha Glacier Golem: 2,520 HP and 1,872 XP / 754 JP / 359 credits (2.6× rewards). The other four Alpha elites were not killed.
-- All effect styles were drawn in a render smoke test. The other five classes, their skills and their ascension screens were not played end to end.
-- Sound was not auditioned. The mobile layout fits, but the game has no touch controls.
+- Tone.js soundtrack (after the change): Tone.js 15.1.22 loaded from `/vendor/Tone.js`; a real click started the audio context and the transport; the hub theme played on the title screen and after joining. Minimap travel into Verdant Circuit switched the theme to Verdant Circuit at 92 BPM on the next bar line, and combat raised the music layer to 1. Layer 2 ran without errors. `M` set the music gain to 0 and back to 0.9, and the old drone did not start. The console showed no errors.
+- Yuka steering (after the change): a scripted WebSocket hero walked into Verdant Circuit, a Mossbot chased and hit the hero 3 times, and the hero killed it in 4.3 s. Quest 1 (The Singing Stones) passed its full WebSocket test again after the change; quests 2–6 were not rerun.
+- Sound was not auditioned by ear; audio state, note scheduling and mute values were checked through the browser, not listening. The mobile layout fits, but the game has no touch controls.
 
 ## Credits
 
 - [Pixelforge](https://github.com/saldestechnology/pixelforge) by saldestechnology — sprite, tile and prop generation.
+- [Tone.js](https://tonejs.github.io/) 15.1.22 (MIT License) — adaptive soundtrack, vendored at `public/vendor/Tone.js`.
+- [Yuka](https://github.com/Mugen87/yuka) 0.7.8 (MIT License) — monster steering on the server, vendored at `shared/vendor/yuka.module.js`.
 - Fonts: Cinzel, Chakra Petch and Outfit (SIL Open Font License).

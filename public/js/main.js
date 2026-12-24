@@ -4,9 +4,11 @@ import * as Q from '/shared/quests.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { AudioFx } from './audio.js';
+import { Soundtrack } from './music.js';
 
 const canvas = document.getElementById('game-canvas');
 const audio = new AudioFx();
+const soundtrack = new Soundtrack();
 const renderer = new Renderer(canvas, audio);
 let ui = null;
 
@@ -122,7 +124,8 @@ function onWelcome(m) {
     ui.enterGame(m.you);
     ui.renderChatHistory(m.chat || []);
   }
-  if (audio.unlocked && !state.soundOff) audio.startAmbient();
+  if (audio.unlocked && !state.soundOff) startSound();
+  soundtrack.setZone(m.you.zone || 'hub');
   if (entering) {
     setTimeout(() => {
       if (state.joined && ui) ui.toast('Click a monster to attack. Press H for the field guide.', 'info', 5200);
@@ -133,6 +136,7 @@ function onWelcome(m) {
 function onSelf(m) {
   state.me = m.you; state.serverOffset = m.ts - Date.now();
   if (!ui || !state.joined) return;
+  soundtrack.setZone(m.you.zone || 'hub');
   ui.setupHero(m.you);
   const sig = `${m.you.tier}|${m.you.level}|${m.you.jobLevel}|${m.you.credits}`;
   const sigChanged = sig !== state._evoSig; state._evoSig = sig;
@@ -171,6 +175,7 @@ function onSnap(m) {
     state.targetId = null; state.autoAttack = false; state.pendingSkill = null;
   }
   if (state.hoverId && !state.monsters.has(state.hoverId)) { state.hoverId = null; ui && ui.hideTooltip(); }
+  updateMusic();
 
   // pending targeted skill: walk into range, then cast
   if (state.pendingSkill && state.me && !state.me.dead) {
@@ -379,8 +384,33 @@ function handleE() {
 function toggleSound() {
   state.soundOff = !state.soundOff;
   audio.setEnabled(!state.soundOff);
+  soundtrack.setMuted(state.soundOff);
   if (ui) ui.setSound(!state.soundOff);
-  if (!state.soundOff && state.joined) { audio.unlock(); audio.startAmbient(); }
+  if (!state.soundOff && state.joined) { audio.unlock(); startSound(); }
+}
+// Tone.js music is the main bed; the old synth drone is only a fallback if Tone cannot start.
+function startSound() {
+  if (state.soundOff || !audio.unlocked) return;
+  soundtrack.start().then((ok) => { if (!ok && !state.soundOff) audio.startAmbient(); });
+}
+// Picks the music layer from the current situation: 0 exploring, 1 fighting, 2 scripted event or boss.
+function updateMusic() {
+  const me = state.me, local = localEntity();
+  let level = 0;
+  if (me && local && !me.dead) {
+    soundtrack.setZone(G.zoneAt(local.x, local.y));
+    for (const e of state.events) {
+      if (e.o === me.id && Math.hypot(e.x - local.x, e.y - local.y) < 16) { level = 2; break; }
+    }
+    if (!level && state.boss && state.boss.alive && Math.hypot(state.boss.x - local.x, state.boss.y - local.y) < 16) level = 2;
+    if (!level && state.targetId) level = 1;
+    if (!level) {
+      for (const mon of state.monsters.values()) {
+        if (mon.h > 0 && mon.tid === me.id && Math.hypot(mon.x - local.x, mon.y - local.y) < 14) { level = 1; break; }
+      }
+    }
+  }
+  soundtrack.setIntensity(level);
 }
 function lyraSpot() {
   const n = G.EVOLVE_NPC;
@@ -607,7 +637,7 @@ function setupInput() {
 
   const unlock = () => {
     audio.unlock();
-    if (state.joined && !state.soundOff) audio.startAmbient();
+    if (!state.soundOff) startSound();
     window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock);
   };
   window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
@@ -674,7 +704,7 @@ async function boot() {
   }
   setBootProgress(0.97, 'Painting the map of Aetheria…');
   ui = new UI(state, audio, renderer);
-  window.__aether = { state, renderer, ui, audio, G, Q };
+  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q };
   wireUI();
   setupInput();
   renderer.snapCamera(43.5, 42, 'attract');

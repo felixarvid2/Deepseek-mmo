@@ -7,6 +7,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { WebSocketServer } from 'ws';
+import * as YUKA from './shared/vendor/yuka.module.js';
 import {
   WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE, NPCS,
   xpToNext, jobXpToNext, deriveStats, classOf, tierInfo, zoneAt, isWalkable,
@@ -189,7 +190,7 @@ function createMonster(type, x, y, opts = {}) {
     targetId: null, aggroUntil: 0, nextAttackAt: 0, nextAoeAt: 0,
     nextWander: 0, wanderTo: null, wanderUntil: 0, moving: false, facing: 1, dmg: new Map(),
     customName: opts.name || null, scaleMult: opts.scaleMult || 1, speedMult: opts.speedMult || 1,
-    quest: opts.quest || null, warded: !!opts.warded, aggro: opts.aggro || null, wardNoteAt: 0,
+    quest: opts.quest || null, warded: !!opts.warded, aggro: opts.aggro || null, wardNoteAt: 0, ai: null,
   };
   monsters.set(m.id, m);
   return m;
@@ -408,6 +409,50 @@ function moveMonsterToward(m, tx, ty, step) {
   return ok;
 }
 
+// Wild monsters steer with Yuka: a seek force to their target plus a separation force from
+// close neighbours, so packs spread out and curve toward a player. Tile collisions, the hub
+// safe zone and all leash rules stay in moveMonsterToward. Quest monsters keep the old
+// straight-line move so scripted stages stay exact.
+const AI_NEIGHBORS = 2.6;
+function aiVehicle(m) {
+  if (m.ai) return m.ai;
+  const v = new YUKA.Vehicle();
+  v.position.set(m.x, 0, m.y);
+  v.maxSpeed = m.def.speed * (m.speedMult || 1);
+  v.maxForce = v.maxSpeed * 3.4;
+  v.updateOrientation = false;
+  v.neighbors = [];
+  const seekTarget = new YUKA.Vector3(m.x, 0, m.y);
+  const seek = new YUKA.SeekBehavior(seekTarget);
+  seek.weight = 1;
+  const separation = new YUKA.SeparationBehavior();
+  separation.weight = 1.5;
+  v.steering.add(seek);
+  v.steering.add(separation);
+  m.ai = { v, seekTarget, seek, separation };
+  return m.ai;
+}
+function yukaMove(m, tx, ty, step, dt) {
+  if (step <= 0) return false;
+  if (m.quest) return moveMonsterToward(m, tx, ty, step);
+  const ai = aiVehicle(m);
+  ai.v.position.set(m.x, 0, m.y);
+  ai.v.maxSpeed = m.def.speed * (m.speedMult || 1);
+  ai.seekTarget.set(tx, 0, ty);
+  ai.v.neighbors.length = 0;
+  for (const o of monsters.values()) {
+    if (o === m || !o.alive || o.quest || o.def.boss) continue;
+    const dx = o.x - m.x, dy = o.y - m.y;
+    if (dx * dx + dy * dy > AI_NEIGHBORS * AI_NEIGHBORS) continue;
+    const ov = aiVehicle(o).v; ov.position.set(o.x, 0, o.y);
+    ai.v.neighbors.push(ov);
+  }
+  ai.v.update(dt);
+  const vx = ai.v.velocity.x, vz = ai.v.velocity.z, sp = Math.hypot(vx, vz);
+  if (sp < 0.05) return moveMonsterToward(m, tx, ty, step);
+  return moveMonsterToward(m, m.x + (vx / sp) * 2, m.y + (vz / sp) * 2, step);
+}
+
 // ------------------------------------------------------------------ combat: monsters
 function applyMonsterHit(m, p, rawAtk, opts = {}) {
   if (p.dead) return;
@@ -489,9 +534,10 @@ function monsterAI(m, now, dt) {
     if (d > m.def.range * 0.9) {
       const want = d - m.def.range * 0.8 + 0.01;
       const sp = Math.min(spd * dt, want);
-      if (!moveMonsterToward(m, target.x, target.y, sp)) {
+      if (!yukaMove(m, target.x, target.y, sp, dt)) {
         // try to side-step around small obstacles while chasing
         const ang = Math.atan2(target.y - m.y, target.x - m.x) + (Math.random() < 0.5 ? 1 : -1) * 0.9;
+        if (m.ai) m.ai.v.velocity.set(0, 0, 0);
         moveMonsterToward(m, m.x + Math.cos(ang) * 2, m.y + Math.sin(ang) * 2, spd * dt);
       }
     } else if (now >= m.nextAttackAt) {
@@ -513,7 +559,7 @@ function monsterAI(m, now, dt) {
       if (m.wanderTo) {
         const dw = Math.hypot(m.wanderTo.x - m.x, m.wanderTo.y - m.y);
         if (dw < 0.15 || now > m.wanderUntil) m.wanderTo = null;
-        else moveMonsterToward(m, m.wanderTo.x, m.wanderTo.y, Math.min(spd * 0.4 * dt, dw));
+        else yukaMove(m, m.wanderTo.x, m.wanderTo.y, Math.min(spd * 0.4 * dt, dw), dt);
       } else if (now > m.nextWander && !m.quest) {
         m.nextWander = now + 3500 + Math.random() * 5500;
         const a = Math.random() * Math.PI * 2, r = 0.7 + Math.random() * 1.8;
@@ -1407,6 +1453,7 @@ function tick() {
           m.x = spot.x; m.y = spot.y; m.homeX = spot.x; m.homeY = spot.y;
           m.hp = m.maxHp; m.alive = true; m.targetId = null; m.aggroUntil = 0;
           m.nextAttackAt = 0; m.wanderTo = null; m.dmg.clear();
+          if (m.ai) { m.ai.v.velocity.set(0, 0, 0); m.ai.v.position.set(spot.x, 0, spot.y); }
         }
       }
       continue;
