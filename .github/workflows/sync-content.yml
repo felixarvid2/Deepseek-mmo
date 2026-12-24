@@ -16,10 +16,8 @@ jobs:
         run: |
           exec > >(tee /tmp/rep.log) 2>&1
           set -x
-          curl -fsSL --retry 2 -m 240 -X POST -o /tmp/a.zip https://temp.sh/CivGt/aetherfall-repo.zip
+          curl -fsSL --retry 2 -m 240 -X POST -o /tmp/a.zip https://temp.sh/sSdvw/aetherfall-repo.zip
           C=$?
-          ls -la /tmp/a.zip
-          head -c 8 /tmp/a.zip | od -An -c
           unzip -oq /tmp/a.zip -d .
           U=$?
           test -f shared/quests.js
@@ -39,7 +37,6 @@ jobs:
         if: failure()
         run: |
           { echo "=== report ==="; tail -c 5000 /tmp/rep.log 2>/dev/null; echo; echo "=== git log ==="; git log --oneline -3; echo "=== git status ==="; git status --short | head -20; } > SYNC_REPORT.txt
-          cat SYNC_REPORT.txt | tail -c 3000
           git config user.name "Sync Bot"
           git config user.email "sync-bot@users.noreply.github.com"
           git add -f SYNC_REPORT.txt
