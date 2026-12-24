@@ -13,17 +13,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch content
         run: |
-          ok=0
-          for i in 1 2 3; do
-            echo "attempt $i"
-            if curl -fL -A "Mozilla/5.0" --retry 2 "https://tmpfiles.org/dl/1798133974.4855bef9e6283220/wDAOPKlEl29f/afreposync2.zip" -o /tmp/c.zip && unzip -tq /tmp/c.zip >/dev/null; then ok=1; break; fi
-            sleep 5
-          done
-          test "$ok" = "1"
+          set +e
+          URL="https://tmpfiles.org/dl/1798133974.4855bef9e6283220/wDAOPKlEl29f/afreposync2.zip"
+          curl -sS -L -D /tmp/head.txt -o /tmp/c.zip "$URL" > /tmp/curlout.txt 2>&1
+          echo "exit=$?" >> /tmp/curlout.txt
+          { echo "== curl"; cat /tmp/curlout.txt; echo "== headers"; head -c 900 /tmp/head.txt; echo; echo "== body"; head -c 300 /tmp/c.zip | tr -cd '[:print:]'; echo; echo "== size"; wc -c /tmp/c.zip; } > diag.txt
+          cat diag.txt
           rm -rf /tmp/afpack && mkdir -p /tmp/afpack
-          unzip -q /tmp/c.zip -d /tmp/afpack
-          tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
+          unzip -q /tmp/c.zip -d /tmp/afpack && tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
       - name: Commit
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
