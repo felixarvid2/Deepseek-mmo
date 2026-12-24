@@ -84,6 +84,7 @@ export const CLASSES = [
       { id: 'guard', name: 'Guard Pulse', glyph: 'shield', unlockTier: 0, target: 'none', radius: 2.7, mult: 1.0, shieldPct: 0.18, cooldown: 8, mana: 22, style: 'cleave', desc: 'Sweep all nearby foes and raise a brief aether ward.' },
       { id: 'riftcharge', name: 'Rift Charge', glyph: 'dash', unlockTier: 1, target: 'enemy', range: 7.5, radius: 1.3, mult: 2.1, cooldown: 9, mana: 28, style: 'dash', desc: 'Blink to a foe in a streak of light and shatter the ground.' },
       { id: 'judgement', name: 'Judgement Star', glyph: 'star', unlockTier: 2, target: 'enemy', range: 6.5, radius: 4.2, mult: 2.9, cooldown: 16, mana: 55, style: 'judgement', desc: 'Call a falling star onto your target, scorching everything nearby.' },
+      { id: 'shieldbash', name: 'Shield Bash', glyph: 'shield', unlockTier: 1, target: 'enemy', range: 2.4, radius: 0, mult: 1.35, stunMs: 1500, cooldown: 9, mana: 18, style: 'slash', desc: 'Slam a foe with your aether shield. The blow stuns it for 1.5 seconds.' },
     ],
   },
   {
@@ -102,6 +103,7 @@ export const CLASSES = [
       { id: 'overclock', name: 'Overclock Nova', glyph: 'gear', unlockTier: 0, target: 'none', radius: 2.9, mult: 1.15, cooldown: 7, mana: 24, style: 'nova', desc: 'Vent your core in a shockwave that hits everything nearby.' },
       { id: 'dronebarrage', name: 'Drone Barrage', glyph: 'drone', unlockTier: 1, target: 'enemy', range: 10, radius: 0, mult: 2.35, cooldown: 8, mana: 32, style: 'barrage', desc: 'Your drones unload a focused volley into the target.' },
       { id: 'singularity', name: 'Singularity Engine', glyph: 'void', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.4, mult: 3.1, cooldown: 18, mana: 60, style: 'singularity', desc: 'Collapse a pocket star onto the target area. Huge damage.' },
+      { id: 'arcsnare', name: 'Arc Snare', glyph: 'gear', unlockTier: 1, target: 'enemy', range: 9.5, radius: 0, mult: 1.5, stunMs: 1000, cooldown: 8, mana: 20, style: 'bolt', desc: 'Snap a charged tether around a foe. It stuns the target for 1 second.' },
     ],
   },
   {
@@ -120,6 +122,7 @@ export const CLASSES = [
       { id: 'cometrain', name: 'Comet Rain', glyph: 'rain', unlockTier: 0, target: 'enemy', range: 9.5, radius: 3.2, mult: 1.35, cooldown: 7, mana: 26, style: 'rain', desc: 'Comets fall on the target and everything close to it.' },
       { id: 'nebulaprison', name: 'Nebula Prison', glyph: 'void', unlockTier: 1, target: 'enemy', range: 9.5, radius: 3.8, mult: 1.85, cooldown: 10, mana: 36, style: 'nova', desc: 'A collapsing nebula bursts over a wide area around the target.' },
       { id: 'supernova', name: 'Supernova', glyph: 'star', unlockTier: 2, target: 'enemy', range: 9.5, radius: 5.0, mult: 3.2, cooldown: 18, mana: 65, style: 'supernova', desc: 'Detonate a dying star. Engulfs a huge area for massive damage.' },
+      { id: 'gravitywell', name: 'Gravity Well', glyph: 'void', unlockTier: 1, target: 'enemy', range: 9.5, radius: 3.2, mult: 1.25, stunMs: 900, cooldown: 11, mana: 34, style: 'nova', desc: 'Crush a patch of space under the target. Foes caught in it are stunned for 0.9 seconds.' },
     ],
   },
   {
@@ -138,6 +141,7 @@ export const CLASSES = [
       { id: 'nanomend', name: 'Nano Mend', glyph: 'heal', unlockTier: 0, target: 'none', radius: 0, healRadius: 5.0, healPct: 0.34, healAtk: 0.8, cooldown: 8, mana: 26, style: 'heal', desc: 'Restores 34% health to you and allies within 5 tiles.' },
       { id: 'chronoward', name: 'Chrono Ward', glyph: 'ward', unlockTier: 1, target: 'none', radius: 0, wardRadius: 5.0, shieldPct: 0.32, cooldown: 12, mana: 34, style: 'ward', desc: 'Wraps you and nearby allies in a ward that absorbs damage.' },
       { id: 'seraphprotocol', name: 'Seraph Protocol', glyph: 'seraph', unlockTier: 2, target: 'none', radius: 3.4, mult: 2.2, healRadius: 5.5, healPct: 0.5, cooldown: 20, mana: 60, style: 'protocol', desc: 'A cleansing nova burns nearby foes and heals allies for 50%.' },
+      { id: 'aetherfont', name: 'Aether Font', glyph: 'flask', unlockTier: 1, target: 'none', radius: 0, healRadius: 5.0, healPct: 0.16, healAtk: 0.4, spPct: 0.25, cooldown: 12, mana: 10, style: 'heal', desc: 'Pour a spring of light over you and allies within 5 tiles. Restores 16% health and 25% Aether.' },
     ],
   },
   {
@@ -156,6 +160,7 @@ export const CLASSES = [
       { id: 'smokestep', name: 'Smoke Step', glyph: 'smoke', unlockTier: 0, target: 'enemy', range: 7.5, radius: 1.1, mult: 1.25, cooldown: 6, mana: 18, style: 'dash', desc: 'Dissolve into smoke and reappear beside a foe.' },
       { id: 'voidmark', name: 'Void Mark', glyph: 'mark', unlockTier: 1, target: 'enemy', range: 2.5, radius: 0, mult: 2.6, cooldown: 8, mana: 28, style: 'mark', pierce: 0.5, desc: 'Brand a foe with void energy. Ignores half of its defense.' },
       { id: 'thousandcuts', name: 'Thousand Cuts', glyph: 'cuts', unlockTier: 2, target: 'none', radius: 3.3, mult: 2.8, cooldown: 16, mana: 50, style: 'cuts', desc: 'Become a storm of blades, striking everything around you.' },
+      { id: 'crimsonveil', name: 'Crimson Veil', glyph: 'cuts', unlockTier: 1, target: 'enemy', range: 2.4, radius: 0, mult: 1.85, leechPct: 0.45, cooldown: 7, mana: 20, style: 'twin', desc: 'Two quick cuts that drink life. Heals you for 45% of the damage you deal.' },
     ],
   },
   {
@@ -174,6 +179,7 @@ export const CLASSES = [
       { id: 'volley', name: 'Volley', glyph: 'rain', unlockTier: 0, target: 'enemy', range: 9.5, radius: 3.0, mult: 1.25, cooldown: 6.5, mana: 24, style: 'volley', desc: 'Loose a fan of arrows over the target area.' },
       { id: 'starlightarrow', name: 'Starlight Arrow', glyph: 'star', unlockTier: 1, target: 'enemy', range: 11.5, radius: 0, mult: 2.5, cooldown: 8, mana: 30, style: 'bolt', desc: 'A brilliant charged shot that pierces one target for heavy damage.' },
       { id: 'novarain', name: 'Nova Rain', glyph: 'star', unlockTier: 2, target: 'enemy', range: 10, radius: 4.7, mult: 3.0, cooldown: 17, mana: 58, style: 'rain', desc: 'A devastating starfall that blankets a wide area.' },
+      { id: 'snaretrap', name: 'Snare Trap', glyph: 'arrow', unlockTier: 1, target: 'enemy', range: 10.0, radius: 0, mult: 1.2, stunMs: 1200, cooldown: 9, mana: 20, style: 'arrow', desc: 'Pin a foe with a barbed line. The target is stunned for 1.2 seconds.' },
     ],
   },
   {
@@ -192,6 +198,7 @@ export const CLASSES = [
       { id: 'squall', name: 'Squall Ring', glyph: 'tempest', unlockTier: 0, target: 'none', radius: 3.0, mult: 1.2, cooldown: 7, mana: 24, style: 'nova', desc: 'Clap thunder around you and shock everything nearby.' },
       { id: 'thunderstep', name: 'Thunder Step', glyph: 'dash', unlockTier: 1, target: 'enemy', range: 7.5, radius: 1.4, mult: 2.0, cooldown: 9, mana: 28, style: 'dash', desc: 'Turn into a bolt of lightning, strike a foe and land in the crackle.' },
       { id: 'maelstrom', name: 'Maelstrom', glyph: 'star', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.9, mult: 3.15, cooldown: 18, mana: 62, style: 'supernova', desc: 'Open a storm eye on the target area. Lightning tears the ground.' },
+      { id: 'thundernet', name: 'Thunder Net', glyph: 'tempest', unlockTier: 1, target: 'enemy', range: 9.5, radius: 3.0, mult: 1.3, stunMs: 800, cooldown: 11, mana: 32, style: 'rain', desc: 'Drop a net of lightning on the target area. Foes inside are stunned for 0.8 seconds.' },
     ],
   },
   {
@@ -210,6 +217,7 @@ export const CLASSES = [
       { id: 'aegisrune', name: 'Aegis Rune', glyph: 'shield', unlockTier: 0, target: 'none', radius: 0, wardRadius: 4.6, shieldPct: 0.22, cooldown: 9, mana: 24, style: 'ward', desc: 'Raise a rune wall around you and nearby allies that absorbs damage.' },
       { id: 'runquake', name: 'Rune Quake', glyph: 'pulse', unlockTier: 1, target: 'none', radius: 3.2, mult: 1.7, cooldown: 9, mana: 30, style: 'nova', desc: 'Strike the ground and crack the runes beneath every nearby foe.' },
       { id: 'skyfallrune', name: 'Skyfall Rune', glyph: 'hammer', unlockTier: 2, target: 'enemy', range: 6.5, radius: 4.0, mult: 2.85, cooldown: 16, mana: 55, style: 'judgement', desc: 'Draw a giant rune in the sky and slam it onto the target area.' },
+      { id: 'earthbind', name: 'Earthbind Rune', glyph: 'pulse', unlockTier: 1, target: 'none', radius: 3.0, mult: 1.15, stunMs: 1600, cooldown: 12, mana: 28, style: 'nova', desc: 'Carve a binding rune into the ground. Nearby foes take damage and are stunned for 1.6 seconds.' },
     ],
   },
   {
@@ -228,6 +236,7 @@ export const CLASSES = [
       { id: 'spiritnova', name: 'Spirit Nova', glyph: 'pulse', unlockTier: 0, target: 'none', radius: 2.9, mult: 1.2, cooldown: 7, mana: 24, style: 'nova', desc: 'Release the bound spirits around you in a wailing burst.' },
       { id: 'hauntstep', name: 'Haunt Step', glyph: 'smoke', unlockTier: 1, target: 'enemy', range: 7.5, radius: 1.4, mult: 2.0, cooldown: 9, mana: 28, style: 'dash', desc: 'Slip through the veil, strike a foe and land in the mist.' },
       { id: 'soulstorm', name: 'Soulstorm', glyph: 'void', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.8, mult: 3.1, cooldown: 18, mana: 62, style: 'supernova', desc: 'Open a gate of souls over the target area. Nothing near it is spared.' },
+      { id: 'souldrain', name: 'Siphon Souls', glyph: 'mark', unlockTier: 1, target: 'enemy', range: 9.5, radius: 0, mult: 1.6, leechPct: 0.5, cooldown: 8, mana: 24, style: 'mark', desc: 'Tear at a foe with bound spirits. Heals you for 50% of the damage you deal.' },
     ],
   },
   {
@@ -247,6 +256,7 @@ export const CLASSES = [
       { id: 'secondwind', name: 'Second Wind', glyph: 'heal', unlockTier: 1, target: 'none', radius: 0, healRadius: 4.5, healPct: 0.26, healAtk: 0.6, cooldown: 9, mana: 22, style: 'heal', desc: 'A pep talk and a clean bandage. Restores 26% health to you and nearby allies.' },
       { id: 'lanternflare', name: 'Lantern Flare', glyph: 'pulse', unlockTier: 2, target: 'none', radius: 2.9, mult: 1.55, cooldown: 7, mana: 24, style: 'nova', desc: 'Swing your lantern in a bright arc that scorches every foe nearby.' },
       { id: 'supernovice', name: 'Super Novice Special', glyph: 'star', unlockTier: 3, target: 'enemy', range: 9.5, radius: 4.4, mult: 2.95, cooldown: 17, mana: 58, style: 'supernova', desc: 'The move every Novice dreams of. A giant golden star falls on the target area.' },
+      { id: 'quicknap', name: 'Quick Nap', glyph: 'heal', unlockTier: 1, target: 'none', radius: 0, healRadius: 4.5, healPct: 0.2, healAtk: 0.5, spPct: 0.3, cooldown: 13, mana: 8, style: 'heal', desc: 'Sit down for a short rest. Restores 20% health and 30% Aether to you and nearby allies.' },
     ],
   },
   {
@@ -265,6 +275,7 @@ export const CLASSES = [
       { id: 'raisedead', name: 'Raise Dead', glyph: 'skull', unlockTier: 0, target: 'none', radius: 0, summon: 1, cooldown: 6, mana: 24, style: 'summon', desc: 'Raise a skeleton from the dust. It fights for you for 30 seconds. You command 2 skeletons, plus 1 for each ascension.' },
       { id: 'graveburst', name: 'Grave Burst', glyph: 'pulse', unlockTier: 1, target: 'none', radius: 3.0, mult: 1.6, cooldown: 8, mana: 28, style: 'nova', desc: 'Bones erupt around you and tear at every nearby foe.' },
       { id: 'legion', name: 'Legion of the Dead', glyph: 'skull', unlockTier: 2, target: 'none', radius: 4.0, mult: 2.5, summon: 2, cooldown: 20, mana: 60, style: 'supernova', desc: 'A storm of bone bursts around you, tears at nearby foes and calls two skeletons to fill your ranks.' },
+      { id: 'bonesiphon', name: 'Bone Siphon', glyph: 'skull', unlockTier: 1, target: 'enemy', range: 9.5, radius: 0, mult: 1.65, leechPct: 0.4, cooldown: 7, mana: 22, style: 'bolt', desc: 'Draw marrow light from a foe. Heals you for 40% of the damage you deal.' },
     ],
   },
 ];
@@ -679,7 +690,9 @@ function generateMap() {
         else if (hash2(x, y, 53) > 0.54) tile = 'heather';
         else tile = 'peat';
       } else if (z === 'bonereach') {
-        if (hash2(x, y, 55) > 0.6) tile = 'marrow';
+        const brine = [[34.0, 73.0, 2.0], [38.5, 77.0, 1.9]];
+        if (brine.some(([px, py, pr]) => Math.hypot(cx - px, cy - py) <= pr)) { tile = 'water'; blk = 1; }
+        else if (hash2(x, y, 55) > 0.6) tile = 'marrow';
         else tile = 'bone';
       } else if (z === 'emberleaf') {
         if (Math.hypot(cx - 24.5, cy - 8.5) <= 2.6 || Math.hypot(cx - 40.5, cy - 4.0) <= 1.7) { tile = 'water'; blk = 1; }

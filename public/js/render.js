@@ -1186,6 +1186,47 @@ export class Renderer {
       }
       ctx.restore();
       topY = y - 42 * z;
+    } else if (ev.k === 'dig') {
+      // relic mound: a fresh earth mound with a small spade stuck in it
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const a = 0.22 + 0.1 * Math.sin(t * 2.0 + ev.x);
+      const gr = ctx.createRadialGradient(x, y, 2 * z, x, y, 32 * z);
+      gr.addColorStop(0, rgba('#ffd38a', a)); gr.addColorStop(1, rgba('#ffd38a', 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, 32 * z, 15 * z, 0, 0, 6.29); ctx.fill();
+      ctx.restore();
+      this.drawShadowEllipse(ctx, x, y + 1 * z, 15 * z, 5.5 * z, 0.28);
+      ctx.save();
+      ctx.fillStyle = '#6b4d2e'; ctx.beginPath(); ctx.ellipse(x, y - 3 * z, 14 * z, 8 * z, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#8a653c'; ctx.beginPath(); ctx.ellipse(x - 2 * z, y - 4 * z, 9 * z, 5 * z, 0, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#d9c08a'; ctx.lineWidth = 2.2 * z; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x + 7 * z, y - 2 * z); ctx.lineTo(x + 13 * z, y - 20 * z); ctx.stroke();
+      ctx.fillStyle = '#ffd38a'; ctx.beginPath(); ctx.moveTo(x + 13 * z, y - 24 * z); ctx.lineTo(x + 21 * z, y - 18 * z); ctx.lineTo(x + 12 * z, y - 15 * z); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      const tw = 0.5 + 0.5 * Math.sin(t * 3.0 + ev.x * 1.3);
+      ctx.globalAlpha = tw; ctx.fillStyle = '#fff3c4';
+      ctx.fillRect(x - 7 * z, y - 12 * z, 2.4 * z, 2.4 * z); ctx.fillRect(x + 2 * z, y - 8 * z, 2 * z, 2 * z);
+      ctx.restore();
+      topY = y - 38 * z;
+    } else if (ev.k === 'shrine') {
+      // zone shrine: a small stone pillar with a floating crystal
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const a = 0.24 + 0.12 * Math.sin(t * 1.8 + ev.x);
+      const gr = ctx.createRadialGradient(x, y - 8 * z, 2 * z, x, y - 8 * z, 38 * z);
+      gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y - 4 * z, 38 * z, 18 * z, 0, 0, 6.29); ctx.fill();
+      ctx.restore();
+      this.drawShadowEllipse(ctx, x, y + 1 * z, 16 * z, 5.5 * z, 0.3);
+      ctx.save();
+      ctx.fillStyle = '#4b4f68'; ctx.fillRect(x - 12 * z, y - 8 * z, 24 * z, 8 * z);
+      ctx.fillStyle = '#646a8a'; ctx.fillRect(x - 8 * z, y - 24 * z, 16 * z, 17 * z);
+      ctx.fillStyle = '#7d84a8'; ctx.fillRect(x - 5 * z, y - 30 * z, 10 * z, 7 * z);
+      ctx.strokeStyle = 'rgba(12,8,20,0.7)'; ctx.lineWidth = 1.4 * z; ctx.strokeRect(x - 8 * z, y - 24 * z, 16 * z, 17 * z);
+      const bob = Math.sin(t * 2 + ev.x) * 2.2 * z;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = col; ctx.globalAlpha = 0.95;
+      ctx.beginPath(); ctx.moveTo(x, y - 44 * z + bob); ctx.lineTo(x + 6 * z, y - 36 * z + bob); ctx.lineTo(x, y - 28 * z + bob); ctx.lineTo(x - 6 * z, y - 36 * z + bob); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      topY = y - 52 * z;
     } else {
       // tide chest
       ctx.save(); ctx.globalCompositeOperation = 'lighter';

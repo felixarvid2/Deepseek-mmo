@@ -23,15 +23,15 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 
 ## Features
 
-- **Eleven classes, 34 hero forms.** Every class evolves twice, for three forms each. The **Novice** is the exception: it is a plain, plucky starter like a Super Novice, and it evolves **three times** — Novice → Wanderer → Seeker → **Super Novice** — with one new skill at each tier: First Spark, Second Wind, Lantern Flare and Super Novice Special.
+- **Eleven classes with five skills each, 34 hero forms.** Every class evolves twice, for three forms each. Every class now knows a **fifth skill**, unlocked with the second form: Shield Bash, Arc Snare, Gravity Well, Aether Font, Crimson Veil, Snare Trap, Thunder Net, Earthbind Rune, Siphon Souls, Quick Nap and Bone Siphon. The new skills bring new mechanics: **stun** (a stunned monster cannot move or attack for 0.8–1.6 seconds), **leech** (heal for part of the damage dealt) and **Aether restore**. The **Novice** is the exception: it is a plain, plucky starter like a Super Novice, and it evolves **three times** — Novice → Wanderer → Seeker → **Super Novice** — with new skills at each tier: First Spark, Second Wind, Quick Nap, Lantern Flare and Super Novice Special.
 - **Necromancer and its skeletons.** **Raise Dead** pulls a skeleton out of the dust. Skeletons follow you, pick the nearest wild monster and fight it on their own for 30 seconds, with your attack power and your kill credit. You command 2 skeletons, plus 1 for each ascension. **Legion of the Dead** bursts around you and calls two more to fill the ranks. Skeletons vanish when you fall or log out.
-- **220 weapons and armor with unique effects.** Every piece carries its own spell: a weapon can cast **Fireball I** on attack, **Ice Lance V**, **Inferno Burst**, **Cinder Chain** or **Searing Drain**, and armor can answer a hit with thorns, a nova, a ward or a heal. 110 weapons and 110 armor pieces cover 12 schools (fire, frost, storm, void, light, nature, tide, star, forge, rune, venom, arcane) and spell levels I–V in four rarities (Common, Rare, Epic, Legendary). Wild monsters drop gear; Alphas always drop and the Aether Leviathan drops a legendary. Press `G` to open your armory and equip, unequip or salvage gear for credits. See [Weapons & armor](#weapons--armor).
+- **220 weapons and armor with unique effects.** Every piece carries its own spell: a weapon can cast **Fireball I** on attack, **Ice Lance V**, **Inferno Burst**, **Cinder Chain** or **Searing Drain**, and armor can answer a hit with thorns, a nova, a ward or a heal. 110 weapons and 110 armor pieces cover 12 schools (fire, frost, storm, void, light, nature, tide, star, forge, rune, venom, arcane) and spell levels I–V in four rarities (Common, Rare, Epic, Legendary). Wild monsters drop gear; Alphas always drop and the Aether Leviathan drops a legendary. **Trinkets** add a third slot: 17 hand-made charms with passives instead of a proc, such as **Comet Fragment** (+10% Attack, -8% skill cooldowns) or **Tideguard Shell** (+8% Defense, +5% Health). Dig a Relic Mound to find one. Press `G` to open your armory and equip, unequip or salvage gear for credits. See [Weapons & armor](#weapons--armor).
 - **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
 - **Thirteen zones.** A safe hub and twelve wild biomes with level bands, level-banded monster spawns, and a world boss. Four new biomes arrived with the graphics pass: **Prism Basin** (pink quartz flats and violet geode pools), **Thornmoor** (purple heather, peat and briar thickets), **The Bonereach** (pale bone barrens with golden ribcages) and **Emberleaf Wilds** (autumn woods with orange leaf litter and ponds).
 - **Twenty-eight wild monster types.** Each zone has its own mix, from Mossbots to Bog Lurkers, Ash Revenants, Tide Oracles and Obsidian Colossi. The new biomes add the Shardling, Briarling, Bone Hound and Emberfox.
 - **Alpha elites.** Every wild zone hides one Alpha monster with a golden aura: 2.4× health, 1.35× attack, 1.3× defense and 2.6× rewards. Alphas have a gold HP bar and a gold dot on the minimap.
 - **Nineteen scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. The four new biomes each have their own keeper and quest: **The Crystal Lullaby** (Prism Basin), **The Heather Crown** (Thornmoor), **The Bone Regent** (The Bonereach) and **The Ember Monarch** (Emberleaf Wilds). See [Event quests](#event-quests).
-- **Fishing, gathering and Tide Chests.** Cast a line at shimmering pools in six zones, pick glowing herb patches, and open one hidden Tide Chest in every wild zone. New fish species pay a big first-catch bonus. Your journal keeps a catch log and satchel. See [Field activities](#field-activities).
+- **Fishing, gathering, Tide Chests, Relic Mounds and shrines.** Cast a line at shimmering pools in **eight** zones (26 fish species, including the geode pools of Prism Basin and the brine pools of The Bonereach), pick glowing herb patches, and open one hidden Tide Chest in every wild zone. Dig the Relic Mound in any wild zone for credits and a trinket you do not own yet. Leave an offering at a zone shrine for a 5-minute blessing. New fish species and new size records pay a bonus. Your journal keeps a catch log, satchel and counts. See [Field activities](#field-activities).
 - **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, and a bevelled edge between tile families so zones read as layered ground. Bright biomes get slow cloud shadows that drift across the ground; dark biomes (Umbral Chasm, Gloamcap Hollow, The Bonereach) get a soft light pool around the hero. Animated event props, rings and activity spots, and quest markers on NPCs and the minimap.
 - **Effekseer particle effects.** A transparent WebGL layer draws Effekseer effects over the world: golden ground rings for pings, quest completions, level-ups, respawns and elite kills; a dome ward for heals, wards, flasks and shields; rising firework sparks for level-ups, evolutions, quest completions, big skills and boss spawns; spark trails for hits and deaths; and a rising vortex for novas, boss slams, evolutions and boss spawns.
 - **Living weather.** Snow falls in Frostspire Reach; warm sun dust drifts through Solstice Wastes; ember leaves tumble through Emberleaf Wilds; bone dust rises over The Bonereach; crystal glints and drifting petals fill Prism Basin and Thornmoor.
@@ -65,11 +65,11 @@ Open <http://localhost:3000>. No build step is needed: the browser loads ES modu
 | Left click ground | Walk there (the server finds the path) |
 | Left click monster / `Space` | Select and auto-attack; you walk into range by yourself |
 | `Tab` | Cycle to the next nearest monster |
-| `1` – `4` | Class skills. If the target is out of range, the slot pulses and you walk closer, then cast |
+| `1` – `5` | Class skills. If the target is out of range, the slot pulses and you walk closer, then cast |
 | `R` | Drink an Aether Flask (+40% HP and +15% SP; refills for 30 credits when empty) |
-| `F` | Interact with the nearest event object, quest NPC, quest monster, fishing spot, herb patch or Tide Chest (you walk there by yourself if it is far). While a line is in the water: cast, reel in on **Bite!**, or `Esc` to stop |
+| `F` | Interact with the nearest event object, quest NPC, quest monster, fishing spot, herb patch, Tide Chest, Relic Mound or shrine (you walk there by yourself if it is far). While a line is in the water: cast, reel in on **Bite!**, or `Esc` to stop |
 | `J` | Open the quest journal: active quests, objectives, stage details, available and locked quests |
-| `G` | Open the armory: equipped weapon and armor, pack, equip / unequip / salvage |
+| `G` | Open the armory: equipped weapon, armor and trinket, pack, equip / unequip / salvage |
 | `E` | Open the Path of Ascension; use **Walk to Lyra** inside it if she is far away |
 | `Enter` | Open world chat; `Enter` sends, `Esc` cancels |
 | `Left click minimap` | Travel to a point on the map |
@@ -114,29 +114,31 @@ Event rules:
 
 These side activities work in every state of the game and save with your hero.
 
-- **Fishing.** Shimmering ripples on a water edge mark a fishing spot. Stand on the bank and press `F` to cast. After a few seconds the fish bites: a gold **Bite!** bar shows and a ping sounds. Press `F` or `Space` within the window to reel it in. Reeling too early, moving, taking damage or pressing `Esc` loses the fish. Fishing spots sit in the Verdant Circuit pond, Glasswater Marsh, Gloamcap Hollow, Tideglass Shore, Thornmoor and Emberleaf Wilds.
-- **Fish pools.** Forest: Pond Minnow, Glass Perch. Marsh: Pond Minnow, Glass Perch, Marsh Pike. Gloamcap Hollow: Pond Minnow, Glass Perch, Lantern Eel. Tideglass Shore: Tide Sardine, Pearl Bream, Silver Moonfin, Storm Marlin. Thornmoor: Heather Carp, Moor Pike. Emberleaf Wilds: Emberfin, Leaf Goldfish. Rarer fish pay more credits and XP. The first catch of each species pays 4× credits and 3× XP.
+- **Fishing.** Shimmering ripples on a water edge mark a fishing spot. Stand on the bank and press `F` to cast. After a few seconds the fish bites: a gold **Bite!** bar shows and a ping sounds. Press `F` or `Space` within the window to reel it in. Reeling too early, moving, taking damage or pressing `Esc` loses the fish. Fishing spots sit in the Verdant Circuit pond, Glasswater Marsh, Gloamcap Hollow, Tideglass Shore, Thornmoor, Emberleaf Wilds, the **geode pools of Prism Basin** and the **brine pools of The Bonereach** (two new pools in the south of the Bonereach).
+- **Fish pools (26 species).** Forest: Pond Minnow, Glass Perch, Glimmer Koi. Marsh: Pond Minnow, Glass Perch, Marsh Pike, Bog Sturgeon. Gloamcap Hollow: Pond Minnow, Glass Perch, Lantern Eel, Sporefin. Tideglass Shore: Tide Sardine, Pearl Bream, Reef Angel, Silver Moonfin, Storm Marlin. Thornmoor: Heather Carp, Moor Pike, Peat Burbot. Emberleaf Wilds: Cinder Carp, Emberfin, Leaf Goldfish. Prism Basin: Prism Tetra, Opal Koi, Geode Catfish, Spectrum Arowana. The Bonereach: Bone Minnow, Marrow Eel, Pale Sturgeon, Wraithfin. Rarer fish pay more credits and XP. The first catch of each species pays 4× credits and 3× XP. Each species also keeps your **best size record**; a new record pays 25% extra credits. `Angler's Lure`, `Prism Heart Shard` and the Shrine of Reeds raise your luck for rare and epic fish.
 - **Foraging.** A glowing patch stands in every wild zone (two to three per zone: Dewcap Herb, Glowreed Stalk, Gloamcap Spore, Tideglass Bloom, Prism Bud, Heather Bell, Gravebloom, Embercap). Press `F` beside it to gather. The patch hides while it regrows (45–55 seconds).
 - **Tide Chests.** One golden chest hides in each of the twelve wild zones. Open it for credits, XP and job XP and a 50% chance of an Aether Flask. It washes back in after 4 minutes.
-- **Field notes.** The journal (`J`) lists your catch log, satchel and chest count.
+- **Relic Mounds.** One fresh earth mound hides in each of the twelve wild zones. Press `F` to dig: you get credits, XP and job XP, plus a **trinket you do not own yet** (it equips if your trinket slot is empty, otherwise it goes to your pack). When you own all 17 trinkets, a mound pays bonus credits instead. A mound takes about 2.5 minutes to rise again. Relic mounds and shrines keep clear of quest areas.
+- **Shrines.** Every wild zone has one named shrine (Shrine of Roots, Reeds, Spores, Tides, Sparks, Rifts, Snows, Noon, Prisms, Heather, Bones and Embers). Press `F` to make an offering of **25 + 2 × your level credits** and receive a **5-minute blessing**, for example +10% XP, +35% rare fish luck, +3 Aether per second, -12% skill cooldowns or +10% Attack. A blessing is saved with your hero. The offering is refused if you do not have enough credits.
+- **Field notes.** The journal (`J`) lists your catch log (with best sizes), satchel, chest, relic and offering counts, and your active blessing.
 
 ## Classes
 
-| Base class | Role | First ascension | Second ascension | Skills (Tier I → II → III) |
+| Base class | Role | First ascension | Second ascension | Skills (five per class; the last one unlocks at Tier II) |
 | --- | --- | --- | --- | --- |
-| Vanguard | Blade & Bulwark | Riftblade | Astral Paladin | Rend Slash, Guard Pulse, Rift Charge, Judgement Star |
-| Gearmancer | Arcane Engineer | Cybermancer | Machine Oracle | Arc Bolt, Overclock Nova, Drone Barrage, Singularity Engine |
-| Starweaver | Astral Mage | Astral Mage | Cosmic Archon | Star Shard, Comet Rain, Nebula Prison, Supernova |
-| Field Medic | Nano Cleric | Chrono Cleric | Seraph Engineer | Pulse Bolt, Nano Mend, Chrono Ward, Seraph Protocol |
-| Nightblade | Void Assassin | Void Stalker | Phantom Sovereign | Twin Fangs, Smoke Step, Void Mark, Thousand Cuts |
-| Aether Scout | Primal Marksman | Aether Ranger | Nova Huntress | Piercing Shot, Volley, Starlight Arrow, Nova Rain |
-| Stormcaller | Tempest Conduit | Tempest Adept | Thunder Sovereign | Chain Arc, Squall Ring, Thunder Step, Maelstrom |
-| Runeguard | Rune-clad Bulwark | Rune Warden | Colossus Warden | Rune Strike, Aegis Rune, Rune Quake, Skyfall Rune |
-| Soulbinder | Spirit Conjurer | Pactweaver | Eternal Shepherd | Veil Lance, Spirit Nova, Haunt Step, Soulstorm |
-| Novice | Jack of All Trades | Wanderer / Seeker | Super Novice | First Spark, Second Wind, Lantern Flare, Super Novice Special |
-| Necromancer | Bone Caller | Bone Caller | Lich Ascendant | Grave Spear, Raise Dead, Grave Burst, Legion of the Dead |
+| Vanguard | Blade & Bulwark | Riftblade | Astral Paladin | Rend Slash, Guard Pulse, Rift Charge, Judgement Star, **Shield Bash** (stun) |
+| Gearmancer | Arcane Engineer | Cybermancer | Machine Oracle | Arc Bolt, Overclock Nova, Drone Barrage, Singularity Engine, **Arc Snare** (stun) |
+| Starweaver | Astral Mage | Astral Mage | Cosmic Archon | Star Shard, Comet Rain, Nebula Prison, Supernova, **Gravity Well** (area stun) |
+| Field Medic | Nano Cleric | Chrono Cleric | Seraph Engineer | Pulse Bolt, Nano Mend, Chrono Ward, Seraph Protocol, **Aether Font** (heal + Aether restore) |
+| Nightblade | Void Assassin | Void Stalker | Phantom Sovereign | Twin Fangs, Smoke Step, Void Mark, Thousand Cuts, **Crimson Veil** (leech) |
+| Aether Scout | Primal Marksman | Aether Ranger | Nova Huntress | Piercing Shot, Volley, Starlight Arrow, Nova Rain, **Snare Trap** (stun) |
+| Stormcaller | Tempest Conduit | Tempest Adept | Thunder Sovereign | Chain Arc, Squall Ring, Thunder Step, Maelstrom, **Thunder Net** (area stun) |
+| Runeguard | Rune-clad Bulwark | Rune Warden | Colossus Warden | Rune Strike, Aegis Rune, Rune Quake, Skyfall Rune, **Earthbind Rune** (area stun) |
+| Soulbinder | Spirit Conjurer | Pactweaver | Eternal Shepherd | Veil Lance, Spirit Nova, Haunt Step, Soulstorm, **Siphon Souls** (leech) |
+| Novice | Jack of All Trades | Wanderer / Seeker | Super Novice | First Spark, Second Wind, Quick Nap (heal + Aether restore), Lantern Flare, Super Novice Special |
+| Necromancer | Bone Caller | Bone Caller | Lich Ascendant | Grave Spear, Raise Dead, Grave Burst, Legion of the Dead, **Bone Siphon** (leech) |
 
-Each class lists four skills. Most unlock two at Tier I and one at each later tier (Tiers I–III). The **Novice** unlocks one skill per evolution (Tiers I–IV) and is the only class with a third ascension. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
+Each class knows five skills: two unlock at Tier I, two at Tier II and one at Tier III. The new Tier II skill brings a new mechanic: **stun** (the target cannot move or attack for 0.8–1.6 seconds; bosses ignore stuns), **leech** (heal for 40–50% of the damage dealt) or an **Aether restore**. The **Novice** unlocks First Spark at Tier I, Second Wind and Quick Nap at Tier II, Lantern Flare at Tier III and Super Novice Special at Tier IV; it is the only class with a third ascension. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
 
 | Ascension | Level | Job level | Credits |
 | --- | --- | --- | --- |
@@ -161,6 +163,30 @@ Monsters drop weapons and armor. Alphas always drop a piece and the Aether Levia
   - **mend** — restores health.
 
 Each spell has a level from I to V and a chance and cooldown shown on the item. Common, Rare, Epic and Legendary pieces scale the stats and the spell chance. The catalog is built in `shared/gear.js`: 12 schools × proc shapes × 5 levels, 220 items in total, each with a unique name and a unique spell.
+
+### Trinkets (third slot)
+
+Trinkets are hand-made items with a **passive** instead of a proc spell. Relic Mounds in the wild zones give you a trinket you do not own yet; the first one equips at once. They add flat stats or a passive bonus, and their bonuses stack with a shrine blessing:
+
+| Trinket | Rarity | Lv | Passive |
+| --- | --- | --- | --- |
+| Lucky Pebble | Common | 4 | +12 Health |
+| Mossy Idol | Common | 8 | +3 Defense, +1.2 Aether per second |
+| Angler's Lure | Uncommon | 10 | +30% rare fish luck |
+| Golden Clover Coin | Uncommon | 12 | +15% credits |
+| Heatherwind Feather | Uncommon | 14 | +10% move speed |
+| Stormglass Pendant | Rare | 16 | +4 Attack, +15% gear proc chance |
+| Scholar's Lantern | Rare | 18 | +18 Aether, +8% XP |
+| Tideguard Shell | Rare | 20 | +8% Defense, +5% Health |
+| Prism Heart Shard | Epic | 22 | +6% XP, +20% rare fish luck |
+| Emberheart Charm | Epic | 24 | +6 Attack, +30 Health, +4% Attack, heal 3% Health on a kill |
+| Clockwork Gear | Epic | 26 | -10% skill cooldowns |
+| Vampire Fang | Epic | 28 | heal 5% Health on a kill |
+| Little Bone Crown | Epic | 30 | +9 Attack, +6 Defense, +40 Health |
+| Emberleaf Pin | Epic | 32 | +6% move speed, -6% skill cooldowns |
+| Endless Flask | Legendary | 36 | flasks restore 25% more HP and SP |
+| Comet Fragment | Legendary | 38 | +10% Attack, -8% skill cooldowns |
+| Leviathan Scale | Legendary | 40 | +12% Health, +10% Defense, +10% gear proc chance |
 
 ## World
 
@@ -217,8 +243,8 @@ npm run forge
 server.js             Authoritative server: Express static hosting, WebSocket gameplay, saves
 shared/game-data.js   Shared rules: classes, skills, map, zones, monsters, progression
 shared/quests.js      Event quest definitions and quest-log helpers (shared by server and client)
-shared/activities.js  Fish pools, forage patches, fishing/forage/chest spot placement and field notes
-shared/gear.js       220 weapons and armor, unique spell procs, rarities and drop rolls
+shared/activities.js  Fish pools, forage patches, relic mounds, shrines, spot placement and field notes
+shared/gear.js       220 weapons and armor with unique spell procs, 17 trinkets, rarities and drop rolls
 public/
   index.html          App shell, HUD, modals
   css/style.css       Sci-fantasy UI

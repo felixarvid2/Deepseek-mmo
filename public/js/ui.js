@@ -367,7 +367,7 @@ export class UI {
       const sk = cls.skills[which - 1]; if (!sk) return;
       const locked = sk.unlockTier > me.tier - 1;
       name = sk.name;
-      html = `<b>${esc(sk.name)}</b><span class="tip-sub">${locked ? 'Locked' : 'Skill'} · ${ROMAN[sk.unlockTier]} ${esc(cls.tiers[sk.unlockTier].name)}</span>${esc(sk.desc)}<span class="tip-stat">Aether ${sk.mana} · Cooldown ${sk.cooldown}s${sk.range ? ' · Range ' + sk.range : ''}${sk.radius && sk.style !== 'dash' ? ' · Area ' + sk.radius : ''}${sk.shieldPct ? ' · Shield ' + Math.round(sk.shieldPct * 100) + '%' : ''}${sk.healPct ? ' · Heal ' + Math.round(sk.healPct * 100) + '%' : ''}</span>`;
+      html = `<b>${esc(sk.name)}</b><span class="tip-sub">${locked ? 'Locked' : 'Skill'} · ${ROMAN[sk.unlockTier]} ${esc(cls.tiers[sk.unlockTier].name)}</span>${esc(sk.desc)}<span class="tip-stat">Aether ${sk.mana} · Cooldown ${sk.cooldown}s${sk.range ? ' · Range ' + sk.range : ''}${sk.radius && sk.style !== 'dash' ? ' · Area ' + sk.radius : ''}${sk.shieldPct ? ' · Shield ' + Math.round(sk.shieldPct * 100) + '%' : ''}${sk.healPct ? ' · Heal ' + Math.round(sk.healPct * 100) + '%' : ''}${sk.stunMs ? ' · Stun ' + (sk.stunMs / 1000) + 's' : ''}${sk.leechPct ? ' · Leech ' + Math.round(sk.leechPct * 100) + '%' : ''}${sk.spPct ? ' · Restore ' + Math.round(sk.spPct * 100) + '% SP' : ''}</span>`;
       if (locked) html += `<span class="tip-stat tip-warn">Unlocks as ${esc(cls.tiers[sk.unlockTier].name)} (Tier ${ROMAN[sk.unlockTier]}).</span>`;
     }
     const tip = this.el.tooltip;
@@ -421,10 +421,10 @@ export class UI {
     const tip = this.el.tooltip;
     const isSpot = ev.t === 'spot';
     const kind = isSpot
-      ? (ev.k === 'fish' ? 'Fishing spot' : ev.k === 'chest' ? 'Tide Chest' : 'Forage patch')
+      ? (ev.k === 'fish' ? 'Fishing spot' : ev.k === 'chest' ? 'Tide Chest' : ev.k === 'dig' ? 'Relic Mound · holds a trinket' : ev.k === 'shrine' ? 'Zone shrine · 5-minute blessing' : 'Forage patch')
       : ev.t === 'spirit' ? (ev.r === 'echo' ? 'Rift Echo · fleeing event spirit' : 'Event spirit · escort') : 'Event object';
     const hint = isSpot
-      ? (ev.k === 'fish' ? 'Stand on the bank and press F to cast. Press F or Space when you see Bite!' : ev.k === 'chest' ? 'Click or press F to open' : 'Click or press F to gather')
+      ? (ev.k === 'fish' ? 'Stand on the bank and press F to cast. Press F or Space when you see Bite!' : ev.k === 'chest' ? 'Click or press F to open' : ev.k === 'dig' ? 'Click or press F to dig: credits, XP and a trinket you do not own yet' : ev.k === 'shrine' ? 'Click or press F to make an offering (25 + 2 × level credits) for a 5-minute blessing' : 'Click or press F to gather')
       : 'Click or press F to interact';
     tip.innerHTML = `<b>${esc(ev.n || 'Objective')}</b><span class="tip-sub">${kind}${ev.lit ? ' · Awake' : ''}</span><span class="tip-stat tip-warn">${hint}</span>`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
@@ -544,29 +544,49 @@ export class UI {
   renderGear() {
     const me = this.state.me, body = this.el.gearBody; if (!me || !body) return;
     this._gearSig = this.gearSig();
-    const gear = me.gear || { equipped: { weapon: null, armor: null }, inventory: [] };
+    const gear = me.gear || { equipped: { weapon: null, armor: null, trinket: null }, inventory: [] };
     const base = G.deriveStats(me.cls, me.tier, me.level);
     const bonus = Gear.gearBonus(gear.equipped);
+    const fmtStats = (it, short) => {
+      const st = it.stats || {};
+      if (it.slot === 'trinket') {
+        const out = [];
+        if (st.atk) out.push(`+${st.atk} ${short ? 'ATK' : 'Attack'}`);
+        if (st.def) out.push(`+${st.def} ${short ? 'DEF' : 'Defense'}`);
+        if (st.hp) out.push(`+${st.hp} ${short ? 'HP' : 'Health'}`);
+        if (st.sp) out.push(`+${st.sp} ${short ? 'SP' : 'Aether'}`);
+        return out.length ? out.join(' · ') : 'Passive trinket';
+      }
+      return it.slot === 'weapon'
+        ? `+${st.atk} ${short ? 'ATK' : 'Attack'}`
+        : `+${st.def} ${short ? 'DEF' : 'Defense'} · +${st.hp} ${short ? 'HP' : 'Health'}`;
+    };
+    const fxLine = (it, short) => it.proc
+      ? `<b>${esc(it.proc.name)}</b> — ${short ? esc(it.proc.brief) + ' · ' : ''}${esc(it.proc.desc)}`
+      : `<b>${esc(it.passive.name)}</b> — ${short ? esc(it.passive.brief) + ' · ' : ''}${esc(it.passive.desc)}`;
     const slotCard = (slot) => {
       const label = Gear.SLOT_LABEL[slot];
       const it = gear.equipped && gear.equipped[slot] ? Gear.ITEM_BY_ID[gear.equipped[slot]] : null;
-      if (!it) return `<div class="gear-slot empty"><div class="gs-top"><span class="gs-label">${label}</span></div><div class="gs-empty">Empty ${label.toLowerCase()} slot. Defeat monsters to find one.</div></div>`;
+      if (!it) {
+        const where = slot === 'trinket' ? 'Dig a Relic Mound in any wild zone to find one.' : 'Defeat monsters to find one.';
+        return `<div class="gear-slot empty"><div class="gs-top"><span class="gs-label">${label}</span></div><div class="gs-empty">Empty ${label.toLowerCase()} slot. ${where}</div></div>`;
+      }
       const r = Gear.RARITY[it.rarity] || Gear.RARITY.common;
-      const stats = it.slot === 'weapon' ? `+${it.stats.atk} Attack` : `+${it.stats.def} Defense · +${it.stats.hp} Health`;
-      return `<div class="gear-slot" style="--rar:${r.color}"><div class="gs-top"><span class="gs-label">${label}</span><span class="gs-rar" style="color:${r.color}">${r.name} · Lv ${it.ilvl}</span></div><div class="gs-name">${esc(it.name)}</div><div class="gs-stats">${stats}</div><div class="gs-proc"><b>${esc(it.proc.name)}</b> — ${esc(it.proc.desc)}</div><button type="button" class="btn ghost gear-btn" data-action="unequip" data-slot="${slot}">Unequip</button></div>`;
+      const stats = fmtStats(it, false);
+      return `<div class="gear-slot" style="--rar:${r.color}"><div class="gs-top"><span class="gs-label">${label}</span><span class="gs-rar" style="color:${r.color}">${r.name} · Lv ${it.ilvl}</span></div><div class="gs-name">${esc(it.name)}</div><div class="gs-stats">${stats}</div><div class="gs-proc">${fxLine(it, false)}</div><button type="button" class="btn ghost gear-btn" data-action="unequip" data-slot="${slot}">Unequip</button></div>`;
     };
     const inv = gear.inventory || [];
     const rows = inv.map((id) => {
       const it = Gear.ITEM_BY_ID[id]; if (!it) return '';
       const r = Gear.RARITY[it.rarity] || Gear.RARITY.common;
-      const stats = it.slot === 'weapon' ? `+${it.stats.atk} ATK` : `+${it.stats.def} DEF · +${it.stats.hp} HP`;
-      return `<div class="gear-item" style="--rar:${r.color}"><div class="gi-main"><div class="gi-top"><span class="gi-name">${esc(it.name)}</span><span class="gi-rar" style="color:${r.color}">${r.name}</span><span class="gi-meta">${Gear.SLOT_LABEL[it.slot]} · Lv ${it.ilvl} · ${stats}</span></div><div class="gi-proc"><b>${esc(it.proc.name)}</b> — ${esc(it.proc.brief)} · ${esc(it.proc.desc)}</div></div><div class="gi-actions"><button type="button" class="btn cyan gear-btn" data-action="equip" data-id="${esc(id)}">Equip</button><button type="button" class="btn ghost gear-btn" data-action="salvage" data-id="${esc(id)}">Salvage +${Gear.sellValue(it)}</button></div></div>`;
+      const stats = fmtStats(it, true);
+      return `<div class="gear-item" style="--rar:${r.color}"><div class="gi-main"><div class="gi-top"><span class="gi-name">${esc(it.name)}</span><span class="gi-rar" style="color:${r.color}">${r.name}</span><span class="gi-meta">${Gear.SLOT_LABEL[it.slot]} · Lv ${it.ilvl} · ${stats}</span></div><div class="gi-proc">${fxLine(it, true)}</div></div><div class="gi-actions"><button type="button" class="btn cyan gear-btn" data-action="equip" data-id="${esc(id)}">Equip</button><button type="button" class="btn ghost gear-btn" data-action="salvage" data-id="${esc(id)}">Salvage +${Gear.sellValue(it)}</button></div></div>`;
     }).filter(Boolean).join('');
     const invHtml = inv.length
       ? `<div class="gear-list">${rows}</div>`
-      : `<div class="journal-empty">Your pack is empty. Defeat wild monsters for weapons and armor. Alphas always drop a piece, and the Aether Leviathan drops a legendary.</div>`;
-    body.innerHTML = `<div class="gear-totals"><span class="rw">Attack ${me.atk} <i>(${base.atk} + ${bonus.atk})</i></span><span class="rw jp">Defense ${me.def} <i>(${base.def} + ${bonus.def})</i></span><span class="rw cr">Health ${me.maxHp} <i>(${base.maxHp} + ${bonus.hp})</i></span></div>` +
-      `<div class="gear-slots">${slotCard('weapon')}${slotCard('armor')}</div>` +
+      : `<div class="journal-empty">Your pack is empty. Defeat wild monsters for weapons and armor. Alphas always drop a piece, and the Aether Leviathan drops a legendary. Dig Relic Mounds for trinkets.</div>`;
+    body.innerHTML = `<div class="gear-totals"><span class="rw">Attack ${me.atk} <i>(${base.atk}${bonus.atk ? ' + ' + bonus.atk : ''}${bonus.atk && me.atk !== base.atk + bonus.atk ? ' × trinket/blessing' : ''})</i></span><span class="rw jp">Defense ${me.def} <i>(${base.def}${bonus.def ? ' + ' + bonus.def : ''})</i></span><span class="rw cr">Health ${me.maxHp} <i>(${base.maxHp}${bonus.hp ? ' + ' + bonus.hp : ''})</i></span><span class="rw">Aether ${me.maxSp} <i>(${base.maxSp}${bonus.sp ? ' + ' + bonus.sp : ''})</i></span></div>` +
+      `<div class="gear-slots">${slotCard('weapon')}${slotCard('armor')}${slotCard('trinket')}</div>` +
       `<div class="journal-section"><h3>Pack <span>${inv.length} / ${Gear.INV_MAX}</span></h3>${invHtml}</div>`;
   }
 
@@ -600,10 +620,12 @@ export class UI {
     body.innerHTML = `<div class="journal-section"><h3>In progress <span>${active.length}</span></h3>${activeHtml}${availHtml}</div>${doneHtml}${lockedHtml}${this.fieldNotesHtml(me)}`;
   }
   fieldNotesHtml(me) {
-    const f = (me && me.field) || { fish: {}, herbs: {}, chests: 0 };
+    const f = (me && me.field) || { fish: {}, herbs: {}, chests: 0, digs: 0, shrines: 0, records: {} };
+    const nowMs = this.state.now ? this.state.now() : Date.now();
     const fishRows = Object.entries(f.fish || {}).map(([id, n]) => {
       const d = A.FISH[id]; if (!d) return '';
-      return `<span class="fnote"><b style="color:${A.RARITY_COLOR[d.rarity] || '#cfe3ff'}">${esc(d.name)}</b><i>×${n} · ${esc(d.rarity)}</i></span>`;
+      const best = f.records && f.records[id] ? ` · best ${f.records[id]} kg` : '';
+      return `<span class="fnote"><b style="color:${A.RARITY_COLOR[d.rarity] || '#cfe3ff'}">${esc(d.name)}</b><i>×${n} · ${esc(d.rarity)}${best}</i></span>`;
     }).filter(Boolean);
     const herbRows = Object.entries(f.herbs || {}).map(([id, n]) => {
       const d = Object.values(A.FORAGE).find((x) => x.id === id); if (!d) return '';
@@ -611,13 +633,18 @@ export class UI {
     }).filter(Boolean);
     const totalFish = Object.values(f.fish || {}).reduce((a, b) => a + b, 0);
     const totalHerbs = Object.values(f.herbs || {}).reduce((a, b) => a + b, 0);
-    return `<div class="journal-section"><h3>Field notes <span>${totalFish} fish · ${totalHerbs} herbs · ${f.chests || 0} chests</span></h3>` +
+    const bl = me && me.blessing;
+    const blessLine = bl
+      ? `<div class="fn-title">Blessing</div><div class="fn-list"><span class="fnote"><b style="color:#ffd36e">${esc(bl.name)}</b><i>${esc(bl.desc)} · ${Math.max(1, Math.ceil((bl.until - nowMs) / 60000))} min left</i></span></div>`
+      : '';
+    return `<div class="journal-section"><h3>Field notes <span>${totalFish} fish · ${totalHerbs} herbs · ${f.chests || 0} chests · ${f.digs || 0} relics · ${f.shrines || 0} offerings</span></h3>` +
       `<div class="field-notes">` +
       (fishRows.length
         ? `<div class="fn-title">Catch log</div><div class="fn-list">${fishRows.join('')}</div>`
-        : `<div class="journal-empty">No fish yet. Find a shimmering pool in Glasswater Marsh, Gloamcap Hollow, Tideglass Shore or the Verdant pond, then press <b>F</b> to cast and <b>F</b> again when you see <b>Bite!</b></div>`) +
+        : `<div class="journal-empty">No fish yet. Find a shimmering pool in Glasswater Marsh, Gloamcap Hollow, Tideglass Shore, the Verdant pond, Thornmoor, Emberleaf Wilds, the geode pools of Prism Basin or the brine pools of the Bonereach, then press <b>F</b> to cast and <b>F</b> again when you see <b>Bite!</b></div>`) +
       (herbRows.length ? `<div class="fn-title">Satchel</div><div class="fn-list">${herbRows.join('')}</div>` : '') +
-      `<div class="journal-empty">Gather glowing patches for herbs and open golden <b>Tide Chests</b> hidden in every wild zone. New fish species pay a bonus.</div>` +
+      blessLine +
+      `<div class="journal-empty">Gather glowing patches for herbs, open golden <b>Tide Chests</b>, dig <b>Relic Mounds</b> for trinkets and leave an offering at a zone <b>shrine</b> for a 5-minute blessing. New fish species and new size records pay a bonus.</div>` +
       `</div></div>`;
   }
   openQuestDialog(npc) {
@@ -777,7 +804,8 @@ export class UI {
       this.el.evolveActions.innerHTML = `<span class="evo-note ok">No further ascension exists for this class.</span><button class="btn gold" data-close="evolve">Keep playing</button>`;
     } else {
       const curOkClass = 'current';
-      const nextSkill = cls.skills.find((s) => s.unlockTier === tier) || cls.skills[cls.skills.length - 1];
+      const nextSkills = cls.skills.filter((s) => s.unlockTier === tier);
+      if (!nextSkills.length) nextSkills.push(cls.skills[cls.skills.length - 1]);
       const reqCard = (label, met, val, sub) => `<div class="evo-req ${met ? 'met' : ''}"><span class="er-label">${label}</span><span class="er-val">${val}</span>${sub || ''}</div>`;
       this.el.evolveBody.innerHTML = `
         <div class="evo-duel">
@@ -792,7 +820,7 @@ export class UI {
           ${reqCard('Job level', me.jobLevel >= req.job, `${me.jobLevel} <small>/ ${req.job}</small>`)}
           ${reqCard('Credits', me.credits >= req.credits, `${me.credits} <small>/ ${req.credits}</small>`)}
         </div>
-        <div class="evo-new" style="--accent:${cls.color}">${icon(nextSkill.glyph)}<div><b>${esc(nextSkill.name)}</b> unlocks with this form — ${esc(nextSkill.desc)} <span style="color:#8fe6ff">(Aether ${nextSkill.mana}, cooldown ${nextSkill.cooldown}s)</span></div></div>`;
+        ${nextSkills.map((nextSkill) => `<div class="evo-new" style="--accent:${cls.color}">${icon(nextSkill.glyph)}<div><b>${esc(nextSkill.name)}</b> unlocks with this form — ${esc(nextSkill.desc)} <span style="color:#8fe6ff">(Aether ${nextSkill.mana}, cooldown ${nextSkill.cooldown}s)</span></div></div>`).join('')}`;
       let note = '', actions = '';
       if (!allMet) {
         note = `<span class="evo-note">${esc(me.name)}, you are not ready yet. Grow stronger and return to Lyra.</span>`;
@@ -986,7 +1014,7 @@ export class UI {
       const near = (st.events || []).filter((e) => e.act && e.i && Math.hypot(loc.x - e.x, loc.y - e.y) <= 3.2).sort((a, b) => Math.hypot(loc.x - a.x, loc.y - a.y) - Math.hypot(loc.x - b.x, loc.y - b.y))[0];
       if (near) {
         const lbl = near.act === 'collect'
-          ? (near.k === 'fish' ? 'Fish here' : near.k === 'chest' ? 'Open Tide Chest' : 'Gather: ' + (near.n || 'patch'))
+          ? (near.k === 'fish' ? 'Fish here' : near.k === 'chest' ? 'Open Tide Chest' : near.k === 'dig' ? 'Dig: ' + (near.n || 'Relic Mound') : near.k === 'shrine' ? 'Offering: ' + (near.n || 'Shrine') : 'Gather: ' + (near.n || 'patch'))
           : 'Interact: ' + (near.n || 'Objective');
         ctxHtml = `${icon('quest')}<b>F</b> — ${esc(lbl)}`;
       }

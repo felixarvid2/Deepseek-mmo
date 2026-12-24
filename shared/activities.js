@@ -1,7 +1,7 @@
-// AETHERFALL Online - side activities: fishing, foraging and tide chests.
+// AETHERFALL Online - side activities: fishing, foraging, tide chests, relic mounds and shrines.
 // Shared by the authoritative server (rules and rewards) and the browser client (labels and log).
 // Spot positions are computed once from the world map, so every client sees the same spots.
-import { MAP, WORLD, NPCS, zoneAt, isWalkable, tileAt, hash2 } from './game-data.js';
+import { MAP, WORLD, NPCS, ZONE_BY_ID, zoneAt, isWalkable, tileAt, hash2 } from './game-data.js';
 
 // ------------------------------------------------------------------ fish
 // Each fish lives in one or more zones and has a weight inside its zone pool.
@@ -66,6 +66,76 @@ export const FISH = {
     color: '#ffe08a', minSize: 0.4, maxSize: 1.2,
     desc: 'A round golden fish with fins like maple leaves.',
   },
+  glimmer_koi: {
+    name: 'Glimmer Koi', zones: ['forest'], rarity: 'uncommon', weight: 16, credits: 11, xp: 20,
+    color: '#ffd0a1', minSize: 0.7, maxSize: 2.1,
+    desc: 'A white-and-gold koi that circles the Verdant pond like a slow lantern.',
+  },
+  bog_sturgeon: {
+    name: 'Bog Sturgeon', zones: ['marsh'], rarity: 'rare', weight: 7, credits: 30, xp: 52,
+    color: '#9fd0a8', minSize: 1.8, maxSize: 4.4,
+    desc: 'An old armored fish from the deep marsh. Its scales shine like wet armor.',
+  },
+  sporefin: {
+    name: 'Sporefin', zones: ['gloam'], rarity: 'rare', weight: 6, credits: 32, xp: 54,
+    color: '#e3a8ff', minSize: 0.9, maxSize: 2.4,
+    desc: 'A purple fish with a glowing tail that puffs spores when it turns.',
+  },
+  reef_angel: {
+    name: 'Reef Angel', zones: ['shore'], rarity: 'uncommon', weight: 20, credits: 22, xp: 38,
+    color: '#ffc2e0', minSize: 0.5, maxSize: 1.6,
+    desc: 'A small striped fish that swims in pairs around the pearl reefs.',
+  },
+  cinder_carp: {
+    name: 'Cinder Carp', zones: ['emberleaf'], rarity: 'common', weight: 30, credits: 26, xp: 46,
+    color: '#ff9d5c', minSize: 0.6, maxSize: 2.0,
+    desc: 'A flat orange carp that noses through the warm leaves in the Emberleaf ponds.',
+  },
+  peat_burbot: {
+    name: 'Peat Burbot', zones: ['thornmoor'], rarity: 'rare', weight: 7, credits: 38, xp: 62,
+    color: '#c98cff', minSize: 1.0, maxSize: 3.0,
+    desc: 'A mottled purple fish with a whiskered chin that hides under the peat banks.',
+  },
+  prism_tetra: {
+    name: 'Prism Tetra', zones: ['prism'], rarity: 'common', weight: 38, credits: 18, xp: 32,
+    color: '#ffb8ef', minSize: 0.2, maxSize: 0.7,
+    desc: 'A tiny fish whose scales break the light into small rainbows.',
+  },
+  opal_koi: {
+    name: 'Opal Koi', zones: ['prism'], rarity: 'uncommon', weight: 20, credits: 28, xp: 48,
+    color: '#cdb8ff', minSize: 0.6, maxSize: 1.9,
+    desc: 'A pale koi from the geode pools with a soft milky shine.',
+  },
+  geode_catfish: {
+    name: 'Geode Catfish', zones: ['prism'], rarity: 'rare', weight: 8, credits: 48, xp: 86,
+    color: '#9f8cff', minSize: 1.4, maxSize: 3.6,
+    desc: 'A heavy violet catfish with crystal growths along its back.',
+  },
+  spectrum_arowana: {
+    name: 'Spectrum Arowana', zones: ['prism'], rarity: 'epic', weight: 2.5, credits: 96, xp: 165,
+    color: '#ff9be6', minSize: 2.2, maxSize: 4.8,
+    desc: 'A long shining fish that changes color from nose to tail. It hums when it leaps.',
+  },
+  bone_minnow: {
+    name: 'Bone Minnow', zones: ['bonereach'], rarity: 'common', weight: 38, credits: 22, xp: 38,
+    color: '#efe6c8', minSize: 0.2, maxSize: 0.8,
+    desc: 'A pale minnow that swims through the brine pools of the Bonereach.',
+  },
+  marrow_eel: {
+    name: 'Marrow Eel', zones: ['bonereach'], rarity: 'uncommon', weight: 20, credits: 34, xp: 58,
+    color: '#ffe6a8', minSize: 1.0, maxSize: 2.8,
+    desc: 'A long cream-colored eel with a warm glow under its skin.',
+  },
+  pale_sturgeon: {
+    name: 'Pale Sturgeon', zones: ['bonereach'], rarity: 'rare', weight: 8, credits: 56, xp: 98,
+    color: '#e6dcb8', minSize: 1.8, maxSize: 4.2,
+    desc: 'An old bone-white sturgeon that has swum these pools since the first kings.',
+  },
+  wraithfin: {
+    name: 'Wraithfin', zones: ['bonereach'], rarity: 'epic', weight: 2.5, credits: 110, xp: 185,
+    color: '#d6c2ff', minSize: 2.0, maxSize: 5.0,
+    desc: 'A ghost-pale fish that seems to fade when the water stills. Few fishers ever see one twice.',
+  },
 };
 
 export const RARITY_COLOR = { common: '#cfe3ff', uncommon: '#8dffd2', rare: '#8fb4ff', epic: '#ffd36e' };
@@ -75,10 +145,12 @@ export function fishForZone(zone) {
 }
 
 // Weighted pick from the zone pool. boostId (a quest fish) gets boostPct extra weight.
-export function rollFish(zone, boostId = null, boostPct = 0, rnd = Math.random) {
+// luckPct raises the weight of rare and epic fish (trinkets and shrine blessings).
+export function rollFish(zone, boostId = null, boostPct = 0, rnd = Math.random, luckPct = 0) {
   const pool = fishForZone(zone);
   if (!pool.length) return null;
-  const items = pool.map(([id, f]) => ({ id, w: f.weight + (id === boostId ? boostPct : 0) }));
+  const rare = (f) => f.rarity === 'rare' || f.rarity === 'epic';
+  const items = pool.map(([id, f]) => ({ id, w: f.weight * (rare(f) ? 1 + luckPct / 100 : 1) + (id === boostId ? boostPct : 0) }));
   const total = items.reduce((a, i) => a + i.w, 0);
   let r = rnd() * total;
   for (const i of items) { if ((r -= i.w) <= 0) return i.id; }
@@ -96,6 +168,28 @@ export const FORAGE = {
   bonereach: { id: 'gravebloom', name: 'Gravebloom', patch: 'Gravebloom Patch', color: '#e6dcb8', credits: 22, xp: 40, respawnMs: 55000 },
   emberleaf: { id: 'embercap', name: 'Embercap', patch: 'Embercap Patch', color: '#ffa25c', credits: 24, xp: 44, respawnMs: 55000 },
 };
+
+// ------------------------------------------------------------------ shrines
+// One shrine per wild zone. An offering pays credits and grants a 5-minute blessing.
+export const SHRINE_MS = 300000;
+export const SHRINES = {
+  forest: { name: 'Shrine of Roots', color: '#7df2a8', mods: { xpPct: 10 }, desc: '+10% XP from kills' },
+  marsh: { name: 'Shrine of Reeds', color: '#76b8ff', mods: { fishLuckPct: 35 }, desc: '+35% rare fish luck' },
+  gloam: { name: 'Shrine of Spores', color: '#c58cff', mods: { spRegen: 3 }, desc: '+3 Aether per second' },
+  shore: { name: 'Shrine of Tides', color: '#6fe0d8', mods: { goldPct: 15, spdPct: 6 }, desc: '+15% credits, +6% move speed' },
+  foundry: { name: 'Shrine of Sparks', color: '#ff9a66', mods: { procPct: 20 }, desc: '+20% gear proc chance' },
+  chasm: { name: 'Shrine of Rifts', color: '#d18cff', mods: { cdrPct: 12 }, desc: '-12% skill cooldowns' },
+  frost: { name: 'Shrine of Snows', color: '#a9e4ff', mods: { hpPct: 10, defPct: 6 }, desc: '+10% Health, +6% Defense' },
+  solstice: { name: 'Shrine of Noon', color: '#ffcf7a', mods: { atkPct: 10 }, desc: '+10% Attack' },
+  prism: { name: 'Shrine of Prisms', color: '#ff9be6', mods: { xpPct: 12 }, desc: '+12% XP from kills' },
+  thornmoor: { name: 'Shrine of Heather', color: '#ff8ad8', mods: { spdPct: 12 }, desc: '+12% move speed' },
+  bonereach: { name: 'Shrine of Bones', color: '#e6dcb8', mods: { atkPct: 6, healOnKillPct: 5 }, desc: '+6% Attack, heal 5% Health on a kill' },
+  emberleaf: { name: 'Shrine of Embers', color: '#ffa25c', mods: { goldPct: 18, atkPct: 6 }, desc: '+18% credits, +6% Attack' },
+};
+export function shrineCost(level) { return 25 + Math.max(1, level) * 2; }
+
+// Relic mounds: one per wild zone. Each holds a trinket the hero does not own yet.
+export const DIG = { label: 'Relic Mound', color: '#ffd38a', respawnMs: 150000, credits: 18, xp: 30 };
 
 // ------------------------------------------------------------------ spot placement
 const ROAD_MARGIN = 2;
@@ -119,22 +213,26 @@ function pickSpots(cands, count, spacing, avoid = []) {
   return out;
 }
 
-function scanWorldSpots() {
+function scanWorldSpots(reserved = []) {
   const N = MAP.N;
   const spots = [];
   const npcAvoid = NPCS.map((n) => ({ x: n.x, y: n.y }));
 
-  // --- fishing: a water tile with a walkable bank next to it, same zone
-  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2 };
+  // --- fishing: a pool tile with a walkable bank next to it, same zone.
+  // Prism Basin fishes its geode pools; every other fishing zone uses open water.
+  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2, prism: 3, bonereach: 3 };
+  const POOL_TILE = { prism: 'geode' };
   const fishTaken = {};
   const fishCands = [];
   for (let y = 3; y < N - 3; y++) {
     for (let x = 3; x < N - 3; x++) {
-      if (tileAt(x + 0.5, y + 0.5) !== 'water') continue;
       const z = zoneAt(x + 0.5, y + 0.5);
       if (!FISH_WANT[z]) continue;
+      const pool = POOL_TILE[z] || 'water';
+      if (tileAt(x + 0.5, y + 0.5) !== pool) continue;
+      if (pool !== 'water' && isWalkable(x + 0.5, y + 0.5, 0.3)) continue; // only real pools, not loose geode tiles
       const bank = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]
-        .some(([dx, dy]) => tileAt(x + dx + 0.5, y + dy + 0.5) !== 'water' && isWalkable(x + dx + 0.5, y + dy + 0.5, 0.3)
+        .some(([dx, dy]) => tileAt(x + dx + 0.5, y + dy + 0.5) !== pool && isWalkable(x + dx + 0.5, y + dy + 0.5, 0.3)
           && zoneAt(x + dx + 0.5, y + dy + 0.5) === z);
       if (!bank) continue;
       fishCands.push({ x: x + 0.5, y: y + 0.5, zone: z, h: hash2(x, y, 501) });
@@ -198,11 +296,58 @@ function scanWorldSpots() {
       });
     }
   }
+
+  // --- relic mounds and shrines: one of each in every wild zone
+  const WILD = ['forest', 'marsh', 'gloam', 'shore', 'foundry', 'chasm', 'frost', 'solstice', 'prism', 'thornmoor', 'bonereach', 'emberleaf'];
+  const zoneLand = (zone, avoid) => {
+    const cands = [];
+    for (let y = 3; y < N - 3; y++) {
+      for (let x = 3; x < N - 3; x++) {
+        const wx = x + 0.5, wy = y + 0.5;
+        if (zoneAt(wx, wy) !== zone) continue;
+        if (Math.hypot(wx - WORLD.hub.x, wy - WORLD.hub.y) < 19) continue;
+        if (onRoad(x, y)) continue;
+        if (!LAND.includes(tileAt(wx, wy))) continue;
+        if (!isWalkable(wx, wy, 0.46)) continue;
+        if (zone === 'chasm' && Math.hypot(wx - (WORLD.bossHome.x + 0.5), wy - (WORLD.bossHome.y + 0.5)) < 6.5) continue;
+        if (avoid.some((p) => Math.hypot(p.x - wx, p.y - wy) < 3.0)) continue;
+        if (reserved.some((p) => Math.hypot(p.x - wx, p.y - wy) < 5.5)) continue;
+        cands.push({ x: wx, y: wy });
+      }
+    }
+    return cands;
+  };
+  for (const zone of WILD) {
+    const avoid = [...npcAvoid, ...spots.filter((s) => s.zone === zone).map((p) => ({ x: p.x, y: p.y }))];
+    const digCands = zoneLand(zone, avoid).map((c) => ({ ...c, h: hash2(Math.floor(c.x), Math.floor(c.y), 531) }));
+    const digs = pickSpots(digCands, 1, 5, avoid);
+    for (const p of digs) {
+      spots.push({ id: 'dig_' + spots.length, kind: 'dig', x: p.x, y: p.y, zone, color: DIG.color, label: DIG.label, def: { ...DIG } });
+    }
+    // shrine: the land tile nearest the zone centre (with a little hash noise so it is not always the exact middle)
+    const zc = (ZONE_BY_ID[zone] && ZONE_BY_ID[zone].center) || [WORLD.hub.x, WORLD.hub.y];
+    const avoid2 = [...avoid, ...digs.map((p) => ({ x: p.x, y: p.y }))];
+    const shrineCands = zoneLand(zone, avoid2).map((c) => ({ ...c, h: Math.hypot(c.x - zc[0], c.y - zc[1]) * 0.4 + hash2(Math.floor(c.x), Math.floor(c.y), 541) * 3 }));
+    const shrines = pickSpots(shrineCands, 1, 5, avoid2);
+    for (const p of shrines) {
+      const def = SHRINES[zone];
+      spots.push({ id: 'shrine_' + spots.length, kind: 'shrine', x: p.x, y: p.y, zone, color: def.color, label: def.name, def });
+    }
+  }
   return spots;
 }
 
+// Side spots are placed once. The server re-places them with quest areas kept clear.
+export function scanSpots(reserved = []) { return scanWorldSpots(reserved); }
 export const SPOTS = scanWorldSpots();
 export const SPOT_BY_ID = Object.fromEntries(SPOTS.map((s) => [s.id, s]));
+export function resetSpots(reserved = []) {
+  const list = scanWorldSpots(reserved);
+  SPOTS.length = 0; for (const s of list) SPOTS.push(s);
+  for (const k of Object.keys(SPOT_BY_ID)) delete SPOT_BY_ID[k];
+  for (const s of SPOTS) SPOT_BY_ID[s.id] = s;
+  return SPOTS;
+}
 
 export function spotLabel(spot) {
   if (!spot) return '';
@@ -210,4 +355,4 @@ export function spotLabel(spot) {
   return spot.label || (spot.kind === 'chest' ? 'Tide Chest' : 'Gathering spot');
 }
 
-export function emptyField() { return { fish: {}, herbs: {}, chests: 0 }; }
+export function emptyField() { return { fish: {}, herbs: {}, chests: 0, digs: 0, shrines: 0, records: {} }; }

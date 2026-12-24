@@ -669,6 +669,7 @@ function setupInput() {
       case 'Digit2': triggerSkill(2); break;
       case 'Digit3': triggerSkill(3); break;
       case 'Digit4': triggerSkill(4); break;
+      case 'Digit5': triggerSkill(5); break;
       default:
         if (moveKeys.includes(e.code)) {
           if (state.me && state.me.dead) break;

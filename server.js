@@ -12,11 +12,13 @@ import {
   WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE, NPCS, SUMMON,
   xpToNext, jobXpToNext, deriveStats, classOf, tierInfo, zoneAt, isWalkable,
 } from './shared/game-data.js';
-import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep } from './shared/quests.js';
-import { FISH, FORAGE, SPOTS, SPOT_BY_ID, rollFish, emptyField } from './shared/activities.js';
-import { ITEM_BY_ID, SCHOOL_BY_ID, INV_MAX, SLOTS, sanitizeGear, gearBonus, sellValue, rollDrop, PROC_STYLE } from './shared/gear.js';
+import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep, questKeepClear } from './shared/quests.js';
+import { FISH, FORAGE, SHRINES, SHRINE_MS, DIG, shrineCost, SPOTS, SPOT_BY_ID, rollFish, emptyField, resetSpots } from './shared/activities.js';
+import { ITEM_BY_ID, SCHOOL_BY_ID, INV_MAX, SLOTS, sanitizeGear, gearBonus, trinketMods, sumMods, emptyMods, rollTrinket, sellValue, rollDrop, PROC_STYLE } from './shared/gear.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Place side activity spots clear of every quest area.
+resetSpots(questKeepClear());
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'characters.json');
@@ -40,6 +42,7 @@ function syncChar(p) {
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), lastSeen: Date.now(),
     quests: storeQuestLog(p.quests), field: p.field,
     gear: { equipped: { ...p.gear.equipped }, inventory: [...p.gear.inventory] },
+    blessing: p.blessing ? { zone: p.blessing.zone, until: p.blessing.until } : null,
   });
 }
 function saveNow() {
@@ -132,15 +135,29 @@ function loadField(saved) {
       for (const [id, n] of Object.entries(saved.herbs)) if (Number(n) > 0) f.herbs[id] = Math.floor(Number(n));
     }
     f.chests = Math.max(0, Math.floor(Number(saved.chests) || 0));
+    f.digs = Math.max(0, Math.floor(Number(saved.digs) || 0));
+    f.shrines = Math.max(0, Math.floor(Number(saved.shrines) || 0));
+    if (saved.records && typeof saved.records === 'object') {
+      for (const [id, n] of Object.entries(saved.records)) if (FISH[id] && Number(n) > 0) f.records[id] = +Number(n).toFixed(2);
+    }
   }
   return f;
 }
 
+// Active blessing modifiers (the trinket part is read straight from the gear).
+function blessingMods(p) {
+  return p && p.blessing && p.blessing.until > Date.now() ? p.blessing.mods : null;
+}
 function refresh(p) {
   const st = deriveStats(p.cls, p.tier, p.level);
   const gb = gearBonus(p.gear && p.gear.equipped);
-  p.maxHp = st.maxHp + gb.hp; p.maxSp = st.maxSp; p.atk = st.atk + gb.atk; p.def = st.def + gb.def;
-  p.range = st.range; p.speed = st.speed;
+  const mods = sumMods(trinketMods(p.gear && p.gear.equipped), blessingMods(p));
+  p.mods = mods;
+  p.maxHp = Math.max(1, Math.round((st.maxHp + gb.hp) * (1 + mods.hpPct / 100)));
+  p.maxSp = st.maxSp + gb.sp;
+  p.atk = Math.round((st.atk + gb.atk) * (1 + mods.atkPct / 100) * 10) / 10;
+  p.def = Math.round((st.def + gb.def) * (1 + mods.defPct / 100) * 10) / 10;
+  p.range = st.range; p.speed = +(st.speed * (1 + mods.spdPct / 100)).toFixed(3);
 }
 
 function makeRuntime(c) {
@@ -158,14 +175,19 @@ function makeRuntime(c) {
     x: Number.isFinite(c.x) ? c.x : WORLD.spawn.x,
     y: Number.isFinite(c.y) ? c.y : WORLD.spawn.y,
     ws: null, path: [], pathGoal: null, input: { x: 0, y: 0 }, followId: null, followAttack: false,
-    followRange: 2, followRepathAt: 0, moving: false, facing: 1, cd: [0, 0, 0, 0, 0],
+    followRange: 2, followRepathAt: 0, moving: false, facing: 1, cd: [0, 0, 0, 0, 0, 0, 0],
     basicReadyAt: 0, flaskReadyAt: 0, shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, lastChatAt: 0,
-    fish: null, collectReadyAt: 0, summons: [],
+    fish: null, collectReadyAt: 0, summons: [], blessing: null, mods: emptyMods(), _spSyncAt: 0,
   };
   p.quests = loadQuestLog(c.quests, Date.now());
   p.field = loadField(c.field);
   p.gear = sanitizeGear(c.gear);
   p.gearCd = { w: 0, a: 0 };
+  const b = c.blessing;
+  if (b && SHRINES[b.zone] && Number(b.until) > Date.now()) {
+    const z = SHRINES[b.zone];
+    p.blessing = { zone: b.zone, name: z.name, desc: z.desc, mods: z.mods, until: Number(b.until) };
+  }
   refresh(p);
   if (!Number.isFinite(p.hp) || p.hp <= 0) p.hp = p.maxHp;
   if (!Number.isFinite(p.sp)) p.sp = p.maxSp;
@@ -186,8 +208,9 @@ function selfView(p) {
     atk: p.atk, def: p.def, range: p.range, speed: p.speed, zone: zoneAt(p.x, p.y),
     tierName: t.name, tierTitle: t.title, color: classOf(p).color, color2: classOf(p).color2,
     quests: questsView(p.quests, p.level),
-    field: { fish: { ...p.field.fish }, herbs: { ...p.field.herbs }, chests: p.field.chests },
-    gear: { equipped: { weapon: p.gear.equipped.weapon || null, armor: p.gear.equipped.armor || null }, inventory: [...p.gear.inventory] },
+    field: { fish: { ...p.field.fish }, herbs: { ...p.field.herbs }, chests: p.field.chests, digs: p.field.digs || 0, shrines: p.field.shrines || 0, records: { ...(p.field.records || {}) } },
+    gear: { equipped: { weapon: p.gear.equipped.weapon || null, armor: p.gear.equipped.armor || null, trinket: p.gear.equipped.trinket || null }, inventory: [...p.gear.inventory] },
+    blessing: p.blessing && p.blessing.until > Date.now() ? { zone: p.blessing.zone, name: p.blessing.name, desc: p.blessing.desc, until: p.blessing.until } : null,
     fishing: p.fish ? { state: p.fish.state, x: +p.fish.x.toFixed(2), y: +p.fish.y.toFixed(2), until: p.fish.until || 0 } : null,
   };
 }
@@ -522,7 +545,7 @@ function killPlayer(p, src) {
 function respawnPlayer(p) {
   const s = nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y);
   p.x = s.x; p.y = s.y; p.hp = p.maxHp; p.sp = p.maxSp; p.dead = false; p.respawnAt = 0;
-  p.shield = 0; p.shieldUntil = 0; p.path = []; p.followId = null; p.cd = [0, 0, 0, 0, 0]; p.summons = [];
+  p.shield = 0; p.shieldUntil = 0; p.path = []; p.followId = null; p.cd = [0, 0, 0, 0, 0, 0, 0]; p.summons = [];
   p.basicReadyAt = 0; p.flaskReadyAt = 0;
   broadcast({ t: 'fx', e: { type: 'respawn', pid: p.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2) } });
   sendToast(p, 'The Waygate draws you back to Nexus Haven. Your vitality is restored.', 'info');
@@ -549,6 +572,12 @@ function monsterAI(m, now, dt) {
     target = null; m.targetId = null;
   }
   const spd = m.def.speed * (m.speedMult || 1);
+  // Stunned monsters cannot move or attack for a short time.
+  if (m.stunUntil && now < m.stunUntil) {
+    m.moving = false; m.wanderTo = null;
+    if (m.ai) m.ai.v.velocity.set(0, 0, 0);
+    return;
+  }
   if (!target) {
     let best = null, bd = m.aggro || m.def.aggro;
     for (const p of players.values()) {
@@ -662,6 +691,11 @@ function bossAI(m, now, dt) {
 
 // ------------------------------------------------------------------ combat: players
 function award(pl, xpGain, jobGain, creditGain, opts = {}) {
+  const mods = pl.mods || null;
+  if (mods) {
+    xpGain = Math.round(xpGain * (1 + (mods.xpPct || 0) / 100));
+    creditGain = Math.round(creditGain * (1 + (mods.goldPct || 0) / 100));
+  }
   pl.xp += xpGain; pl.jobXp += jobGain; pl.credits += creditGain;
   if (opts.kill !== false) pl.kills += 1;
   let leveled = false, jobUp = false, jobBefore = pl.jobLevel;
@@ -775,7 +809,8 @@ function useSkill(p, slot, targetId) {
   }
   const oldX = p.x, oldY = p.y;
   p.sp -= sk.mana;
-  p.cd[slot] = now + Math.round(sk.cooldown * 1000);
+  const cdr = 1 - Math.min(0.6, ((p.mods && p.mods.cdrPct) || 0) / 100);
+  p.cd[slot] = now + Math.round(sk.cooldown * 1000 * cdr);
   if (target) faceTarget(p, target.x, target.y);
   else faceMove(p, +(0.001), 0); // keep facing
 
@@ -820,6 +855,15 @@ function useSkill(p, slot, targetId) {
       sendSelf(pl);
     }
   }
+  if (sk.spPct) {
+    const sr = sk.healRadius || 5;
+    for (const pl of players.values()) {
+      if (pl.dead || !pl.ws) continue;
+      if (pl.id !== p.id && dist({ x: ox, y: oy }, pl) > sr) continue;
+      const gain = Math.min(pl.maxSp - pl.sp, Math.round(pl.maxSp * sk.spPct));
+      if (gain > 0) { pl.sp += gain; heals.push({ id: pl.id, x: +pl.x.toFixed(2), y: +pl.y.toFixed(2), amt: 0, sp: gain }); sendSelf(pl); }
+    }
+  }
   if (sk.shieldPct) {
     const wr = sk.style === 'cleave' ? 0 : (sk.wardRadius || sk.radius || 2.5);
     const amount = Math.round(p.maxHp * sk.shieldPct + p.atk * 0.4);
@@ -843,8 +887,15 @@ function useSkill(p, slot, targetId) {
   }
   broadcast({ t: 'fx', e: castEvt });
 
+  let dealtTotal = 0; const stunned = [];
   for (const m of targets) {
-    doPlayerDamage(p, m, p.atk * (sk.mult || 0), { slot, style: sk.style, pierce: sk.pierce || 0, main: !!(target && m.id === target.id) });
+    dealtTotal += doPlayerDamage(p, m, p.atk * (sk.mult || 0), { slot, style: sk.style, pierce: sk.pierce || 0, main: !!(target && m.id === target.id) });
+    if (sk.stunMs && m.alive && !m.def.boss) { m.stunUntil = Math.max(m.stunUntil || 0, now + sk.stunMs); stunned.push(m); }
+  }
+  for (const m of stunned) qFloat(m.x, m.y - 0.5, 'Stunned', '#ffe08a', 0);
+  if (sk.leechPct && dealtTotal > 0 && !p.dead && p.hp < p.maxHp) {
+    const heal = Math.round(dealtTotal * sk.leechPct);
+    if (heal > 0) { p.hp = Math.min(p.maxHp, p.hp + heal); qFloat(p.x, p.y - 0.5, '+' + heal, '#8dffd2', 0); }
   }
   if (target && target.alive) tryWeaponProc(p, target, now);
   if (summonCount) raiseSkeletons(p, summonCount, now);
@@ -988,13 +1039,16 @@ function gearProcCast(p, proc, tx, ty) {
   qFloat(p.x, p.y - 0.3, proc.name, sc.color, 0);
 }
 
+function gearProcChance(p, proc) {
+  return proc.chance + Math.min(0.5, ((p.mods && p.mods.procPct) || 0) / 100);
+}
 function tryWeaponProc(p, target, now) {
   if (p.dead || !p.gear) return;
   const it = ITEM_BY_ID[p.gear.equipped.weapon];
   const proc = it && it.proc;
   if (!proc || !target) return;
   if (now < (p.gearCd.w || 0)) return;
-  if (Math.random() >= proc.chance) return;
+  if (Math.random() >= gearProcChance(p, proc)) return;
   p.gearCd.w = now + proc.cd;
   gearProcCast(p, proc, target.x, target.y);
   const style = proc.style;
@@ -1020,7 +1074,7 @@ function tryArmorProc(p, attacker, now) {
   const proc = it && it.proc;
   if (!proc) return;
   if (now < (p.gearCd.a || 0)) return;
-  if (Math.random() >= proc.chance) return;
+  if (Math.random() >= gearProcChance(p, proc)) return;
   if (proc.shape === 'mend' && p.hp >= p.maxHp) return;
   if (proc.shape === 'ward' && (p.shield || 0) >= p.maxHp * 0.5) return;
   p.gearCd.a = now + proc.cd;
@@ -1039,19 +1093,22 @@ function tryArmorProc(p, attacker, now) {
   sendSelf(p);
 }
 
+function gearLine(it) {
+  return it.proc ? it.proc.brief : it.passive.brief;
+}
 function grantItem(pl, id) {
   const it = ITEM_BY_ID[id]; if (!it) return;
   const rar = it.rarity;
   const rarName = rar.charAt(0).toUpperCase() + rar.slice(1);
-  const slotName = it.slot === 'weapon' ? 'weapon' : 'armor';
+  const slotName = it.slot;
   let msg;
   if (!pl.gear.equipped[it.slot]) {
     pl.gear.equipped[it.slot] = id;
     refresh(pl); pl.hp = Math.min(pl.hp, pl.maxHp);
-    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}) — equipped! ${it.proc.brief}`;
+    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}) — equipped! ${gearLine(it)}`;
   } else if (pl.gear.inventory.length < INV_MAX) {
     pl.gear.inventory.push(id);
-    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}). ${it.proc.brief} — press G to open your pack.`;
+    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}). ${gearLine(it)} — press G to open your pack.`;
   } else {
     const cr = sellValue(it); pl.credits += cr;
     msg = `Found ${it.name}, but your pack is full. Salvaged for ${cr} credits.`;
@@ -1080,7 +1137,7 @@ function handleGear(p, msg, now) {
     p.gear.equipped[it.slot] = id;
     if (old) p.gear.inventory.push(old);
     refresh(p); p.hp = Math.min(p.hp, p.maxHp); p.sp = Math.min(p.sp, p.maxSp);
-    sendToast(p, `Equipped ${it.name}. ${it.proc.brief}`, 'info');
+    sendToast(p, `Equipped ${it.name}. ${gearLine(it)}`, 'info');
   } else if (act === 'unequip') {
     const slot = SLOTS.includes(msg.slot) ? msg.slot : 'weapon';
     const id = p.gear.equipped[slot];
@@ -1133,6 +1190,8 @@ function onMonsterDeath(m, killer) {
     const jxp = Math.max(1, Math.round(m.def.jobXp * rw * bonus * share));
     const cr = Math.max(1, Math.round(m.def.credits * rw * bonus * share));
     award(pl, xp, jxp, cr);
+    const healPct = (pl.mods && pl.mods.healOnKillPct) || 0;
+    if (healPct > 0 && !pl.dead && pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + Math.round(pl.maxHp * healPct / 100));
     sendToast(pl, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits`, 'reward');
     sendSelf(pl);
     maybeDropGear(pl, m);
@@ -1684,8 +1743,9 @@ function useFlask(p) {
   }
   p.flasks -= 1;
   p.flaskReadyAt = now + PROGRESSION.flaskCooldown;
-  const heal = Math.round(p.maxHp * PROGRESSION.flaskHeal);
-  const sp = Math.round(p.maxSp * PROGRESSION.flaskRestore);
+  const fboost = 1 + ((p.mods && p.mods.flaskPct) || 0) / 100;
+  const heal = Math.round(p.maxHp * PROGRESSION.flaskHeal * fboost);
+  const sp = Math.round(p.maxSp * PROGRESSION.flaskRestore * fboost);
   p.hp = Math.min(p.maxHp, p.hp + heal);
   p.sp = Math.min(p.maxSp, p.sp + sp);
   broadcast({
@@ -1761,19 +1821,23 @@ function reelFishing(p, now) {
     if (step && step.type === 'fish' && step.zone === f.zone) { questFish = { q, run, step }; break; }
   }
   const boosted = !!(questFish && questFish.step.fish && !(questFish.run.lit || []).includes(questFish.step.fish));
-  const id = rollFish(f.zone, boosted ? questFish.step.fish : null, boosted ? 60 : 0);
+  const luck = (p.mods && p.mods.fishLuckPct) || 0;
+  const id = rollFish(f.zone, boosted ? questFish.step.fish : null, boosted ? 60 : 0, Math.random, luck);
   p.fish = null; p.collectReadyAt = now + 800;
   if (!id) { sendSelf(p); return; }
   const def = FISH[id];
   const size = +(def.minSize + Math.random() * (def.maxSize - def.minSize)).toFixed(1);
   const first = !p.field.fish[id];
   p.field.fish[id] = (p.field.fish[id] || 0) + 1;
-  const credits = def.credits + (first ? def.credits * 4 : 0);
+  if (!p.field.records) p.field.records = {};
+  const isRecord = size > (p.field.records[id] || 0);
+  if (isRecord) p.field.records[id] = size;
+  const credits = def.credits + (first ? def.credits * 4 : 0) + (isRecord ? Math.round(def.credits * 0.25) : 0);
   const xp = def.xp + (first ? def.xp * 3 : 0);
   const jobXp = Math.round(def.xp / 2) + (first ? def.xp : 0);
   grantGather(p, xp, jobXp, credits, p.x, p.y, 'Caught ' + def.name, def.color);
   broadcast({ t: 'fx', e: { type: 'splash', x: +f.x.toFixed(2), y: +f.y.toFixed(2), phase: 'catch', color: def.color } });
-  sendToast(p, `Caught ${def.name} (${size} kg)!  +${xp} XP · +${jobXp} JP · +${credits} credits${first ? ' · New species!' : ''}`, 'reward');
+  sendToast(p, `Caught ${def.name} (${size} kg)!  +${xp} XP · +${jobXp} JP · +${credits} credits${isRecord ? ' · New record!' : ''}${first ? ' · New species!' : ''}`, 'reward');
   if (questFish && boosted) {
     if (!questFish.run.lit) questFish.run.lit = [];
     questFish.run.lit.push(questFish.step.fish);
@@ -1817,6 +1881,57 @@ function openChest(p, spot, now) {
   sendSelf(p); saveSoon();
 }
 
+function digRelic(p, spot, now) {
+  const st = spotState.get(spot.id);
+  if (st && now < st.nextAt) { sendToast(p, 'This mound is already dug out. The earth will turn up another one later.', 'info'); return; }
+  const def = spot.def || DIG;
+  spotState.set(spot.id, { nextAt: now + (def.respawnMs || DIG.respawnMs) });
+  p.field.digs = (p.field.digs || 0) + 1;
+  p.collectReadyAt = now + 900;
+  const credits = (def.credits || DIG.credits) + Math.round(Math.random() * 16) + p.level * 2;
+  const xp = (def.xp || DIG.xp) + p.level * 3;
+  const jobXp = 10 + p.level;
+  grantGather(p, xp, jobXp, credits, p.x, p.y, 'Relic dig!', '#ffd38a');
+  broadcast({ t: 'fx', e: { type: 'ping', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), color: '#ffd38a' } });
+  const owned = [...(p.gear.equipped.trinket ? [p.gear.equipped.trinket] : []), ...p.gear.inventory];
+  const trinketId = rollTrinket(owned);
+  let extra = '';
+  if (trinketId) {
+    const it = ITEM_BY_ID[trinketId];
+    let where;
+    if (!p.gear.equipped.trinket) {
+      p.gear.equipped.trinket = trinketId; refresh(p); p.hp = Math.min(p.hp, p.maxHp); where = 'It is now equipped.';
+    } else if (p.gear.inventory.length < INV_MAX) {
+      p.gear.inventory.push(trinketId); where = 'Press G to open your pack.';
+    } else {
+      const cr = sellValue(it); p.credits += cr; where = `Your pack is full, so you got ${cr} credits for it.`;
+    }
+    extra = ` You dig up ${it.name}! ${it.passive.brief}. ${where}`;
+  } else {
+    const bonus = 30 + p.level * 3; p.credits += bonus;
+    extra = ` You already own every trinket, so the mound holds ${bonus} bonus credits.`;
+  }
+  sendToast(p, `You dig out the Relic Mound: +${credits} credits · +${xp} XP · +${jobXp} JP.${extra}`, 'reward');
+  sendSelf(p); saveSoon();
+}
+
+function offerShrine(p, spot, now) {
+  const def = (spot && spot.def) || (spot && SHRINES[spot.zone]);
+  if (!def) return;
+  const cost = shrineCost(p.level);
+  if (p.credits < cost) { sendToast(p, `The ${def.name} asks for ${cost} credits as an offering. You do not have enough.`, 'warn'); return; }
+  p.credits -= cost;
+  p.blessing = { zone: spot.zone, name: def.name, desc: def.desc, mods: def.mods, until: now + SHRINE_MS };
+  p.field.shrines = (p.field.shrines || 0) + 1;
+  p.collectReadyAt = now + 900;
+  refresh(p);
+  p.hp = Math.min(p.maxHp, p.hp); p.sp = Math.min(p.maxSp, p.sp);
+  qFloat(spot.x, spot.y - 0.8, def.name, def.color, 1);
+  broadcast({ t: 'fx', e: { type: 'ping', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), color: def.color } });
+  sendToast(p, `You leave ${cost} credits at the ${def.name}. Blessing for 5 minutes: ${def.desc}.`, 'reward');
+  sendSelf(p); saveSoon();
+}
+
 function handleCollect(p, msg, now) {
   if (p.dead) return;
   const spot = SPOT_BY_ID[String(msg.id || '')];
@@ -1826,6 +1941,8 @@ function handleCollect(p, msg, now) {
   if (p.fish || now < (p.collectReadyAt || 0)) return;
   if (spot.kind === 'forage') gatherForage(p, spot, now);
   else if (spot.kind === 'chest') openChest(p, spot, now);
+  else if (spot.kind === 'dig') digRelic(p, spot, now);
+  else if (spot.kind === 'shrine') offerShrine(p, spot, now);
 }
 
 // ------------------------------------------------------------------ tick loop
@@ -1840,6 +1957,14 @@ function tick() {
       continue;
     }
     if (p.shield > 0 && now >= p.shieldUntil) { p.shield = 0; p.shieldUntil = 0; sendSelf(p); }
+    if (p.blessing && now >= p.blessing.until) {
+      p.blessing = null; refresh(p); p.hp = Math.min(p.hp, p.maxHp); p.sp = Math.min(p.sp, p.maxSp);
+      sendToast(p, 'Your shrine blessing fades.', 'info'); sendSelf(p);
+    }
+    if (p.mods && p.mods.spRegen && p.sp < p.maxSp) {
+      p.sp = Math.min(p.maxSp, p.sp + p.mods.spRegen * dt);
+      if (now >= (p._spSyncAt || 0)) { p._spSyncAt = now + 1000; sendSelf(p); }
+    }
     p.moving = false;
 
     if (p.followId) {
@@ -1953,7 +2078,7 @@ function handleHello(ws, msg) {
       id, name, cls, tier: 1, level: 1, jobLevel: 1, xp: 0, jobXp: 0, hp: st.maxHp, sp: st.maxSp,
       credits: PROGRESSION.startCredits, flasks: PROGRESSION.flaskStart, kills: 0,
       x: WORLD.spawn.x, y: WORLD.spawn.y, createdAt: Date.now(), quests: { active: {}, done: [] },
-      gear: { equipped: { weapon: null, armor: null }, inventory: [] },
+      gear: { equipped: { weapon: null, armor: null, trinket: null }, inventory: [] },
     };
     chars[id] = char;
     saveNow();
@@ -2035,7 +2160,7 @@ function handleMessage(ws, msg) {
       break;
     }
     case 'act': {
-      useSkill(p, clamp(Number(msg.slot) | 0, 0, 4), msg.target);
+      useSkill(p, clamp(Number(msg.slot) | 0, 0, 5), msg.target);
       break;
     }
     case 'evolve': tryEvolve(p); break;

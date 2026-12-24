@@ -1,10 +1,11 @@
-// AETHERFALL Online - weapons, armor and their unique proc effects.
+// AETHERFALL Online - weapons, armor, trinkets and their unique effects.
 // 110 weapons (five on-attack shapes) and 110 armor pieces (four on-hit shapes),
 // spread over 12 schools and proc levels I-V. Every item has a unique spell effect.
+// 17 hand-made trinkets (a third slot) carry passive bonuses instead of a proc spell.
 
 export const INV_MAX = 30;
-export const SLOTS = ['weapon', 'armor'];
-export const SLOT_LABEL = { weapon: 'Weapon', armor: 'Armor' };
+export const SLOTS = ['weapon', 'armor', 'trinket'];
+export const SLOT_LABEL = { weapon: 'Weapon', armor: 'Armor', trinket: 'Trinket' };
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 export const RARITY = {
@@ -90,7 +91,7 @@ function pickRarity(seed) {
 function buildItems() {
   const items = [];
   const usedNames = new Set();
-  for (const slot of SLOTS) {
+  for (const slot of ['weapon', 'armor']) {
     const nouns = slot === 'weapon' ? WEAPON_NOUNS : ARMOR_NOUNS;
     const shapes = slot === 'weapon' ? WEAPON_SHAPES : ARMOR_SHAPES;
     const cursor = {}; // proc level -> next combo index (unique school + shape + level)
@@ -155,7 +156,48 @@ function slots_stat(shape) {
 }
 
 export const ITEMS = buildItems();
-export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
+
+// ------------------------------------------------------------------ trinkets
+// Hand-made trinkets: one passive each, no proc spell. They come from relic mounds.
+const P = (name, brief, desc) => ({ name, brief, desc });
+export const TRINKETS = [
+  { id: 'tr_pebble', name: 'Lucky Pebble', slot: 'trinket', ilvl: 4, rarity: 'common', stats: { hp: 12 }, mods: {},
+    passive: P('Pebble Charm', 'Passive: +12 Health', 'A smooth river stone that makes every step feel lighter. Adds 12 Health.') },
+  { id: 'tr_moss', name: 'Mossy Idol', slot: 'trinket', ilvl: 8, rarity: 'common', stats: { def: 3 }, mods: { spRegen: 1.2 },
+    passive: P('Mossbound', 'Passive: +3 Defense, +1.2 Aether per second', 'A tiny idol wrapped in living moss. Adds 3 Defense and restores 1.2 Aether (SP) every second.') },
+  { id: 'tr_lure', name: "Angler's Lure", slot: 'trinket', ilvl: 10, rarity: 'uncommon', stats: {}, mods: { fishLuckPct: 30 },
+    passive: P('Deep Water Luck', 'Passive: +30% rare fish luck', 'A humming hook of pale bone. Rare and epic fish bite much more often ( +30% rare fish luck).') },
+  { id: 'tr_clover', name: 'Golden Clover Coin', slot: 'trinket', ilvl: 12, rarity: 'uncommon', stats: {}, mods: { goldPct: 15 },
+    passive: P('Lucky Purse', 'Passive: +15% credits', 'A coin with four leaves on one face. Every victory pays 15% more credits.') },
+  { id: 'tr_feather', name: 'Heatherwind Feather', slot: 'trinket', ilvl: 14, rarity: 'uncommon', stats: {}, mods: { spdPct: 10 },
+    passive: P('Windstep', 'Passive: +10% move speed', 'A purple feather that never stops drifting. You walk and run 10% faster.') },
+  { id: 'tr_spark', name: 'Stormglass Pendant', slot: 'trinket', ilvl: 16, rarity: 'rare', stats: { atk: 4 }, mods: { procPct: 15 },
+    passive: P('Charged Glass', 'Passive: +4 Attack, +15% gear proc chance', 'A pendant of stormstruck glass. Adds 4 Attack and makes weapon and armor spells trigger 15% more often.') },
+  { id: 'tr_lantern', name: "Scholar's Lantern", slot: 'trinket', ilvl: 18, rarity: 'rare', stats: { sp: 18 }, mods: { xpPct: 8 },
+    passive: P('Bright Mind', 'Passive: +18 Aether, +8% XP', 'A lantern that keeps the fog off your notes. Adds 18 Aether and grants 8% more XP from kills.') },
+  { id: 'tr_shell', name: 'Tideguard Shell', slot: 'trinket', ilvl: 20, rarity: 'rare', stats: {}, mods: { defPct: 8, hpPct: 5 },
+    passive: P('Tidal Shell', 'Passive: +8% Defense, +5% Health', 'A pearl shell that turns aside the tide. Raises Defense by 8% and Health by 5%.') },
+  { id: 'tr_prism', name: 'Prism Heart Shard', slot: 'trinket', ilvl: 22, rarity: 'epic', stats: {}, mods: { xpPct: 6, fishLuckPct: 20 },
+    passive: P('Prism Light', 'Passive: +6% XP, +20% rare fish luck', 'A splinter of the Heart Shard that still hums the lullaby. Grants 6% more XP and 20% more rare fish luck.') },
+  { id: 'tr_ember', name: 'Emberheart Charm', slot: 'trinket', ilvl: 24, rarity: 'epic', stats: { atk: 6, hp: 30 }, mods: { atkPct: 4, healOnKillPct: 3 },
+    passive: P('Glowing Coal', 'Passive: +6 Attack, +30 Health, +4% Attack; heal 3% Health on a kill', 'A warm coal in a copper locket. Adds 6 Attack and 30 Health, raises Attack by 4% and restores 3% Health after each kill.') },
+  { id: 'tr_gear', name: 'Clockwork Gear', slot: 'trinket', ilvl: 26, rarity: 'epic', stats: {}, mods: { cdrPct: 10 },
+    passive: P('Tight Timing', 'Passive: -10% skill cooldowns', 'A brass gear that ticks one beat ahead of you. Every class skill comes back 10% sooner.') },
+  { id: 'tr_fang', name: 'Vampire Fang', slot: 'trinket', ilvl: 28, rarity: 'epic', stats: {}, mods: { healOnKillPct: 5 },
+    passive: P('Blood Tithe', 'Passive: heal 5% Health on a kill', 'An old fang set in silver. Every kill restores 5% of your Health.') },
+  { id: 'tr_crown', name: 'Little Bone Crown', slot: 'trinket', ilvl: 30, rarity: 'epic', stats: { atk: 9, def: 6, hp: 40 }, mods: {},
+    passive: P('Old Kings', 'Passive: +9 Attack, +6 Defense, +40 Health', 'A crown made for a child king of the Bonereach. Adds 9 Attack, 6 Defense and 40 Health.') },
+  { id: 'tr_leaf', name: 'Emberleaf Pin', slot: 'trinket', ilvl: 32, rarity: 'epic', stats: {}, mods: { spdPct: 6, cdrPct: 6 },
+    passive: P('Falling Fire', 'Passive: +6% move speed, -6% skill cooldowns', 'An autumn leaf that never turns to ash. You move 6% faster and your skills come back 6% sooner.') },
+  { id: 'tr_flask', name: 'Endless Flask', slot: 'trinket', ilvl: 36, rarity: 'legendary', stats: {}, mods: { flaskPct: 25 },
+    passive: P('Bottomless', 'Passive: flasks restore 25% more HP and SP', 'A flask that never empties. Each Aether Flask is 25% stronger.') },
+  { id: 'tr_comet', name: 'Comet Fragment', slot: 'trinket', ilvl: 38, rarity: 'legendary', stats: {}, mods: { atkPct: 10, cdrPct: 8 },
+    passive: P('Star Fall', 'Passive: +10% Attack, -8% skill cooldowns', 'A shard of falling star. Raises Attack by 10% and shortens every skill cooldown by 8%.') },
+  { id: 'tr_scale', name: 'Leviathan Scale', slot: 'trinket', ilvl: 40, rarity: 'legendary', stats: {}, mods: { hpPct: 12, defPct: 10, procPct: 10 },
+    passive: P('Rift Hide', 'Passive: +12% Health, +10% Defense, +10% gear proc chance', 'A scale from the Aether Leviathan. Raises Health by 12% and Defense by 10%, and gear spells trigger 10% more often.') },
+];
+export const TRINKET_BY_ID = Object.fromEntries(TRINKETS.map((it) => [it.id, it]));
+export const ITEM_BY_ID = { ...Object.fromEntries(ITEMS.map((it) => [it.id, it])), ...TRINKET_BY_ID };
 
 export function sellValue(item) {
   const r = RARITY[item.rarity] || RARITY.common;
@@ -163,18 +205,48 @@ export function sellValue(item) {
 }
 
 export function gearBonus(equipped) {
-  const out = { atk: 0, def: 0, hp: 0 };
+  const out = { atk: 0, def: 0, hp: 0, sp: 0 };
   if (!equipped) return out;
   for (const slot of SLOTS) {
     const it = ITEM_BY_ID[equipped[slot]];
-    if (!it) continue;
-    out.atk += it.stats.atk || 0; out.def += it.stats.def || 0; out.hp += it.stats.hp || 0;
+    if (!it || !it.stats) continue;
+    out.atk += it.stats.atk || 0; out.def += it.stats.def || 0; out.hp += it.stats.hp || 0; out.sp += it.stats.sp || 0;
   }
   return out;
 }
 
+// Passive modifiers of every possible source: the equipped trinket plus an active shrine blessing.
+export const MOD_KEYS = ['atkPct', 'defPct', 'hpPct', 'spdPct', 'xpPct', 'goldPct', 'fishLuckPct', 'cdrPct', 'procPct', 'spRegen', 'healOnKillPct', 'flaskPct'];
+export function emptyMods() {
+  const m = {}; for (const k of MOD_KEYS) m[k] = 0; return m;
+}
+export function sumMods(...list) {
+  const out = emptyMods();
+  for (const src of list) {
+    if (!src) continue;
+    for (const k of MOD_KEYS) if (src[k]) out[k] += src[k];
+  }
+  return out;
+}
+export function trinketMods(equipped) {
+  const out = emptyMods();
+  const it = equipped && ITEM_BY_ID[equipped.trinket];
+  if (!it || it.slot !== 'trinket') return out;
+  const src = it.mods || {};
+  for (const k of MOD_KEYS) if (src[k]) out[k] += src[k];
+  return out;
+}
+
+// Pick one trinket the hero does not own yet. Returns null when they own every trinket.
+export function rollTrinket(ownedIds = [], rnd = Math.random) {
+  const owned = new Set(ownedIds);
+  const pool = TRINKETS.filter((t) => !owned.has(t.id));
+  if (!pool.length) return null;
+  return pool[Math.floor(rnd() * pool.length)].id;
+}
+
 export function sanitizeGear(raw) {
-  const gear = { equipped: { weapon: null, armor: null }, inventory: [] };
+  const gear = { equipped: { weapon: null, armor: null, trinket: null }, inventory: [] };
   if (!raw || typeof raw !== 'object') return gear;
   if (raw.equipped && typeof raw.equipped === 'object') {
     for (const slot of SLOTS) {

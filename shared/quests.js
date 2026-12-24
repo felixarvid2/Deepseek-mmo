@@ -2,6 +2,7 @@
 // Shared by the authoritative server and the browser client.
 // A quest is a chain of scripted stages; none of them is a simple kill count.
 import { FISH } from './activities.js';
+import { NPCS } from './game-data.js';
 
 export const QUESTS = [
   // ------------------------------------------------------------------ Q1: Verdant Circuit
@@ -867,6 +868,23 @@ export const NPC_BY_ID = {
   sporewarden: 'Sporekeeper Mael', tidewarden: 'Tidekeeper Neris',
   prismwarden: 'Prismkeeper Vela', thornwarden: 'Heathkeeper Brann', bonereach: 'Ossuary Warden Morn', emberwarden: 'Emberkeeper Rhys',
 };
+
+// Every point a quest cares about: givers, objects, anchors and spawn spots.
+// Side activities (relic mounds, shrines) keep clear of these places.
+export function questKeepClear() {
+  const out = [];
+  const add = (o) => { if (o && typeof o.x === 'number' && typeof o.y === 'number' && Number.isFinite(o.x) && Number.isFinite(o.y)) out.push({ x: o.x, y: o.y }); };
+  for (const q of QUESTS) {
+    const g = NPCS.find((n) => n.id === q.giver); if (g) add(g);
+    const walk = (o, depth) => {
+      if (!o || typeof o !== 'object' || depth > 6) return;
+      add(o);
+      for (const [k, v] of Object.entries(o)) { if (k === 'x' || k === 'y') continue; if (v && typeof v === 'object') walk(v, depth + 1); }
+    };
+    walk(q.steps, 0);
+  }
+  return out;
+}
 
 export function emptyQuestLog() { return { active: {}, done: [] }; }
 
