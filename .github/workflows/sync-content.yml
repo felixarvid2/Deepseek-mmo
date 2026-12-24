@@ -19,7 +19,7 @@ jobs:
         run: |
           rm -rf /tmp/afpack && mkdir -p /tmp/afpack
           unzip -q /tmp/aetherfall-repo.zip -d /tmp/afpack
-          rsync -a --exclude '.git' /tmp/afpack/ ./
+          tar -C /tmp/afpack -cf - . | tar -xf - -C .
       - name: Commit and push
         run: |
           git config user.name 'aetherfall-sync'
