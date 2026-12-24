@@ -46,6 +46,26 @@ export const FISH = {
     color: '#8fb4ff', minSize: 2.6, maxSize: 5.8,
     desc: 'A spear-billed leaping giant. Old fishers speak of it in a whisper.',
   },
+  heather_carp: {
+    name: 'Heather Carp', zones: ['thornmoor'], rarity: 'common', weight: 34, credits: 15, xp: 26,
+    color: '#e79cff', minSize: 0.6, maxSize: 2.4,
+    desc: 'A purple-scaled carp that browses the peat pools of Thornmoor.',
+  },
+  moor_pike: {
+    name: 'Moor Pike', zones: ['thornmoor'], rarity: 'uncommon', weight: 18, credits: 24, xp: 42,
+    color: '#ff8ad8', minSize: 1.2, maxSize: 3.2,
+    desc: 'A lean pink hunter with spines along its back.',
+  },
+  emberfin: {
+    name: 'Emberfin', zones: ['emberleaf'], rarity: 'uncommon', weight: 22, credits: 30, xp: 52,
+    color: '#ffb35c', minSize: 0.5, maxSize: 1.8,
+    desc: 'A warm-finned fish that drifts through the Emberleaf ponds like a live coal.',
+  },
+  leaf_goldfish: {
+    name: 'Leaf Goldfish', zones: ['emberleaf'], rarity: 'rare', weight: 8, credits: 44, xp: 78,
+    color: '#ffe08a', minSize: 0.4, maxSize: 1.2,
+    desc: 'A round golden fish with fins like maple leaves.',
+  },
 };
 
 export const RARITY_COLOR = { common: '#cfe3ff', uncommon: '#8dffd2', rare: '#8fb4ff', epic: '#ffd36e' };
@@ -71,6 +91,10 @@ export const FORAGE = {
   marsh: { id: 'glowreed', name: 'Glowreed Stalk', patch: 'Glowreed Stand', color: '#7fd8ff', credits: 9, xp: 18, respawnMs: 45000 },
   gloam: { id: 'gloamspore', name: 'Gloamcap Spore', patch: 'Spore Cluster', color: '#c58cff', credits: 13, xp: 24, respawnMs: 50000 },
   shore: { id: 'tidebloom', name: 'Tideglass Bloom', patch: 'Tide Bloom', color: '#6fe0d8', credits: 20, xp: 36, respawnMs: 55000 },
+  prism: { id: 'prismbud', name: 'Prism Bud', patch: 'Prism Bud Cluster', color: '#ff9be6', credits: 16, xp: 30, respawnMs: 50000 },
+  thornmoor: { id: 'heatherbell', name: 'Heather Bell', patch: 'Heather Bell Patch', color: '#ff8ad8', credits: 14, xp: 26, respawnMs: 48000 },
+  bonereach: { id: 'gravebloom', name: 'Gravebloom', patch: 'Gravebloom Patch', color: '#e6dcb8', credits: 22, xp: 40, respawnMs: 55000 },
+  emberleaf: { id: 'embercap', name: 'Embercap', patch: 'Embercap Patch', color: '#ffa25c', credits: 24, xp: 44, respawnMs: 55000 },
 };
 
 // ------------------------------------------------------------------ spot placement
@@ -101,7 +125,7 @@ function scanWorldSpots() {
   const npcAvoid = NPCS.map((n) => ({ x: n.x, y: n.y }));
 
   // --- fishing: a water tile with a walkable bank next to it, same zone
-  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7 };
+  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2 };
   const fishTaken = {};
   const fishCands = [];
   for (let y = 3; y < N - 3; y++) {
@@ -126,8 +150,9 @@ function scanWorldSpots() {
   // --- forage: glowing patches on wild land
   const FORAGE_TILES = {
     forest: ['flower', 'grass'], marsh: ['flower', 'moss'], gloam: ['spore', 'mycelium'], shore: ['reef', 'shore'],
+    prism: ['quartz'], thornmoor: ['heather'], bonereach: ['bone', 'marrow'], emberleaf: ['emberleaf', 'emberfern'],
   };
-  const FORAGE_WANT = { forest: 2, marsh: 2, gloam: 3, shore: 3 };
+  const FORAGE_WANT = { forest: 2, marsh: 2, gloam: 3, shore: 3, prism: 2, thornmoor: 2, bonereach: 2, emberleaf: 2 };
   for (const zone of Object.keys(FORAGE_WANT)) {
     const def = FORAGE[zone];
     const cands = [];
@@ -142,15 +167,16 @@ function scanWorldSpots() {
         cands.push({ x: wx, y: wy, h: hash2(x, y, 511) });
       }
     }
-    const avoid = [...npcAvoid, ...fishTaken[zone].map((p) => ({ x: p.x, y: p.y }))];
+    const avoid = [...npcAvoid, ...(fishTaken[zone] || []).map((p) => ({ x: p.x, y: p.y }))];
     for (const p of pickSpots(cands, FORAGE_WANT[zone], 4.5, avoid)) {
       spots.push({ id: 'forage_' + spots.length, kind: 'forage', x: p.x, y: p.y, zone, def, color: def.color, label: def.patch });
     }
   }
 
   // --- tide chests: one hidden chest in every wild zone
-  const LAND = ['grass', 'moss', 'flower', 'ash', 'void', 'snow', 'ice', 'sand', 'mycelium', 'spore', 'shore', 'reef'];
-  for (const zone of ['forest', 'marsh', 'foundry', 'chasm', 'frost', 'solstice', 'gloam', 'shore']) {
+  const LAND = ['grass', 'moss', 'flower', 'ash', 'void', 'snow', 'ice', 'sand', 'mycelium', 'spore', 'shore', 'reef',
+    'emberleaf', 'emberfern', 'quartz', 'heather', 'peat', 'bone', 'marrow'];
+  for (const zone of ['forest', 'marsh', 'foundry', 'chasm', 'frost', 'solstice', 'gloam', 'shore', 'prism', 'thornmoor', 'bonereach', 'emberleaf']) {
     const cands = [];
     for (let y = 3; y < N - 3; y++) {
       for (let x = 3; x < N - 3; x++) {

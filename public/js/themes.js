@@ -69,6 +69,34 @@ export const THEMES = {
     arp: [4, 6, 7, 6, 9, 7, 6, 4, 2, 4, 6, 7, 6, 4, 2, null],
     kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
   },
+  prism: {
+    name: 'Prism Basin', bpm: 100, root: 56, scale: 'lydian', arpKind: 'bell', drums: true,
+    chords: [[0, 2, 4, 6], [4, 6, 8, 10], [5, 7, 9, 11], [3, 5, 7, 9]],
+    bass: [0, null, null, 4, null, null, 2, null, 0, null, null, 4, null, 2, null, null],
+    arp: [7, 9, 4, 7, 6, 9, 4, 6, 5, 7, 2, 5, 4, 6, 7, 11],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+  },
+  thornmoor: {
+    name: 'Thornmoor', bpm: 86, root: 49, scale: 'dorian', arpKind: 'pluck', drums: true,
+    chords: [[0, 2, 4, 6], [5, 7, 9, 11], [3, 5, 7, 9], [4, 6, 8, 10]],
+    bass: [0, null, null, null, 2, null, null, null, 0, null, null, null, 4, null, 2, null],
+    arp: [0, 4, 2, 4, 5, 4, 2, null, 4, 5, 7, 5, 4, 2, 4, null],
+    kick: 'x.......x.x.....', snare: '....x.......x...', hat: '..x...x...x...x.',
+  },
+  bonereach: {
+    name: 'The Bonereach', bpm: 74, root: 40, scale: 'phrygian', arpKind: 'bell', drums: true,
+    chords: [[0, 2, 4, 6], [1, 3, 5, 7], [0, 2, 4, 6], [5, 7, 9, 11]],
+    bass: [0, null, null, null, null, null, 0, null, null, null, 2, null, null, null, 0, null],
+    arp: [null, 4, null, 6, 7, null, 4, null, null, 6, null, 5, 4, null, 2, null],
+    kick: 'x.......x.......', snare: '............x...', hat: '..x...x...x...x.',
+  },
+  emberleaf: {
+    name: 'Emberleaf Wilds', bpm: 98, root: 54, scale: 'mixolydian', arpKind: 'pluck', drums: true,
+    chords: [[0, 2, 4, 6], [3, 5, 7, 9], [6, 8, 10, 12], [4, 6, 8, 10]],
+    bass: [0, null, null, null, 4, null, null, null, 0, null, 2, null, 4, null, null, 5],
+    arp: [4, 6, 4, 2, 5, 4, 2, 4, 7, 6, 4, 5, 6, 4, 2, null],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+  },
 };
 
 // Scale table (semitones above the root).

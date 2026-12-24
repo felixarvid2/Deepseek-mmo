@@ -9,6 +9,7 @@ export const MONSTER_ANCHORS = {
   frost_wolf: 81.3, aurora_wisp: 85.0, glacier_golem: 85.7, dune_stalker: 83.5, mirage_djinn: 85.0, obsidian_colossus: 85.5,
   sporeling: 80.5, gloom_moth: 84.5, cap_brute: 82.0, tide_crab: 82.0, reef_serpent: 82.5, brine_wraith: 83.0,
   bog_lurker: 80.0, ash_revenant: 81.0, tide_oracle: 78.0,
+  shardling: 80.5, briarling: 85.0, bone_hound: 78.5, emberfox: 80.5,
 };
 const MONSTER_VIS = {
   mossbot: 54, glitch_slime: 40, crystal_wisp: 56, thorn_drone: 50, rune_hound: 48, thicket_golem: 70,
@@ -16,14 +17,17 @@ const MONSTER_VIS = {
   frost_wolf: 54, aurora_wisp: 60, glacier_golem: 68, dune_stalker: 60, mirage_djinn: 64, obsidian_colossus: 74,
   sporeling: 54, gloom_moth: 62, cap_brute: 66, tide_crab: 50, reef_serpent: 62, brine_wraith: 66,
   bog_lurker: 56, ash_revenant: 58, tide_oracle: 60,
+  shardling: 54, briarling: 58, bone_hound: 58, emberfox: 60,
 };
 const PROP_KEYS = ['spire', 'portal', 'tree', 'tree_glow', 'crystal', 'crystal_dark', 'lamp', 'pillar', 'wreck', 'vent', 'runestone', 'waystone', 'banner',
-  'ice_spire', 'frost_pine', 'sun_obelisk', 'mushroom', 'coral'];
+  'ice_spire', 'frost_pine', 'sun_obelisk', 'mushroom', 'coral', 'autumn_tree', 'prism', 'ribcage', 'briar'];
 const MINI_COLORS = {
   grass: '#2b6650', moss: '#205245', flower: '#3a6e66', path: '#73809e', plaza: '#4c6492', deck: '#45557d',
   water: '#2973b1', ash: '#3a3246', lava: '#c7552f', void: '#352b68', rune: '#bb9148', stone: '#6a7697',
   snow: '#c3d6f2', ice: '#8fc4ea', glacier: '#5b8fd0', sand: '#d8b472', sandstone: '#b58a55', obsidian: '#332a45',
   mycelium: '#3b2d73', spore: '#2f7f86', shore: '#a9cfe4', reef: '#2f9fa8',
+  emberleaf: '#b8622e', emberfern: '#a8893a', quartz: '#c9a0d6', geode: '#3a2d6e',
+  bone: '#d8d2bc', marrow: '#8f7256', heather: '#7f4c9e', peat: '#3d2f30',
 };
 const CAST_TTL = {
   slash: 300, twin: 380, cuts: 560, cleave: 440, bolt: 320, arrow: 300, volley: 760, rain: 860,
@@ -175,6 +179,68 @@ export class Renderer {
         } else if (name === 'reef') {
           if (r3 < 0.42) { c.strokeStyle = 'rgba(220,255,255,0.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 6, py); c.quadraticCurveTo(px, py - 3, px + 6, py); c.stroke(); }
           else if (r3 > 0.9) { c.fillStyle = r1 < 0.5 ? 'rgba(255,170,225,0.6)' : 'rgba(255,235,170,0.6)'; c.fillRect(px - 1.5, py - 1.5, 3, 3); }
+        } else if (name === 'emberleaf') {
+          // fallen maple leaves: a warm diamond with a midrib and a dark seat
+          if (r3 < 0.5) {
+            const col = ['#ffb347', '#ff7a3c', '#e8474f', '#ffd76a'][Math.floor(r1 * 4) % 4];
+            c.fillStyle = 'rgba(60,20,8,0.35)'; c.beginPath(); c.moveTo(px - 2.2, py + 1.6); c.lineTo(px + 0.4, py - 0.8); c.lineTo(px + 2.8, py + 1.2); c.closePath(); c.fill();
+            c.fillStyle = col; c.beginPath(); c.moveTo(px - 2.6, py); c.lineTo(px, py - 2.2); c.lineTo(px + 2.6, py); c.lineTo(px, py + 2.2); c.closePath(); c.fill();
+            c.strokeStyle = 'rgba(255,230,160,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py - 2); c.lineTo(px, py + 2); c.stroke();
+          } else if (r3 > 0.93) { c.fillStyle = 'rgba(255,200,110,0.8)'; c.fillRect(px - 1, py - 1, 2, 2); }
+        } else if (name === 'emberfern') {
+          if (r3 < 0.6) {
+            c.strokeStyle = 'rgba(110,64,18,0.55)'; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(px, py + 3); c.lineTo(px - 2.4, py - 2); c.moveTo(px, py + 3); c.lineTo(px + 0.4, py - 3.6); c.moveTo(px, py + 3); c.lineTo(px + 2.6, py - 1.4); c.stroke();
+            c.fillStyle = 'rgba(255,220,130,0.85)'; c.fillRect(px + 0.2, py - 4.2, 1.5, 1.5);
+            c.fillStyle = 'rgba(255,160,80,0.7)'; c.fillRect(px - 3.2, py - 2.6, 1.4, 1.4);
+          }
+        } else if (name === 'quartz') {
+          if (r3 < 0.4) {
+            // four-point star glint
+            const tw = 2.6 + r1 * 3;
+            c.strokeStyle = r2 < 0.5 ? 'rgba(255,255,255,0.85)' : 'rgba(255,170,240,0.8)'; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(px - tw, py); c.lineTo(px + tw, py); c.moveTo(px, py - tw); c.lineTo(px, py + tw); c.stroke();
+            c.fillStyle = '#ffffff'; c.fillRect(px - 0.9, py - 0.9, 1.9, 1.9);
+          } else if (r3 > 0.82) {
+            c.strokeStyle = 'rgba(150,235,255,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 4.5, py + 1.5); c.lineTo(px, py - 2); c.lineTo(px + 4.5, py); c.stroke();
+          }
+        } else if (name === 'geode') {
+          if (r3 < 0.6) {
+            c.strokeStyle = 'rgba(255,160,240,0.6)'; c.lineWidth = 1.1;
+            c.beginPath(); c.moveTo(px - 4, py - 2); c.lineTo(px + 2, py + 2); c.moveTo(px - 1, py - 3); c.lineTo(px + 4, py); c.stroke();
+            c.fillStyle = 'rgba(150,240,255,0.7)'; c.fillRect(px + 1, py - 2.4, 1.7, 1.7);
+          }
+        } else if (name === 'bone') {
+          if (r3 < 0.3) {
+            c.fillStyle = 'rgba(255,250,235,0.9)'; c.fillRect(px - 1.5, py - 1.5, 3, 2.4);
+            c.fillStyle = 'rgba(110,85,55,0.4)'; c.fillRect(px - 1.5, py + 0.9, 3, 1);
+          } else if (r3 > 0.86) {
+            // a little sun-bleached bone
+            c.fillStyle = 'rgba(255,248,225,0.92)'; c.fillRect(px - 4, py - 0.8, 8, 2); c.fillRect(px - 5, py - 2, 2, 2); c.fillRect(px - 5, py + 0.4, 2, 2); c.fillRect(px + 3, py - 2, 2, 2); c.fillRect(px + 3, py + 0.4, 2, 2);
+            c.fillStyle = 'rgba(105,80,50,0.38)'; c.fillRect(px - 4, py + 1.2, 8, 1);
+          }
+        } else if (name === 'marrow') {
+          if (r3 < 0.4) {
+            c.strokeStyle = 'rgba(255,120,150,0.6)'; c.lineWidth = 1.1;
+            c.beginPath(); c.moveTo(px - 6, py + 1); c.lineTo(px - 2, py - 1); c.lineTo(px + 2, py + 1); c.lineTo(px + 6, py - 1); c.stroke();
+          } else if (r3 > 0.9) { c.fillStyle = 'rgba(255,242,214,0.85)'; c.fillRect(px - 1.2, py - 1.2, 2.4, 2.4); }
+        } else if (name === 'heather') {
+          if (r3 < 0.62) {
+            // heather sprig with a pink bell bloom
+            c.strokeStyle = 'rgba(24,62,38,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py + 3); c.lineTo(px, py - 3); c.stroke();
+            c.fillStyle = r1 < 0.5 ? 'rgba(255,150,230,0.95)' : 'rgba(230,140,255,0.95)'; c.fillRect(px - 1.6, py - 4.2, 3.2, 2.4);
+            c.fillStyle = 'rgba(255,235,255,0.85)'; c.fillRect(px - 0.6, py - 3.4, 1.2, 1.2);
+            c.fillStyle = 'rgba(255,140,215,0.8)'; c.fillRect(px - 3.2, py - 1.6, 1.6, 1.6); c.fillRect(px + 1.6, py - 0.6, 1.6, 1.6);
+          } else if (r3 > 0.93) { c.fillStyle = 'rgba(255,220,250,0.75)'; c.fillRect(px - 1.5, py - 1.5, 3, 3); }
+        } else if (name === 'peat') {
+          if (r3 < 0.36) {
+            // wet sheen on the dark bog earth
+            c.strokeStyle = 'rgba(160,220,255,0.24)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 6, py + 1); c.quadraticCurveTo(px, py - 2, px + 6, py + 0.5); c.stroke();
+            c.fillStyle = 'rgba(255,255,255,0.24)'; c.fillRect(px - 2, py - 1.6, 3, 1.2);
+          } else if (r3 > 0.7) {
+            c.fillStyle = 'rgba(110,200,120,0.6)'; c.fillRect(px - 1, py - 3, 1.5, 3); c.fillRect(px + 1.6, py - 2, 1.5, 2);
+            c.fillStyle = 'rgba(180,255,190,0.55)'; c.fillRect(px - 1, py - 4, 1.4, 1.4);
+          }
         } else if (name === 'water' || name === 'lava') {
           const isW = name === 'water';
           const landNeighbor = (di, dj) => { const nx = i + di, ny = j + dj; if (nx < 0 || ny < 0 || nx >= N || ny >= N) return false; return G.TILE_ORDER[G.MAP.tiles[ny * N + nx]] !== name; };
@@ -185,6 +251,41 @@ export class Renderer {
         }
       }
     }
+    this.shadeTileEdges(c);
+  }
+
+  // Soft bevel where two different kinds of ground meet: a shadow lip on the upper tile and a thin
+  // highlight above it, so roads, water, snow and crystal read as stepped terrain.
+  shadeTileEdges(c) {
+    const N = this.N;
+    const FAMILY = {
+      grass: 'grass', moss: 'grass', flower: 'grass', emberleaf: 'ember', emberfern: 'ember',
+      heather: 'moor', peat: 'moor', bone: 'bonefield', marrow: 'bonefield', quartz: 'crystal', geode: 'crystal',
+      snow: 'frost', ice: 'frost', glacier: 'frost', sand: 'dune', sandstone: 'dune', obsidian: 'dune',
+      stone: 'paved', plaza: 'paved', deck: 'paved', path: 'paved', rune: 'paved',
+      mycelium: 'fungal', spore: 'fungal', reef: 'tide', shore: 'tide', water: 'water', lava: 'lava', ash: 'ash', void: 'void',
+    };
+    const T = G.MAP.tiles;
+    c.save(); c.lineCap = 'round';
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const a = G.TILE_ORDER[T[j * N + i]];
+      const gx = (i - j) * 32 + N * 32 - 32, gy = (i + j) * 16;
+      const right = [gx + 64, gy + 16], bottom = [gx + 32, gy + 32], left = [gx, gy + 16];
+      const edge = (di, dj) => {
+        const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= N || nj >= N) return;
+        const b = G.TILE_ORDER[T[nj * N + ni]];
+        if (b === a || FAMILY[a] === FAMILY[b]) return;
+        const p = di ? right : left;
+        // shadow lip hugging the shared edge inside this tile
+        c.strokeStyle = 'rgba(4,8,20,0.30)'; c.lineWidth = 2.2;
+        c.beginPath(); c.moveTo(p[0], p[1] + 0.6); c.lineTo(bottom[0], bottom[1] + 0.6); c.stroke();
+        // raised rim catching the light from the upper left
+        c.strokeStyle = 'rgba(255,255,255,0.10)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(p[0] + (di ? -1.6 : 1.6), p[1] - 1.2); c.lineTo(bottom[0], bottom[1] - 1.4); c.stroke();
+      };
+      edge(1, 0); edge(0, 1);
+    }
+    c.restore();
   }
 
   buildMinimapBase() {
@@ -224,7 +325,9 @@ export class Renderer {
         const k = j * N + i; const name = G.TILE_ORDER[G.MAP.tiles[k]];
         if (name === 'lava' || name === 'rune' || (name === 'water' && G.hash2(i, j, 19) < 0.085)
           || ((name === 'ice' || name === 'glacier') && G.hash2(i, j, 23) < 0.09)
-          || (name === 'spore' && G.hash2(i, j, 27) < 0.1) || (name === 'reef' && G.hash2(i, j, 29) < 0.07)) {
+          || (name === 'spore' && G.hash2(i, j, 27) < 0.1) || (name === 'reef' && G.hash2(i, j, 29) < 0.07)
+          || (name === 'geode' && G.hash2(i, j, 31) < 0.12) || (name === 'quartz' && G.hash2(i, j, 33) < 0.07)
+          || (name === 'marrow' && G.hash2(i, j, 35) < 0.06) || (name === 'emberleaf' && G.hash2(i, j, 37) < 0.04)) {
           const g = this.groundOf(i + 0.5, j + 0.5);
           glows.push({ x: g.x, y: g.y, kind: name, phase: G.hash2(i, j, 7) * 6.28 });
         }
@@ -250,6 +353,7 @@ export class Renderer {
       vent: ['#ff8a4a', 2.1, 0.34], sun_obelisk: ['#ffcf7a', 2.5, 0.66], tree_glow: ['#7dffc4', 1.9, 0.55], ice_spire: ['#a9e4ff', 1.9, 0.5],
       crystal: ['#8fd8ff', 1.5, 0.3], crystal_dark: ['#b58cff', 1.5, 0.32], runestone: ['#c8a6ff', 1.6, 0.32], frost_pine: ['#9fd8ff', 1.2, 0.3],
       mushroom: ['#c58cff', 2.7, 0.66], coral: ['#ff9bd9', 2.0, 0.44],
+      autumn_tree: ['#ffb35c', 2.4, 0.55], prism: ['#ff9be6', 2.6, 0.68], ribcage: ['#b8a6ff', 2.4, 0.6], briar: ['#ff7fd0', 2.0, 0.46],
     };
     this.lights = G.MAP.props.filter((p) => LIGHT_DEF[p.key]).map((p) => {
       const g = this.groundOf(p.x, p.y); const d = LIGHT_DEF[p.key];
@@ -277,7 +381,13 @@ export class Renderer {
     const gloamMotes = [], spray = [];
     for (let i = 0; i < 52; i++) gloamMotes.push({ nx: r(), ny: r(), vy: -(5 + r() * 14), vx: (r() - 0.5) * 12, amp: 8 + r() * 16, ph: r() * 6.28, sp: 0.6 + r() * 1.5, s: 1.2 + r() * 2.2, a: 0.3 + r() * 0.5, c: r() < 0.4 ? '#d8b4ff' : r() < 0.75 ? '#8ff5e8' : '#ff9be6' });
     for (let i = 0; i < 44; i++) spray.push({ nx: r(), ny: r(), vy: 6 + r() * 16, vx: 8 + (r() - 0.5) * 18, amp: 5 + r() * 12, ph: r() * 6.28, s: 1.0 + r() * 2.0, a: 0.28 + r() * 0.42, c: r() < 0.5 ? '#eafcff' : '#9fe8ff' });
-    return { flakes, dust, pollen, embers, spores, wisps, mist, dustVoid, heat, gloamMotes, spray };
+    const leaves = [], glints = [], bonedust = [], petals = [], fireflies = [];
+    for (let i = 0; i < 46; i++) leaves.push({ nx: r(), ny: r(), vy: 22 + r() * 38, vx: (r() - 0.5) * 30, sw: 0.5 + r() * 1.0, ph: r() * 6.28, amp: 10 + r() * 22, s: 2.0 + r() * 2.6, a: 0.5 + r() * 0.45, c: r() < 0.34 ? '#ffcf6a' : r() < 0.62 ? '#ff9a3c' : r() < 0.84 ? '#e8474f' : '#ff7a3c', spin: 1.2 + r() * 2.4 });
+    for (let i = 0; i < 40; i++) glints.push({ nx: r(), ny: r(), vy: -(3 + r() * 10), vx: (r() - 0.5) * 12, amp: 8 + r() * 16, ph: r() * 6.28, sp: 0.7 + r() * 2.0, s: 1.4 + r() * 2.4, a: 0.4 + r() * 0.5, c: r() < 0.3 ? '#ffffff' : r() < 0.5 ? '#ff9be6' : r() < 0.7 ? '#8fe6ff' : r() < 0.85 ? '#ffe08a' : '#c9a0ff', big: r() < 0.25 });
+    for (let i = 0; i < 38; i++) bonedust.push({ nx: r(), ny: r(), vy: -(4 + r() * 10), vx: (r() - 0.5) * 14, amp: 6 + r() * 12, ph: r() * 6.28, sp: 0.4 + r() * 1.2, s: 1.2 + r() * 2.0, a: 0.3 + r() * 0.45, c: r() < 0.5 ? '#f2ead0' : r() < 0.8 ? '#cdb8ff' : '#b48cff', big: r() < 0.22 });
+    for (let i = 0; i < 34; i++) petals.push({ nx: r(), ny: r(), vy: 10 + r() * 22, vx: 8 + (r() - 0.5) * 20, sw: 0.6 + r() * 1.0, ph: r() * 6.28, amp: 6 + r() * 14, s: 1.6 + r() * 2.2, a: 0.45 + r() * 0.45, c: r() < 0.45 ? '#ff8ad8' : r() < 0.75 ? '#e6a8ff' : '#ffe0f2' });
+    for (let i = 0; i < 18; i++) fireflies.push({ nx: r(), ny: r(), vy: -(3 + r() * 8), vx: (r() - 0.5) * 14, amp: 10 + r() * 16, ph: r() * 6.28, sp: 0.5 + r() * 1.3, s: 1.6 + r() * 1.6, a: 0.5 + r() * 0.4, c: r() < 0.4 ? '#ffe6a0' : r() < 0.7 ? '#ffb0ec' : '#d8ffb0' });
+    return { flakes, dust, pollen, embers, spores, wisps, mist, dustVoid, heat, gloamMotes, spray, leaves, glints, bonedust, petals, fireflies };
   }
 
   buildStars() {
@@ -500,6 +610,7 @@ export class Renderer {
     ctx.save(); ctx.fillStyle = 'rgba(4,6,16,0.35)';
     ctx.restore();
 
+    this.drawCloudShadows(ctx, t);
     this.drawTileGlows(ctx, t, offX, offY);
     this.drawMotes(ctx, t, offX, offY);
     this.drawGroundDecals(ctx, state, t);
@@ -569,6 +680,25 @@ export class Renderer {
     return sx > -margin && sx < this.W + margin && sy > -margin && sy < this.H + margin;
   }
 
+  // Slow drifting cloud shadows: soft patches of shade that pass over the bright outdoor biomes.
+  drawCloudShadows(ctx, t) {
+    const W = this.W, H = this.H;
+    const c = this.screenToWorld(W / 2, H / 2);
+    const zid = G.zoneAt(c.x, c.y);
+    if (zid === 'hub' || zid === 'chasm' || zid === 'gloam' || zid === 'thornmoor') return;
+    const strength = zid === 'foundry' ? 0.07 : zid === 'frost' ? 0.055 : 0.11;
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const px = ((t * (13 + i * 5) + i * 317) % (W + 560)) - 280;
+      const py = ((i * 173 + Math.sin(t * 0.07 + i) * 40) % H + H) % H;
+      const rx = 190 + i * 45, ry = rx * 0.42;
+      const gr = ctx.createRadialGradient(px, py, rx * 0.2, px, py, rx);
+      gr.addColorStop(0, `rgba(6,10,26,${strength})`); gr.addColorStop(0.7, `rgba(6,10,26,${strength * 0.6})`); gr.addColorStop(1, 'rgba(6,10,26,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, 6.29); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   drawTileGlows(ctx, t, offX, offY) {
     const z = this.zoom;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -590,6 +720,26 @@ export class Renderer {
         const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 30 * z);
         gr.addColorStop(0, `rgba(200,150,255,${a})`); gr.addColorStop(0.55, `rgba(120,240,230,${a * 0.55})`); gr.addColorStop(1, 'rgba(90,60,200,0)');
         ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sx, sy, 30 * z, 15 * z, 0, 0, 6.29); ctx.fill();
+      } else if (g.kind === 'geode') {
+        const a = 0.15 + 0.1 * Math.sin(t * 1.7 + g.phase);
+        const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 34 * z);
+        gr.addColorStop(0, `rgba(255,150,235,${a})`); gr.addColorStop(0.55, `rgba(140,220,255,${a * 0.55})`); gr.addColorStop(1, 'rgba(120,80,255,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sx, sy, 34 * z, 17 * z, 0, 0, 6.29); ctx.fill();
+      } else if (g.kind === 'quartz') {
+        const a = 0.6 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.6 + g.phase), 3);
+        if (a > 0.04) {
+          ctx.strokeStyle = `rgba(255,235,255,${a})`; ctx.lineWidth = 1.4; const r = 7 * z;
+          ctx.beginPath(); ctx.moveTo(sx - r, sy); ctx.lineTo(sx + r, sy); ctx.moveTo(sx, sy - r * 0.6); ctx.lineTo(sx, sy + r * 0.6); ctx.stroke();
+        }
+      } else if (g.kind === 'marrow') {
+        const a = 0.1 + 0.08 * Math.sin(t * 1.4 + g.phase);
+        const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 24 * z);
+        gr.addColorStop(0, `rgba(255,150,190,${a})`); gr.addColorStop(1, 'rgba(150,90,255,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sx, sy, 24 * z, 12 * z, 0, 0, 6.29); ctx.fill();
+      } else if (g.kind === 'emberleaf') {
+        const a = 0.09 + 0.07 * Math.sin(t * 2.6 + g.phase);
+        ctx.fillStyle = `rgba(255,150,70,${a})`;
+        ctx.beginPath(); ctx.ellipse(sx, sy, 22 * z, 11 * z, 0, 0, 6.29); ctx.fill();
       } else {
         const a = 0.16 + 0.14 * Math.sin(t * 2.4 + g.phase);
         ctx.fillStyle = `rgba(140,225,255,${a})`;
@@ -767,6 +917,103 @@ export class Renderer {
         ctx.globalAlpha = p.a * (0.45 + 0.55 * Math.sin(t * 1.4 + p.ph));
         ctx.fillStyle = p.c; const s = p.s; ctx.fillRect(x, y, s, s);
         ctx.globalAlpha *= 0.35; ctx.fillRect(x - s, y + s * 0.3, s * 3, s * 0.5);
+      }
+    } else if (zid === 'emberleaf') {
+      // golden hour light and slow falling leaves
+      const warm = ctx.createRadialGradient(W * 0.24, H * 0.1, 30, W * 0.24, H * 0.1, Math.max(W, H) * 0.95);
+      warm.addColorStop(0, 'rgba(255,176,96,0.20)'); warm.addColorStop(0.45, 'rgba(255,140,70,0.07)'); warm.addColorStop(1, 'rgba(120,40,20,0)');
+      ctx.fillStyle = warm; ctx.fillRect(0, 0, W, H);
+      const low = ctx.createLinearGradient(0, H, 0, H * 0.55);
+      low.addColorStop(0, 'rgba(255,110,50,0.10)'); low.addColorStop(1, 'rgba(255,110,50,0)');
+      ctx.fillStyle = low; ctx.fillRect(0, 0, W, H);
+      for (const p of w.leaves || []) {
+        const y = ((p.ny * H + t * p.vy) % (H + 30)) - 15;
+        const x = ((p.nx * W + t * p.vx + Math.sin(t * p.sw + p.ph) * p.amp) % (W + 30) + W + 30) % (W + 30) - 15;
+        const flip = 0.45 + 0.55 * Math.abs(Math.sin(t * p.spin + p.ph));
+        ctx.globalAlpha = p.a; ctx.fillStyle = p.c;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * p.spin * 0.6 + p.ph) * 0.9); ctx.fillRect(-p.s * 0.75, -p.s * 0.4 * flip, p.s * 1.5, p.s * 0.8 * flip); ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of w.spores || []) {
+        const [x, y] = drift(p, 0.8, 1);
+        const a = p.a * (0.35 + 0.65 * Math.abs(Math.sin(t * 1.3 + p.ph)));
+        ctx.globalAlpha = a; ctx.fillStyle = '#ffb65c';
+        const s = p.s * 0.8; ctx.fillRect(x, y, s, s); ctx.globalAlpha = a * 0.3; ctx.fillRect(x - s, y - s * 0.3, s * 3, s * 0.5);
+      }
+    } else if (zid === 'prism') {
+      // drifting rainbow bands and sparkling glints
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const y0 = H * (0.15 + i * 0.22) + Math.sin(t * 0.35 + i * 1.7) * 26;
+        const gr = ctx.createLinearGradient(0, y0 - 90, W, y0 + 90);
+        const ph = i * 2.1 + t * 0.12;
+        gr.addColorStop(0, 'rgba(255,155,230,0)');
+        gr.addColorStop(0.25, `rgba(255,155,230,${0.035 + 0.02 * Math.sin(t * 0.8 + ph)})`);
+        gr.addColorStop(0.5, `rgba(140,230,255,${0.04 + 0.02 * Math.cos(t * 0.7 + ph)})`);
+        gr.addColorStop(0.75, `rgba(255,224,138,${0.035 + 0.02 * Math.sin(t * 0.9 + ph)})`);
+        gr.addColorStop(1, 'rgba(200,160,255,0)');
+        ctx.fillStyle = gr; ctx.fillRect(0, y0 - 90, W, 180);
+      }
+      for (const p of w.glints || []) {
+        const y = (((p.ny * H + t * p.vy) % (H + 24)) + H + 24) % (H + 24) - 12;
+        const x = ((p.nx * W + t * p.vx + Math.sin(t * 0.7 + p.ph) * p.amp) % (W + 20) + W + 20) % (W + 20) - 10;
+        const a = p.a * Math.pow(0.5 + 0.5 * Math.sin(t * p.sp * 2.2 + p.ph), 2);
+        if (a < 0.03) continue;
+        if (p.big) {
+          const R = 7 + p.s * 3; const gr = ctx.createRadialGradient(x, y, 0, x, y, R);
+          gr.addColorStop(0, rgba(p.c, 0.55 * a)); gr.addColorStop(1, rgba(p.c, 0)); ctx.globalAlpha = 1; ctx.fillStyle = gr;
+          ctx.beginPath(); ctx.arc(x, y, R, 0, 6.29); ctx.fill();
+          ctx.globalAlpha = a; ctx.strokeStyle = p.c; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(x - p.s * 2.4, y); ctx.lineTo(x + p.s * 2.4, y); ctx.moveTo(x, y - p.s * 2.4); ctx.lineTo(x, y + p.s * 2.4); ctx.stroke();
+        }
+        ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(x - p.s / 2, y - p.s / 2, p.s, p.s);
+      }
+    } else if (zid === 'bonereach') {
+      // cold moonlit pallor with rising grave dust
+      const pale = ctx.createLinearGradient(0, 0, 0, H);
+      pale.addColorStop(0, 'rgba(190,200,255,0.07)'); pale.addColorStop(0.6, 'rgba(150,150,220,0.02)'); pale.addColorStop(1, 'rgba(110,90,190,0.12)');
+      ctx.fillStyle = pale; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of w.bonedust || []) {
+        const y = (((p.ny * H + t * p.vy) % (H + 24)) + H + 24) % (H + 24) - 12;
+        const x = ((p.nx * W + Math.sin(t * 0.5 + p.ph) * p.amp + t * p.vx) % (W + 20) + W + 20) % (W + 20) - 10;
+        const a = p.a * (0.4 + 0.6 * Math.abs(Math.sin(t * p.sp + p.ph)));
+        if (p.big) {
+          const R = 12 + p.s * 2; const gr = ctx.createRadialGradient(x, y, 0, x, y, R);
+          gr.addColorStop(0, rgba(p.c, 0.42 * a)); gr.addColorStop(1, rgba(p.c, 0)); ctx.globalAlpha = 1; ctx.fillStyle = gr;
+          ctx.beginPath(); ctx.arc(x, y, R, 0, 6.29); ctx.fill();
+        }
+        ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(x, y, p.s, p.s);
+        ctx.globalAlpha = a * 0.3; ctx.fillRect(x - p.s, y + p.s * 0.2, p.s * 3, p.s * 0.5);
+      }
+    } else if (zid === 'thornmoor') {
+      // violet dusk, drifting petals and wandering fireflies
+      const dusk = ctx.createRadialGradient(W * 0.5, H * 0.5, 60, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      dusk.addColorStop(0, 'rgba(210,120,230,0.05)'); dusk.addColorStop(1, 'rgba(50,14,80,0.2)');
+      ctx.fillStyle = dusk; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+      for (const m of w.mist || []) {
+        const x = (((m.nx * W + t * m.vx * 0.6) % (W + 300)) + W + 300) % (W + 300) - 150;
+        const y = m.ny * H + Math.sin(t * 0.3 + m.ph) * 14;
+        const gr = ctx.createLinearGradient(x - 150, y, x + 150, y);
+        gr.addColorStop(0, 'rgba(215,150,235,0)'); gr.addColorStop(0.5, `rgba(215,150,235,${m.a * 0.9})`); gr.addColorStop(1, 'rgba(215,150,235,0)');
+        ctx.fillStyle = gr; ctx.fillRect(x - 150, y, 300, m.h);
+      }
+      for (const p of w.petals || []) {
+        const y = ((p.ny * H + t * p.vy) % (H + 24)) - 12;
+        const x = ((p.nx * W + t * p.vx + Math.sin(t * p.sw + p.ph) * p.amp) % (W + 24) + W + 24) % (W + 24) - 12;
+        ctx.globalAlpha = p.a * (0.6 + 0.4 * Math.sin(t * 1.1 + p.ph)); ctx.fillStyle = p.c;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.9 + p.ph); ctx.fillRect(-p.s, -p.s * 0.45, p.s * 2, p.s * 0.9); ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of w.fireflies || []) {
+        const y = (((p.ny * H + t * p.vy) % (H + 24)) + H + 24) % (H + 24) - 12;
+        const x = ((p.nx * W + Math.sin(t * 0.45 + p.ph) * p.amp + t * p.vx) % (W + 20) + W + 20) % (W + 20) - 10;
+        const a = p.a * (0.25 + 0.75 * Math.pow(Math.abs(Math.sin(t * p.sp + p.ph)), 2));
+        const R = 5 + p.s * 2.6; const gr = ctx.createRadialGradient(x, y, 0, x, y, R);
+        gr.addColorStop(0, rgba(p.c, 0.55 * a)); gr.addColorStop(1, rgba(p.c, 0)); ctx.globalAlpha = 1; ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(x, y, R, 0, 6.29); ctx.fill();
+        ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(x - p.s / 2, y - p.s / 2, p.s, p.s);
       }
     }
     ctx.restore();
@@ -990,6 +1237,15 @@ export class Renderer {
         ctx.globalAlpha = 0.25; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2, 32 * z + 2 * Math.sin(t * 2), 13.5 * z + Math.sin(t * 2), 0, 0, 6.29); ctx.stroke();
         ctx.restore();
+        const zid = G.zoneAt(p.rx, p.ry);
+        if (zid === 'chasm' || zid === 'gloam' || zid === 'bonereach') {
+          // a soft light around the hero so the dark biomes stay readable
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const R = 150 * z; const gr = ctx.createRadialGradient(sp.x, sp.y, 6 * z, sp.x, sp.y, R);
+          const tint = zid === 'bonereach' ? '190,205,255' : zid === 'gloam' ? '200,160,255' : '170,140,255';
+          gr.addColorStop(0, `rgba(${tint},0.15)`); gr.addColorStop(0.5, `rgba(${tint},0.06)`); gr.addColorStop(1, `rgba(${tint},0)`);
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sp.x, sp.y - 6 * z, R, R * 0.6, 0, 0, 6.29); ctx.fill(); ctx.restore();
+        }
       }
     }
     // target + hover rings
