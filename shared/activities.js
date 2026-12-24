@@ -193,6 +193,10 @@ export const DIG = { label: 'Relic Mound', color: '#ffd38a', respawnMs: 150000, 
 
 // ------------------------------------------------------------------ spot placement
 const ROAD_MARGIN = 2;
+// Relic Mounds and shrines must not sit on, or beside, a decorative prop (trees, crystals...).
+// Lamps are tall and thin, so they need a wider ring.
+const PROP_CLEAR = 1.6;
+const LAMP_CLEAR = 3.0;
 function onRoad(x, y) {
   if (Math.abs(x - 45) <= ROAD_MARGIN || Math.abs(y - 45) <= ROAD_MARGIN) return true;
   if (Math.abs(x - 82) <= ROAD_MARGIN) return true;
@@ -311,7 +315,8 @@ function scanWorldSpots(reserved = []) {
         if (!isWalkable(wx, wy, 0.46)) continue;
         if (zone === 'chasm' && Math.hypot(wx - (WORLD.bossHome.x + 0.5), wy - (WORLD.bossHome.y + 0.5)) < 6.5) continue;
         if (avoid.some((p) => Math.hypot(p.x - wx, p.y - wy) < 3.0)) continue;
-        if (reserved.some((p) => Math.hypot(p.x - wx, p.y - wy) < 5.5)) continue;
+        if (reserved.some((p) => Math.hypot(p.x - wx, p.y - wy) < 5.0)) continue;
+        if (MAP.props.some((p) => Math.hypot(p.x - wx, p.y - wy) < (p.key === 'lamp' ? LAMP_CLEAR : PROP_CLEAR))) continue;
         cands.push({ x: wx, y: wy });
       }
     }
@@ -319,16 +324,34 @@ function scanWorldSpots(reserved = []) {
   };
   for (const zone of WILD) {
     const avoid = [...npcAvoid, ...spots.filter((s) => s.zone === zone).map((p) => ({ x: p.x, y: p.y }))];
-    const digCands = zoneLand(zone, avoid).map((c) => ({ ...c, h: hash2(Math.floor(c.x), Math.floor(c.y), 531) }));
-    const digs = pickSpots(digCands, 1, 5, avoid);
+    const zc = (ZONE_BY_ID[zone] && ZONE_BY_ID[zone].center) || [WORLD.hub.x, WORLD.hub.y];
+    const base = zoneLand(zone, avoid);
+    // The mound and the shrine are picked as a pair. The mound takes the first free tile in hash order
+    // that still leaves clear land for the shrine, so a crowded zone never loses its shrine.
+    const digCands = base.map((c) => ({ ...c, h: hash2(Math.floor(c.x), Math.floor(c.y), 531) })).sort((a, b) => a.h - b.h);
+    // shrine: the land tile nearest the zone centre (with a little hash noise so it is not always the exact middle)
+    const shrineFor = (d, gap) => base
+      .filter((c) => !d || Math.hypot(c.x - d.x, c.y - d.y) >= (gap || 3.0))
+      .map((c) => ({ ...c, h: Math.hypot(c.x - zc[0], c.y - zc[1]) * 0.4 + hash2(Math.floor(c.x), Math.floor(c.y), 541) * 3 }))
+      .sort((a, b) => a.h - b.h);
+    const pickPair = (gap) => {
+      for (const d of digCands) {
+        const s = shrineFor(d, gap)[0];
+        if (s) return { d, s };
+      }
+      return null;
+    };
+    // 3 tiles apart where the zone has room; a crowded zone (Prism Basin) uses 2.5.
+    const pair = pickPair(3.0) || pickPair(2.5);
+    let digs = [], shrines = [];
+    if (pair) { digs = [pair.d]; shrines = [pair.s]; }
+    else {
+      digs = pickSpots(digCands, 1, 5, avoid);
+      shrines = pickSpots(shrineFor(digs[0]), 1, 5, [...avoid, ...digs]);
+    }
     for (const p of digs) {
       spots.push({ id: 'dig_' + spots.length, kind: 'dig', x: p.x, y: p.y, zone, color: DIG.color, label: DIG.label, def: { ...DIG } });
     }
-    // shrine: the land tile nearest the zone centre (with a little hash noise so it is not always the exact middle)
-    const zc = (ZONE_BY_ID[zone] && ZONE_BY_ID[zone].center) || [WORLD.hub.x, WORLD.hub.y];
-    const avoid2 = [...avoid, ...digs.map((p) => ({ x: p.x, y: p.y }))];
-    const shrineCands = zoneLand(zone, avoid2).map((c) => ({ ...c, h: Math.hypot(c.x - zc[0], c.y - zc[1]) * 0.4 + hash2(Math.floor(c.x), Math.floor(c.y), 541) * 3 }));
-    const shrines = pickSpots(shrineCands, 1, 5, avoid2);
     for (const p of shrines) {
       const def = SHRINES[zone];
       spots.push({ id: 'shrine_' + spots.length, kind: 'shrine', x: p.x, y: p.y, zone, color: def.color, label: def.name, def });
