@@ -21,7 +21,7 @@ const state = {
   ws: null, phase: 'loading', joined: false,
   reconnectAttempts: 0, reconnectTimer: null, wsHadSession: false,
   token: null,
-  me: null, players: new Map(), monsters: new Map(), boss: null, online: 1, events: [],
+  me: null, players: new Map(), monsters: new Map(), summons: new Map(), boss: null, online: 1, events: [],
   targetId: null, hoverId: null, hoverNpc: null, hoverEv: null, hoverEvKey: null, pendingSkill: null, autoAttack: false,
   pendingInteract: null, pendingNpc: null,
   keys: new Set(), lastInput: { x: 0, y: 0 }, modal: null, _modalPrev: null,
@@ -82,7 +82,7 @@ function handleMessage(m) {
       state.token = null;
       try { localStorage.removeItem('aetherfall.token'); } catch {}
       state.joined = false; state.phase = 'create'; state.me = null; state.modal = null;
-      state.players.clear(); state.monsters.clear(); state.events = []; state.targetId = null; state.pendingSkill = null; state.keys.clear();
+      state.players.clear(); state.monsters.clear(); state.summons.clear(); state.events = []; state.targetId = null; state.pendingSkill = null; state.keys.clear();
       state.pendingInteract = null; state.pendingNpc = null; state.hoverEv = null; state.hoverEvKey = null;
       renderer.setMode('attract'); renderer.camInit = false; renderer.fx = []; renderer.particles = []; renderer.floaters = [];
       if (ui) { ui.setReconnect(false); ui.resetCreateForm(); ui.showCreate(); }
@@ -120,7 +120,7 @@ function onWelcome(m) {
   state._evoSig = `${m.you.tier}|${m.you.level}|${m.you.jobLevel}|${m.you.credits}`;
   state._modalPrev = null;
   if (entering) {
-    state.players.clear(); state.monsters.clear(); state.events = [];
+    state.players.clear(); state.monsters.clear(); state.summons.clear(); state.events = [];
     renderer.fx = []; renderer.particles = []; renderer.floaters = [];
   }
   renderer.setMode('game'); renderer.camInit = false;
@@ -174,6 +174,15 @@ function onSnap(m) {
     e.n = d.n || null; e.sm = d.sm || 1; e.w = d.w || 0; e.q = d.q || 0;
   }
   for (const id of [...state.monsters.keys()]) if (!seenM.has(id)) state.monsters.delete(id);
+
+  const seenS = new Set();
+  for (const d of m.s || []) {
+    seenS.add(d.i);
+    let e = state.summons.get(d.i);
+    if (!e) { e = { rx: d.x, ry: d.y }; state.summons.set(d.i, e); }
+    e.i = d.i; e.o = d.o; e.x = d.x; e.y = d.y; e.v = d.v; e.f = d.f;
+  }
+  for (const id of [...state.summons.keys()]) if (!seenS.has(id)) state.summons.delete(id);
   state.events = Array.isArray(m.ev) ? m.ev : [];
 
   if (state.targetId && !state.monsters.has(state.targetId)) {
@@ -211,7 +220,10 @@ function onSnap(m) {
 function castParticles(e) {
   const tx = e.tx !== undefined ? e.tx : e.x, ty = e.ty !== undefined ? e.ty : e.y;
   const st = e.style;
-  if (st === 'heal' || st === 'ward' || st === 'protocol' || st === 'flask') {
+  if (st === 'summon') {
+    playFx('tornado', e.x, e.y, { scale: 0.6, ttl: 900 });
+    playFx('ring', e.x, e.y, { scale: 0.55, ttl: 900 });
+  } else if (st === 'heal' || st === 'ward' || st === 'protocol' || st === 'flask') {
     playFx('ward', tx, ty, { scale: st === 'protocol' ? 1.45 : st === 'heal' ? 1.15 : 0.95, ttl: 950 });
     if (st === 'protocol') playFx('ring', tx, ty, { scale: 0.8, ttl: 1400 });
   } else if (st === 'nova' || st === 'rain' || st === 'supernova' || st === 'singularity' || st === 'judgement' || st === 'bossSlam') {
@@ -265,6 +277,17 @@ function onFx(e) {
       if (e.boss && !e.quest) setTimeout(() => { if (state.joined) ui.toast('The Aether Leviathan falls! The rifts calm for a while.', 'levelup', 5200); }, 350);
       break;
     }
+    case 'raise': {
+      playFx('tornado', e.x, e.y, { scale: 0.5, ttl: 900 });
+      playFx('ring', e.x, e.y, { scale: 0.42, ttl: 850 });
+      renderer.burst(e.x, e.y, 16, { colors: ['#b48cff', '#e8ddff', '#ffffff'], speed: 1.5, up: 130, size: 2.8, life: 0.75, gravity: 140, spread: 0.4 });
+      audio.tone(180, 0.22, 'sawtooth', 0.1, 90); audio.tone(520, 0.16, 'triangle', 0.05, 260, 0.04);
+      break;
+    }
+    case 'vanish': {
+      renderer.burst(e.x, e.y, 12, { colors: [e.color || '#b48cff', '#ffffff', '#8d9bbd'], speed: 1.0, up: 110, size: 2.4, life: 0.7, gravity: 180, spread: 0.35 });
+      break;
+    }
     case 'float': renderer.addFloatFx(e); break;
     case 'whiteout': renderer.addWhiteoutFx(e); break;
     case 'questdone': {
@@ -305,7 +328,7 @@ function onFx(e) {
       if (state.me && e.pid === state.me.id) {
         ui.flash('rgba(255,240,200,0.6)'); ui.closeModals(); state.pendingSkill = null;
         const cls = G.CLASS_BY_ID[e.cls] || clsOfMe();
-        ui.celebrate(e.title, `${cls.tiers[e.tier - 1].title} · Tier ${['I', 'II', 'III'][e.tier - 1]}`);
+        ui.celebrate(e.title, `${cls.tiers[e.tier - 1].title} · Tier ${G.TIER_ROMAN[e.tier - 1] || e.tier}`);
       } else {
         ui.toast(`${e.name} transcended into ${e.title}!`, 'reward', 5000);
       }
@@ -419,7 +442,7 @@ function triggerSkill(n) {
   if (state.me.dead) return;
   const cls = clsOfMe(), sk = cls.skills[n - 1]; if (!sk) return;
   if (sk.unlockTier > state.me.tier - 1) {
-    toastLocal(`${sk.name} unlocks as ${cls.tiers[sk.unlockTier].name} (Tier ${['I', 'II', 'III'][sk.unlockTier]}).`, 'warn');
+    toastLocal(`${sk.name} unlocks as ${cls.tiers[sk.unlockTier].name} (Tier ${G.TIER_ROMAN[sk.unlockTier]}).`, 'warn');
     audio.uiError(); return;
   }
   const now = state.now();
@@ -782,7 +805,7 @@ function setBootProgress(p, label) {
 async function boot() {
   if (window.__aetherBooted) return;
   window.__aetherBooted = true;
-  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging nine heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
+  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging eleven heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
   try {
     await renderer.load((p, label) => setBootProgress(p * 0.9, labels[label] || (p < 0.75 ? 'Binding sprites…' : 'Raising spires and waystones…')));
   } catch (err) {

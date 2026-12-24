@@ -29,11 +29,13 @@ const CAST_TTL = {
   slash: 300, twin: 380, cuts: 560, cleave: 440, bolt: 320, arrow: 300, volley: 760, rain: 860,
   nova: 560, supernova: 860, judgement: 880, singularity: 800, barrage: 480, dash: 460, heal: 950,
   ward: 950, protocol: 1050, flask: 850, mark: 640, mhit: 250, bossBite: 320, bossSlam: 980,
+  summon: 620,
 };
 const HIT_COLORS = {
   slash: '#ffe0a0', twin: '#ffc7f2', cuts: '#ffb8ee', arrow: '#c9ffb0', volley: '#c9ffb0', bolt: '#9fe8ff',
   barrage: '#9fe8ff', rain: '#b9d6ff', volley2: '#c9ffb0', nova: '#ffd28a', singularity: '#e0a8ff',
   supernova: '#ffe9b0', judgement: '#ffe28a', mark: '#ff9be6', dash: '#9fe8ff', heal: '#8dffd2', ward: '#a5d8ff',
+  summon: '#cdb8ff',
 };
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -68,7 +70,7 @@ export class Renderer {
     this.screenPos = new Map();
     this.castColors = new Map();
     this.glows = []; this.motes = []; this.stars = []; this.weather = null; this.lights = []; this.whiteoutUntil = 0;
-    this.assets = { tiles: null, heroes: null, monsters: null, boss: null, props: new Map() };
+    this.assets = { tiles: null, heroes: null, monsters: null, boss: null, summons: null, props: new Map() };
     this.ground = document.createElement('canvas');
     this.minimapBase = document.createElement('canvas');
     this.tileIndex = Object.fromEntries(G.TILE_ORDER.map((n, i) => [n, i]));
@@ -91,7 +93,7 @@ export class Renderer {
   async load(onProgress) {
     const files = [
       ['tiles', '/assets/tiles.png'], ['heroes', '/assets/heroes.png'],
-      ['monsters', '/assets/monsters.png'], ['boss', '/assets/boss.png'],
+      ['monsters', '/assets/monsters.png'], ['boss', '/assets/boss.png'], ['summons', '/assets/summons.png'],
     ];
     let done = 0; const total = files.length + PROP_KEYS.length;
     const tick = (label) => { done++; if (onProgress) onProgress(done / total, label); };
@@ -447,6 +449,10 @@ export class Renderer {
       if (e.rx === undefined) { e.rx = e.x; e.ry = e.y; }
       e.rx = lerp(e.rx, e.x, k); e.ry = lerp(e.ry, e.y, k);
     }
+    if (state.summons) for (const e of state.summons.values()) {
+      if (e.rx === undefined) { e.rx = e.x; e.ry = e.y; }
+      e.rx = lerp(e.rx, e.x, k); e.ry = lerp(e.ry, e.y, k);
+    }
   }
 
   updateFx(dt) {
@@ -519,6 +525,10 @@ export class Renderer {
         const sp = this.worldToScreen(m.rx, m.ry);
         items.push({ d: m.rx + m.ry, kind: 'monster', m, sp });
       }
+      if (state.summons) for (const s of state.summons.values()) {
+        const sp = this.worldToScreen(s.rx, s.ry);
+        items.push({ d: s.rx + s.ry, kind: 'summon', s, sp });
+      }
       if (state.players) for (const p of state.players.values()) {
         const sp = this.worldToScreen(p.rx, p.ry);
         items.push({ d: p.rx + p.ry, kind: 'player', p, sp });
@@ -535,6 +545,7 @@ export class Renderer {
       if (it.kind === 'prop') this.drawProp(ctx, it.p, it.sp);
       else if (it.kind === 'npc') this.drawNpc(ctx, it.n, it.sp, t, state);
       else if (it.kind === 'monster') this.drawMonster(ctx, it.m, it.sp, t, state);
+      else if (it.kind === 'summon') this.drawSummon(ctx, it.s, it.sp, t, state);
       else if (it.kind === 'evprop') this.drawEventProp(ctx, it.ev, it.sp, t, state);
       else if (it.kind === 'evspirit') this.drawEventSpirit(ctx, it.ev, it.sp, t, state);
       else if (it.kind === 'spot') this.drawSpot(ctx, it.ev, it.sp, t, state);
@@ -1096,8 +1107,7 @@ export class Renderer {
   drawPlayer(ctx, p, sp, t, state) {
     const z = this.zoom, img = this.assets.heroes;
     const ci = Math.max(0, G.CLASSES.findIndex((c) => c.id === p.c));
-    const tier = clamp(p.t || 1, 1, 3);
-    const form = ci * 3 + (tier - 1);
+    const form = G.heroForm(p.c, p.t || 1);
     const moving = !!p.v;
     const frame = moving ? [1, 0, 2, 0][Math.floor(t * 7 + p.i * 0.37) % 4] : 0;
     const w = 100 * z, h = 100 * z, anchor = HERO_ANCHOR * z;
@@ -1123,6 +1133,26 @@ export class Renderer {
     if (!isLocal && p.h < p.m) this.drawHpBar(ctx, sp.x, topY - 14, Math.round(40 * z), p.h / p.m, '#ff5a76');
     if (isLocal && state.me && state.me.shield > 0) this.drawHpBar(ctx, sp.x, topY - 12, Math.round(40 * z), p.h / p.m, '#ff5a76', state.me.shield / p.m);
     this.screenPos.set('p' + p.i, { sx: sp.x, sy: sp.y, top: topY - 12, w: 28 * z, h: 84 * z, id: p.i });
+  }
+
+  drawSummon(ctx, s, sp, t, state) {
+    const z = this.zoom, img = this.assets.summons; if (!img) return;
+    const moving = !!s.v;
+    const frame = moving ? [1, 0, 2, 0][Math.floor(t * 8 + s.i * 0.53) % 4] : 0;
+    const w = 100 * z, h = 100 * z, anchor = 91.18 * z;
+    const bob = moving ? 0 : Math.sin(t * 2.4 + s.i * 1.7) * 1.1 * z;
+    this.drawShadowEllipse(ctx, sp.x, sp.y + 2 * z, 21 * z, 8 * z, 0.32);
+    // cold violet glow under the raised bones
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const a = 0.16 + 0.05 * Math.sin(t * 2.8 + s.i);
+    const gr = ctx.createRadialGradient(sp.x, sp.y, 2 * z, sp.x, sp.y, 30 * z);
+    gr.addColorStop(0, `rgba(170,120,255,${a})`); gr.addColorStop(1, 'rgba(120,70,255,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 28 * z, 12 * z, 0, 0, 6.29); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    if ((s.f || 1) < 0) { ctx.translate(sp.x, 0); ctx.scale(-1, 1); ctx.drawImage(img, frame * 100, 0, 100, 100, -w / 2, sp.y - anchor - bob, w, h); }
+    else ctx.drawImage(img, frame * 100, 0, 100, 100, sp.x - w / 2, sp.y - anchor - bob, w, h);
+    ctx.restore();
   }
 
   drawMonster(ctx, m, sp, t, state) {
@@ -1793,6 +1823,12 @@ export class Renderer {
         ctx.fillStyle = state.targetId === m.i ? '#ffffff' : (m.e ? '#ffd24a' : '#ff6b78');
         ctx.beginPath(); ctx.arc(p.x, p.y, (m.e ? 3.0 : 2.1) * k, 0, 6.29); ctx.fill();
       }
+    }
+    // raised skeletons
+    if (state.summons) for (const s of state.summons.values()) {
+      const p = P(s.x, s.y);
+      ctx.fillStyle = '#d9c8ff'; ctx.strokeStyle = 'rgba(4,6,14,0.9)'; ctx.lineWidth = 1.2 * k;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.9 * k, 0, 6.29); ctx.fill(); ctx.stroke();
     }
     // players
     if (state.players) for (const pl of state.players.values()) {

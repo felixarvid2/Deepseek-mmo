@@ -9,7 +9,7 @@ import { fileURLToPath } from 'url';
 import { WebSocketServer } from 'ws';
 import * as YUKA from './shared/vendor/yuka.module.js';
 import {
-  WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE, NPCS,
+  WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE, NPCS, SUMMON,
   xpToNext, jobXpToNext, deriveStats, classOf, tierInfo, zoneAt, isWalkable,
 } from './shared/game-data.js';
 import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep } from './shared/quests.js';
@@ -59,6 +59,7 @@ function saveSoon() {
 const players = new Map();     // id -> runtime player
 const monsters = new Map();    // numeric id -> monster
 let nextMonsterId = 1;
+let nextSummonId = 1;
 let boss = null;
 const spotState = new Map(); // activity spot id -> { nextAt } (forage and chest respawn timers)
 const recentChats = [];
@@ -144,9 +145,10 @@ function refresh(p) {
 
 function makeRuntime(c) {
   const cls = CLASS_BY_ID[c.cls] ? c.cls : 'vanguard';
+  const clsDef = CLASS_BY_ID[cls];
   const p = {
     ...c, cls,
-    tier: clamp(Number(c.tier) || 1, 1, 3),
+    tier: clamp(Number(c.tier) || 1, 1, clsDef.tiers.length),
     level: clamp(Number(c.level) || 1, 1, PROGRESSION.maxLevel),
     jobLevel: clamp(Number(c.jobLevel) || 1, 1, PROGRESSION.maxJob),
     xp: Number(c.xp) || 0, jobXp: Number(c.jobXp) || 0,
@@ -158,7 +160,7 @@ function makeRuntime(c) {
     ws: null, path: [], pathGoal: null, input: { x: 0, y: 0 }, followId: null, followAttack: false,
     followRange: 2, followRepathAt: 0, moving: false, facing: 1, cd: [0, 0, 0, 0, 0],
     basicReadyAt: 0, flaskReadyAt: 0, shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, lastChatAt: 0,
-    fish: null, collectReadyAt: 0,
+    fish: null, collectReadyAt: 0, summons: [],
   };
   p.quests = loadQuestLog(c.quests, Date.now());
   p.field = loadField(c.field);
@@ -507,6 +509,7 @@ function killPlayer(p, src) {
   if (p.dead) return;
   p.dead = true; p.hp = 0; p.shield = 0; p.shieldUntil = 0;
   p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false; p.input = { x: 0, y: 0 }; p.moving = false; p.fish = null;
+  p.summons = [];
   const lost = Math.floor(p.credits * PROGRESSION.deathCreditLoss);
   p.credits = Math.max(0, p.credits - lost);
   p.respawnAt = now + PROGRESSION.deathRespawnMs;
@@ -519,7 +522,7 @@ function killPlayer(p, src) {
 function respawnPlayer(p) {
   const s = nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y);
   p.x = s.x; p.y = s.y; p.hp = p.maxHp; p.sp = p.maxSp; p.dead = false; p.respawnAt = 0;
-  p.shield = 0; p.shieldUntil = 0; p.path = []; p.followId = null; p.cd = [0, 0, 0, 0, 0];
+  p.shield = 0; p.shieldUntil = 0; p.path = []; p.followId = null; p.cd = [0, 0, 0, 0, 0]; p.summons = [];
   p.basicReadyAt = 0; p.flaskReadyAt = 0;
   broadcast({ t: 'fx', e: { type: 'respawn', pid: p.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2) } });
   sendToast(p, 'The Waygate draws you back to Nexus Haven. Your vitality is restored.', 'info');
@@ -758,6 +761,11 @@ function useSkill(p, slot, targetId) {
   }
   if (now < (p.cd[slot] || 0)) return;
   if (p.sp < sk.mana) { sendToast(p, 'Not enough Aether (SP).', 'warn'); return; }
+  const summonCount = sk.summon || 0;
+  // A pure summon skill cannot be cast when every skeleton is already up.
+  if (summonCount && !(sk.mult > 0) && (p.summons || []).length >= maxSummons(p)) {
+    sendToast(p, `You already command ${p.summons.length} skeletons. Ascend to command more.`, 'info'); return;
+  }
   let target = null, tx = p.x, ty = p.y;
   if (sk.target === 'enemy') {
     target = monsters.get(Number(targetId));
@@ -839,7 +847,128 @@ function useSkill(p, slot, targetId) {
     doPlayerDamage(p, m, p.atk * (sk.mult || 0), { slot, style: sk.style, pierce: sk.pierce || 0, main: !!(target && m.id === target.id) });
   }
   if (target && target.alive) tryWeaponProc(p, target, now);
+  if (summonCount) raiseSkeletons(p, summonCount, now);
   sendSelf(p);
+}
+
+// ------------------------------------------------------------------ necromancer skeletons
+function maxSummons(p) {
+  return SUMMON.baseMax + Math.max(0, p.tier - 1);
+}
+
+function raiseSkeletons(p, count, now) {
+  p.summons = p.summons || [];
+  let raised = 0;
+  for (let i = 0; i < count; i++) {
+    if (p.summons.length >= maxSummons(p)) {
+      // At the cap: renew the skeleton with the least time left.
+      let old = p.summons[0];
+      for (const s of p.summons) if (s.until < old.until) old = s;
+      old.until = now + SUMMON.lifeMs;
+      continue;
+    }
+    let sx = p.x, sy = p.y;
+    const base = Math.random() * Math.PI * 2;
+    for (let k = 0; k < 8; k++) {
+      const a = base + k * 0.85, r = 0.85 + (k % 3) * 0.32;
+      const nx = p.x + Math.cos(a) * r, ny = p.y + Math.sin(a) * r;
+      if (isWalkable(nx, ny, 0.24)) { sx = nx; sy = ny; break; }
+    }
+    const s = {
+      id: nextSummonId++, ownerId: p.id, x: sx, y: sy, until: now + SUMMON.lifeMs,
+      nextAttackAt: now + 400, facing: 1, moving: false, targetId: null,
+    };
+    p.summons.push(s); raised += 1;
+    broadcast({ t: 'fx', e: { type: 'raise', sid: s.id, pid: p.id, x: +sx.toFixed(2), y: +sy.toFixed(2) } });
+  }
+  return raised;
+}
+
+function moveSummonToward(s, tx, ty, step) {
+  if (step <= 0) return false;
+  const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
+  if (d < 1e-4) return false;
+  const ux = dx / d, uy = dy / d, len = Math.min(step, d);
+  const tryPos = (nx, ny) => { if (!isWalkable(nx, ny, 0.24)) return false; s.x = nx; s.y = ny; return true; };
+  let ok = tryPos(s.x + ux * len, s.y + uy * len)
+    || tryPos(s.x + ux * len, s.y) || tryPos(s.x, s.y + uy * len);
+  if (!ok) {
+    for (const a of [0.7, -0.7, 1.3, -1.3]) {
+      const c = Math.cos(a), sn = Math.sin(a);
+      if (tryPos(s.x + (ux * c - uy * sn) * len, s.y + (ux * sn + uy * c) * len)) { ok = true; break; }
+    }
+  }
+  if (ok) { s.moving = true; faceMove(s, ux, uy); }
+  return ok;
+}
+
+function tickSummons(now, dt) {
+  for (const p of players.values()) {
+    const list = p.summons;
+    if (!list || !list.length) continue;
+    if (p.dead || !p.ws) { p.summons = []; continue; }
+    const limit = maxSummons(p);
+    if (list.length > limit) list.length = limit;
+    const ownerInHub = zoneAt(p.x, p.y) === 'hub';
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = list[i];
+      if (now >= s.until) {
+        list.splice(i, 1);
+        broadcast({ t: 'fx', e: { type: 'vanish', x: +s.x.toFixed(2), y: +s.y.toFixed(2), color: '#b48cff' } });
+        continue;
+      }
+      s.moving = false;
+      let t = s.targetId ? monsters.get(s.targetId) : null;
+      if (t && (!t.alive || ownerInHub || Math.hypot(t.x - p.x, t.y - p.y) > 16
+        || Math.hypot(t.x - s.x, t.y - s.y) > 12 || (t.quest && t.quest.owner !== p.id))) t = null;
+      if (!t && !ownerInHub) {
+        let best = null, bd = SUMMON.seek;
+        for (const m of monsters.values()) {
+          if (!m.alive) continue;
+          if (m.quest && m.quest.owner !== p.id) continue;
+          const away = Math.hypot(m.x - p.x, m.y - p.y);
+          if (away > 14) continue;
+          const d = Math.min(Math.hypot(m.x - s.x, m.y - s.y), away + 1.5);
+          if (d < bd) { bd = d; best = m; }
+        }
+        if (best) t = best;
+      }
+      s.targetId = t ? t.id : null;
+      const spd = SUMMON.speed * dt;
+      if (t) {
+        const d = Math.hypot(t.x - s.x, t.y - s.y);
+        if (d > SUMMON.range * 0.9) {
+          moveSummonToward(s, t.x, t.y, Math.min(spd, d - SUMMON.range * 0.8));
+        } else {
+          faceTarget(s, t.x, t.y);
+          if (now >= s.nextAttackAt) {
+            s.nextAttackAt = now + SUMMON.cd;
+            broadcast({
+              t: 'fx', e: {
+                type: 'cast', sid: s.id, style: 'slash', color: '#cdb8ff', color2: '#9dffb0', cls: 'necromancer',
+                summon: 1, basic: true, x: +s.x.toFixed(2), y: +s.y.toFixed(2), tx: +t.x.toFixed(2), ty: +t.y.toFixed(2), radius: 0,
+              },
+            });
+            doPlayerDamage(p, t, p.atk * SUMMON.dmgMult * (0.9 + Math.random() * 0.2), { style: 'slash' });
+          }
+        }
+      } else {
+        const d = Math.hypot(p.x - s.x, p.y - s.y);
+        if (d > 16) {
+          // Too far behind: step out of the dust beside the owner.
+          for (let k = 0; k < 8; k++) {
+            const a = Math.random() * Math.PI * 2, r = 0.9 + (k % 3) * 0.3;
+            const nx = p.x + Math.cos(a) * r, ny = p.y + Math.sin(a) * r;
+            if (isWalkable(nx, ny, 0.24)) { s.x = nx; s.y = ny; break; }
+          }
+        } else if (d > 1.4) {
+          moveSummonToward(s, p.x, p.y, Math.min(spd * 1.15, d - 1.05));
+        } else {
+          faceTarget(s, p.x, p.y);
+        }
+      }
+    }
+  }
 }
 
 // ------------------------------------------------------------------ gear procs & drops
@@ -1507,12 +1636,12 @@ function questEvents() {
 function tryEvolve(p) {
   const now = Date.now();
   if (p.dead) return;
-  if (p.tier >= 3) { sendToast(p, 'You have already reached your final evolution.', 'info'); return; }
+  const cls = classOf(p);
+  if (p.tier >= cls.tiers.length) { sendToast(p, 'You have already reached your final evolution.', 'info'); return; }
   if (Math.hypot(p.x - EVOLVE_NPC.x, p.y - EVOLVE_NPC.y) > 5.2) {
     sendToast(p, 'Find Fate Weaver Lyra in Nexus Haven to evolve.', 'warn'); return;
   }
   const req = PROGRESSION.evolveReqs[p.tier];
-  const cls = classOf(p);
   const nextTier = cls.tiers[p.tier];
   const missing = [];
   if (p.level < req.level) missing.push(`level ${req.level}`);
@@ -1528,6 +1657,7 @@ function tryEvolve(p) {
   p.hp = p.maxHp; p.sp = p.maxSp; p.shield = 0; p.shieldUntil = 0;
   p.cd = [0, 0, 0, 0, 0]; p.basicReadyAt = 0; p.flaskReadyAt = 0;
   p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false;
+  for (const s of p.summons || []) s.until = now + SUMMON.lifeMs;
   p.moving = false; p.facing = 1;
   broadcast({
     t: 'fx', e: {
@@ -1741,6 +1871,7 @@ function tick() {
     }
   }
 
+  tickSummons(now, dt);
   tickQuests(now, dt);
 
   for (const p of players.values()) {
@@ -1779,13 +1910,17 @@ function tick() {
 }
 
 function broadcastSnap(now) {
-  const ps = [], ms = []; const ev = questEvents();
+  const ps = [], ms = [], ss = []; const ev = questEvents();
   for (const p of players.values()) {
     if (p.dead || !p.ws || p.ws.readyState !== 1) continue;
     ps.push({
       i: p.id, n: p.name, c: p.cls, t: p.tier, l: p.level, x: +p.x.toFixed(2), y: +p.y.toFixed(2),
       h: Math.round(p.hp), m: p.maxHp, v: p.moving ? 1 : 0, f: p.facing,
     });
+    for (const s of p.summons || []) {
+      if (s.until <= now) continue;
+      ss.push({ i: s.id, o: p.id, x: +s.x.toFixed(2), y: +s.y.toFixed(2), v: s.moving ? 1 : 0, f: s.facing });
+    }
   }
   for (const m of monsters.values()) {
     if (!m.alive) continue;
@@ -1795,7 +1930,7 @@ function broadcastSnap(now) {
       q: m.quest ? 1 : 0, ...(m.customName ? { n: m.customName, sm: m.scaleMult || 1 } : {}), ...(m.warded ? { w: 1 } : {}),
     });
   }
-  broadcast({ t: 'snap', ts: now, p: ps, m: ms, ev, boss: bossView() });
+  broadcast({ t: 'snap', ts: now, p: ps, m: ms, s: ss, ev, boss: bossView() });
 }
 
 // ------------------------------------------------------------------ connection handling
@@ -1808,7 +1943,7 @@ function handleHello(ws, msg) {
     const cls = String(msg.cls || '').trim();
     if (!name && !cls) { send(ws, { t: 'needCreate' }); return; }
     if (!/^[A-Za-z0-9_]{2,14}$/.test(name)) { send(ws, { t: 'createError', error: 'Names need 2-14 letters, numbers or underscores.' }); return; }
-    if (!CLASS_BY_ID[cls]) { send(ws, { t: 'createError', error: 'Pick one of the nine classes.' }); return; }
+    if (!CLASS_BY_ID[cls]) { send(ws, { t: 'createError', error: 'Pick one of the eleven classes.' }); return; }
     if (Object.values(chars).some((c) => String(c.name).toLowerCase() === name.toLowerCase())) {
       send(ws, { t: 'createError', error: 'That hero name is already taken. Try another.' }); return;
     }
@@ -1843,7 +1978,7 @@ function attachPlayer(ws, char) {
   p.followRepathAt = 0; p.moving = false; p.cd = [0, 0, 0, 0, 0]; p.basicReadyAt = 0; p.flaskReadyAt = 0; p.lastChatAt = 0;
   p.fish = null;
   if (p.dead || p.hp <= 0) {
-    p.dead = false; refresh(p); p.hp = p.maxHp; p.sp = p.maxSp;
+    p.dead = false; refresh(p); p.hp = p.maxHp; p.sp = p.maxSp; p.summons = [];
     const s = nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y); p.x = s.x; p.y = s.y;
   }
   if (!isWalkable(p.x, p.y, 0.27)) { const s = nearestFreeSpot(p.x, p.y); p.x = s.x; p.y = s.y; }

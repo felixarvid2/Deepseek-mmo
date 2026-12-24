@@ -1,6 +1,6 @@
 # Aetherfall Online
 
-**A starlit techno-fantasy MMORPG for the browser.** Nine classes, two ascensions each, one shared world. Click to move, fight monsters in eight zones, collect weapons and armor with unique spell effects, hunt Alpha elites, play fifteen scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+**A starlit techno-fantasy MMORPG for the browser.** Eleven classes, up to three ascensions each, one shared world. Click to move, fight monsters in eight zones, collect weapons and armor with unique spell effects, raise skeletons as a Necromancer, climb the four forms of the Novice up to Super Novice, hunt Alpha elites, play fifteen scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
 All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge). The adaptive soundtrack is built with [Tone.js](https://tonejs.github.io/), and wild monster movement uses [Yuka](https://github.com/Mugen87/yuka).
 
@@ -23,7 +23,8 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 
 ## Features
 
-- **Nine classes, three forms each.** Every class evolves twice, for 27 hero forms in total, with new names, titles, stats and a new skill at each tier.
+- **Eleven classes, 34 hero forms.** Every class evolves twice, for three forms each. The **Novice** is the exception: it is a plain, plucky starter like a Super Novice, and it evolves **three times** — Novice → Wanderer → Seeker → **Super Novice** — with one new skill at each tier: First Spark, Second Wind, Lantern Flare and Super Novice Special.
+- **Necromancer and its skeletons.** **Raise Dead** pulls a skeleton out of the dust. Skeletons follow you, pick the nearest wild monster and fight it on their own for 30 seconds, with your attack power and your kill credit. You command 2 skeletons, plus 1 for each ascension. **Legion of the Dead** bursts around you and calls two more to fill the ranks. Skeletons vanish when you fall or log out.
 - **220 weapons and armor with unique effects.** Every piece carries its own spell: a weapon can cast **Fireball I** on attack, **Ice Lance V**, **Inferno Burst**, **Cinder Chain** or **Searing Drain**, and armor can answer a hit with thorns, a nova, a ward or a heal. 110 weapons and 110 armor pieces cover 12 schools (fire, frost, storm, void, light, nature, tide, star, forge, rune, venom, arcane) and spell levels I–V in four rarities (Common, Rare, Epic, Legendary). Wild monsters drop gear; Alphas always drop and the Aether Leviathan drops a legendary. Press `G` to open your armory and equip, unequip or salvage gear for credits. See [Weapons & armor](#weapons--armor).
 - **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
 - **Eight zones.** A safe hub, seven wild zones with level bands, level-banded monster spawns, and a world boss.
@@ -128,13 +129,16 @@ These side activities work in every state of the game and save with your hero.
 | Stormcaller | Tempest Conduit | Tempest Adept | Thunder Sovereign | Chain Arc, Squall Ring, Thunder Step, Maelstrom |
 | Runeguard | Rune-clad Bulwark | Rune Warden | Colossus Warden | Rune Strike, Aegis Rune, Rune Quake, Skyfall Rune |
 | Soulbinder | Spirit Conjurer | Pactweaver | Eternal Shepherd | Veil Lance, Spirit Nova, Haunt Step, Soulstorm |
+| Novice | Jack of All Trades | Wanderer / Seeker | Super Novice | First Spark, Second Wind, Lantern Flare, Super Novice Special |
+| Necromancer | Bone Caller | Bone Caller | Lich Ascendant | Grave Spear, Raise Dead, Grave Burst, Legion of the Dead |
 
-Each row lists the four skills unlocked across the three tiers: two at Tier I, one at Tier II and one at Tier III. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
+Each class lists four skills. Most unlock two at Tier I and one at each later tier (Tiers I–III). The **Novice** unlocks one skill per evolution (Tiers I–IV) and is the only class with a third ascension. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
 
 | Ascension | Level | Job level | Credits |
 | --- | --- | --- | --- |
 | Tier I → Tier II | 8 | 5 | 150 |
 | Tier II → Tier III | 20 | 10 | 500 |
+| Tier III → Tier IV (Novice only) | 30 | 14 | 800 |
 
 ## Weapons & armor
 
@@ -192,7 +196,8 @@ npm run forge
 | Script | Output |
 | --- | --- |
 | `tools/forge_tiles.py` | `public/assets/tiles.png` — 22 isometric ground tile types |
-| `tools/forge_heroes.py` | `public/assets/heroes.png` — 9 classes × 3 forms × 3 animation frames (27 forms, 2700 × 300) |
+| `tools/forge_heroes.py` | `public/assets/heroes.png` — 11 classes × 3 forms × 3 animation frames, plus a fourth form for the Novice (34 forms, 3400 × 300) |
+| `tools/forge_summons.py` | `public/assets/summons.png` — the raised skeleton, 3 animation frames (300 × 100) |
 | `tools/forge_monsters.py` | `public/assets/monsters.png` (24 monsters) and `public/assets/boss.png` (Aether Leviathan) |
 | `tools/forge_props.py` | `public/assets/props/*.png` — 18 pieces of scenery |
 
@@ -236,6 +241,7 @@ data/                 Runtime save file (git-ignored)
 - Snapshots go out every 150 ms. Inputs from the client are movement keys, move-to points, target commands and skill requests.
 - Effect layers: the Effekseer web runtime (`public/vendor/effekseer/effekseer.min.js` and `effekseer.wasm`) loads five sample effects from `/fx/*.efkefc` and draws them on `#fx-canvas` (above the 2D world canvas, below the HUD). Effect positions come from `renderer.worldToScreen`, so they follow the camera and zoom. Each effect has a time limit and fades out. If WebGL or the runtime is not available, the layer stays off and the game plays as before.
 - Party XP: players who damaged the same monster within the last 25 seconds share its XP, job XP and credits, with a 20% bonus when more than one player helped.
+- Summons: Necromancer skeletons live only on the server and only in memory (they are not saved). Each tick they seek the nearest wild monster within 9.5 tiles of themselves or of their owner, walk to it, and hit it every 1.1 seconds for 42% of the owner's attack. Their hits count as the owner's damage, so the owner gets the XP, credits and gear drops. Skeletons do not start fights while the owner stands in Nexus Haven, ignore other players' quest monsters, disappear when the owner dies or logs out, and expire after 30 seconds.
 - Chat is rate-limited, cut to 160 characters and cleaned of control characters before broadcast. Names must be 2–14 letters, numbers or underscores, and hero names are unique.
 
 ## Testing notes
@@ -250,6 +256,8 @@ Event quests were checked end to end with a scripted WebSocket bot (`node tools/
 - New content (browser): the three new monster types spawned in their zones and were rendered in the world (Bog Lurkers in Glasswater Marsh and Tide Oracles at Tideglass Shore were clear on screen; an Ash Revenant stood beside the hero in a busy Cinder Foundry fight). The monster sheet loaded at 2400 × 300 (24 columns) and the console showed no errors. The quest scenes of quests 13–15 and their bosses were not viewed in the browser.
 - New content (scripted WebSocket checks): `node tools/preview/test_gear.mjs` (a local helper that is not part of the repository) checked the catalog (220 items: 110 weapons and 110 armor; 220 unique ids, names and proc spells) and the live game: gear equipped on login, Attack/Defense/Health bonuses on the hero, a weapon proc cast on attack (Ice Lance V, with its name floating over the hero), an armor proc cast when hit (Arcane Ward III) that granted a shield, equipping from the pack, unequipping, salvage paying credits, gear surviving a reconnect, and a wild monster drop going to the pack. The Soulbinder was checked as the ninth class with three tiers and four skills; all four skills cast and dealt damage. `npm run check`, `test_activities.mjs` and quests 1 and 15 passed again.
 - New content (browser): the creation screen showed 9 class cards in a 3 × 3 grid at 1024 × 693 and one column at 390 × 844 with no sideways scroll. Selecting Soulbinder showed its tier chain, lore and four skills. An Eternal Shepherd (Soulbinder Tier III) hero stood in Nexus Haven with the new sprite, portrait and four-skill hotbar. The armory window (`G`) showed the stat totals with the gear bonus, the equipped weapon and armor, and five pack items with rarity, stats and proc text. Clicking Equip swapped the weapon (Attack 124.1 → 111.1; the old weapon returned to the pack), and Salvage paid 5 credits and removed the item. The hero sheet loaded at 2700 × 300 (27 forms), and the console showed no errors. Weapon and armor proc animations, gear drops, the armory window on a phone-sized screen and the new help section were not viewed in the browser.
+- New content (scripted WebSocket checks): `node tools/preview/test_newclasses.mjs` (a local helper that is not part of the repository) checked the data and the live game: 11 classes, 34 hero forms mapped to sheet columns 0–33, `heroes.png` at 3400 × 300 and `summons.png` at 300 × 100. On the Novice it checked that Tier III is Seeker, that Super Novice Special is locked there and spends no Aether, that the third ascension needs level 30, job 14 and 800 credits, that it yields Super Novice with higher stats, that Super Novice cannot evolve again, and that Super Novice Special casts and deals damage. On the Necromancer it checked Raise Dead (1 skeleton, 24 Aether, appears beside the owner), a second Raise Dead after the cooldown, Legion of the Dead filling the ranks to 4, the cap message at 4 skeletons with no Aether spent, skeletons defeating a wild monster on their own while the player stands still, skeleton hit events credited to the owner, skeletons vanishing on logout, and a skeleton expiring after 30.1 s. `npm run check`, `test_activities.mjs` and quests 1, 13 and 15 passed again.
+- New content (browser): the creation screen showed 11 class cards in 3 columns at 1024 × 693 (the list scrolls; the footer no longer overlaps the cards) and one column at 390 × 844 with no sideways scroll and no clipped cards. Selecting Novice showed four tier buttons (I Base to IV Super), the four-step chain with level 30 / job 14 / 800 credits on tier IV, all four skills and the Super Novice sprite; selecting Necromancer showed three tiers, the four skills with the new skull icon and the Lich Ascendant sprite. A Super Novice fixture in Nexus Haven showed the new sprite, portrait, the title "Super Novice · Master of Every Trade", the IV / IV ascension chain with "Final form achieved" and the four-skill hotbar. A Necromancer fixture in Verdant Circuit pressed 2 (Raise Dead) and 4 (Legion of the Dead): three skeletons appeared, walked to nearby monsters and a "Defeated Crystal Wisp" toast showed their kill. The hero sheet loaded at 3400 × 300 and the skeleton sheet at 300 × 100; the console showed no errors. Ascent by Lyra, skeleton expire and vanish animations, the Novice's Second Wind and Lantern Flare effects, the armory on a phone-sized screen and the updated help text were not viewed in the browser.
 - Old content: the creation screen, quest dialog, Accept button, quest tracker, quest tooltips and the forest quest glade were checked in an earlier pass; the other zone events were not viewed in the browser.
 
 The game was developed and checked in Chromium at 1024 × 693, plus one layout check at 390 × 844.

@@ -30,11 +30,13 @@ export const PROGRESSION = {
   flaskRefillCost: 30,
   flaskStart: 5,
   flaskMax: 7,
-  // To reach tier index 2 or 3 (0-based) you must meet all three requirements.
+  // To reach tier index 1, 2 or 3 (0-based) you must meet all three requirements.
+  // Index 3 is only used by a class with four tiers (the Novice).
   evolveReqs: [
     { level: 1, job: 1, credits: 0 },
     { level: 8, job: 5, credits: 150 },
     { level: 20, job: 10, credits: 500 },
+    { level: 30, job: 14, credits: 800 },
   ],
   deathRespawnMs: 2800,
   deathCreditLoss: 0.05,
@@ -51,10 +53,17 @@ export function jobXpToNext(job) {
 }
 
 export const TIER_MULT = {
-  hp: [1, 1.28, 1.68],
-  sp: [1, 1.2, 1.45],
-  atk: [1, 1.25, 1.58],
-  def: [1, 1.22, 1.5],
+  hp: [1, 1.28, 1.68, 2.08],
+  sp: [1, 1.2, 1.45, 1.72],
+  atk: [1, 1.25, 1.58, 1.9],
+  def: [1, 1.22, 1.5, 1.78],
+};
+
+export const TIER_ROMAN = ['I', 'II', 'III', 'IV'];
+
+// Necromancer skeletons: lifetime, speed, reach and damage share.
+export const SUMMON = {
+  lifeMs: 30000, baseMax: 2, speed: 3.6, range: 1.45, cd: 1100, dmgMult: 0.42, seek: 9.5,
 };
 
 export const CLASSES = [
@@ -220,6 +229,43 @@ export const CLASSES = [
       { id: 'soulstorm', name: 'Soulstorm', glyph: 'void', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.8, mult: 3.1, cooldown: 18, mana: 62, style: 'supernova', desc: 'Open a gate of souls over the target area. Nothing near it is spared.' },
     ],
   },
+  {
+    id: 'novice', name: 'Novice', role: 'Jack of All Trades', difficulty: 1,
+    color: '#ffe08a', color2: '#8fd3ff',
+    blurb: 'A plucky wayfarer with a wooden blade and a pocket of tricks. Each path they try makes them stronger.',
+    basicName: 'Simple Slash', range: 1.95, speed: 4.25, basicStyle: 'slash',
+    base: { hp: 152, hpGrow: 20, sp: 82, spGrow: 8.2, atk: 14, atkGrow: 2.4, def: 6.5, defGrow: 0.95 },
+    tiers: [
+      { name: 'Novice', title: 'Greenhorn', lore: 'Left Nexus Haven with a wooden blade, a lantern and too much curiosity.' },
+      { name: 'Wanderer', title: 'Jack of All Trades', lore: 'Tried every path at once and found a useful trick in each one.' },
+      { name: 'Seeker', title: 'Seeker of Many Paths', lore: 'Learned a little fire, a little steel and a little starlight from friends in every zone.' },
+      { name: 'Super Novice', title: 'Master of Every Trade', lore: 'The one hero in Aetheria that nobody underestimates twice.' },
+    ],
+    skills: [
+      { id: 'firstspark', name: 'First Spark', glyph: 'bolt', unlockTier: 0, target: 'enemy', range: 9.0, radius: 0, mult: 1.4, cooldown: 2.0, mana: 10, style: 'bolt', desc: 'A tiny spark learned on the very first day. Cheap, quick and honest.' },
+      { id: 'secondwind', name: 'Second Wind', glyph: 'heal', unlockTier: 1, target: 'none', radius: 0, healRadius: 4.5, healPct: 0.26, healAtk: 0.6, cooldown: 9, mana: 22, style: 'heal', desc: 'A pep talk and a clean bandage. Restores 26% health to you and nearby allies.' },
+      { id: 'lanternflare', name: 'Lantern Flare', glyph: 'pulse', unlockTier: 2, target: 'none', radius: 2.9, mult: 1.55, cooldown: 7, mana: 24, style: 'nova', desc: 'Swing your lantern in a bright arc that scorches every foe nearby.' },
+      { id: 'supernovice', name: 'Super Novice Special', glyph: 'star', unlockTier: 3, target: 'enemy', range: 9.5, radius: 4.4, mult: 2.95, cooldown: 17, mana: 58, style: 'supernova', desc: 'The move every Novice dreams of. A giant golden star falls on the target area.' },
+    ],
+  },
+  {
+    id: 'necromancer', name: 'Necromancer', role: 'Bone Caller', difficulty: 3,
+    color: '#b48cff', color2: '#9dffb0',
+    blurb: 'A grave-walker who raises skeletons from the dust and sends them to fight beside them.',
+    basicName: 'Grave Bolt', range: 9.4, speed: 4.0, basicStyle: 'bolt',
+    base: { hp: 112, hpGrow: 12.5, sp: 150, spGrow: 13.2, atk: 16.5, atkGrow: 2.5, def: 4.4, defGrow: 0.6 },
+    tiers: [
+      { name: 'Necromancer', title: 'Grave Tender', lore: 'Learned to listen to the dead in the old barrows under the chasm.' },
+      { name: 'Bone Caller', title: 'Shepherd of Marrow', lore: 'Their lantern burns cold, and the bones of old wars answer it.' },
+      { name: 'Lich Ascendant', title: 'King of the Hollow Court', lore: 'A crown of pale fire. Every skeleton in Aetheria knows their name.' },
+    ],
+    skills: [
+      { id: 'gravespear', name: 'Grave Spear', glyph: 'mark', unlockTier: 0, target: 'enemy', range: 9.5, radius: 0, mult: 1.6, cooldown: 2.1, mana: 12, style: 'bolt', desc: 'Fire a spear of pale grave-light at one foe.' },
+      { id: 'raisedead', name: 'Raise Dead', glyph: 'skull', unlockTier: 0, target: 'none', radius: 0, summon: 1, cooldown: 6, mana: 24, style: 'summon', desc: 'Raise a skeleton from the dust. It fights for you for 30 seconds. You command 2 skeletons, plus 1 for each ascension.' },
+      { id: 'graveburst', name: 'Grave Burst', glyph: 'pulse', unlockTier: 1, target: 'none', radius: 3.0, mult: 1.6, cooldown: 8, mana: 28, style: 'nova', desc: 'Bones erupt around you and tear at every nearby foe.' },
+      { id: 'legion', name: 'Legion of the Dead', glyph: 'skull', unlockTier: 2, target: 'none', radius: 4.0, mult: 2.5, summon: 2, cooldown: 20, mana: 60, style: 'supernova', desc: 'A storm of bone bursts around you, tears at nearby foes and calls two skeletons to fill your ranks.' },
+    ],
+  },
 ];
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
@@ -227,20 +273,35 @@ export const GLYPH_COLORS = {
   vanguard: '#ffd36e', gearmancer: '#ffb25e', starweaver: '#c49bff',
   medic: '#8dffd2', nightblade: '#ff7ad9', ranger: '#78f09a',
   stormcaller: '#8fb8ff', runeguard: '#ff7b6b', soulbinder: '#7df0c6',
+  novice: '#ffe08a', necromancer: '#b48cff',
 };
 
 export function classOf(player) {
   return CLASS_BY_ID[player.cls] || CLASSES[0];
 }
 
+export function maxTierOf(clsId) {
+  return (CLASS_BY_ID[clsId] || CLASSES[0]).tiers.length;
+}
+
 export function tierInfo(player) {
   const cls = classOf(player);
-  return cls.tiers[Math.max(0, Math.min(2, player.tier - 1))];
+  return cls.tiers[Math.max(0, Math.min(cls.tiers.length - 1, player.tier - 1))];
+}
+
+// Hero sheet layout: every class owns one column per tier, in class order.
+export const CLASS_FORM_START = Object.fromEntries(CLASSES.map((c, i) =>
+  [c.id, CLASSES.slice(0, i).reduce((n, p) => n + p.tiers.length, 0)]));
+export const TOTAL_FORMS = CLASSES.reduce((n, c) => n + c.tiers.length, 0);
+export function classFormStart(clsId) { return CLASS_FORM_START[clsId] || 0; }
+export function heroForm(clsId, tier) {
+  const cls = CLASS_BY_ID[clsId] || CLASSES[0];
+  return classFormStart(cls.id) + Math.max(0, Math.min(cls.tiers.length - 1, (tier || 1) - 1));
 }
 
 export function deriveStats(clsId, tier, level) {
   const cls = CLASS_BY_ID[clsId] || CLASSES[0];
-  const t = Math.max(0, Math.min(2, tier - 1));
+  const t = Math.max(0, Math.min(cls.tiers.length - 1, tier - 1));
   const lv = Math.max(1, level) - 1;
   const b = cls.base;
   return {

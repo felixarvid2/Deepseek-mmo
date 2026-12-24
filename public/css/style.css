@@ -128,7 +128,7 @@ kbd {
 .create-head .logo { margin-top: 5px; }
 .tagline { margin: 7px 0 0; font-size: 13.5px; letter-spacing: 0.08em; color: #a9b8d9; }
 .create-layout {
-  position: relative; z-index: 1; width: min(1340px, 100%); flex: 1; min-height: 0;
+  position: relative; z-index: 1; width: min(1340px, 100%); flex: 1 0 auto;
   display: grid; grid-template-columns: minmax(310px, 360px) minmax(0, 1fr); gap: 14px; align-items: stretch;
 }
 .create-preview {
@@ -196,7 +196,7 @@ kbd {
 .create-error { color: #ff9ba3; font-size: 12px; min-height: 17px; margin-top: 4px; }
 .create-note { font-size: 11px; color: #7084a8; line-height: 1.35; }
 
-.class-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; min-height: 0; }
+.class-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max-content; align-content: start; gap: 8px; min-height: 0; }
 .class-card {
   position: relative; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 8px 10px 8px;
   border-radius: 14px; border: 1px solid rgba(122, 190, 255, 0.15);
@@ -536,7 +536,7 @@ kbd {
   .help-grid { grid-template-columns: 1fr; }
   .create-layout { grid-template-columns: 1fr; }
   .create-preview { order: 1; }
-  .class-grid { order: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .class-grid { order: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; }
   #create-screen { justify-content: flex-start; }
   .create-head .logo { font-size: 40px; }
   .create-head .logo em { display: none; }

@@ -4,7 +4,8 @@ import * as Q from '/shared/quests.js';
 import * as A from '/shared/activities.js';
 import * as Gear from '/shared/gear.js';
 
-const ROMAN = ['I', 'II', 'III'];
+const ROMAN = G.TIER_ROMAN;
+const TIER_LABEL = ['BASE CLASS', 'EVOLVED CLASS', 'ASCENDED CLASS', 'SUPER CLASS'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (v) => (Math.max(0, Math.min(1, v)) * 100).toFixed(2) + '%';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -97,7 +98,7 @@ export class UI {
       const diffWord = ['', 'Forgiving', 'Balanced', 'Demanding'][cls.difficulty];
       return `<button type="button" class="class-card" data-class="${cls.id}" style="--accent:${cls.color}" aria-label="${esc(cls.name)} — ${esc(cls.role)}">
         <div class="cc-top">
-          <canvas class="cc-sprite" width="100" height="100" data-cc-form="${i * 3}"></canvas>
+          <canvas class="cc-sprite" width="100" height="100" data-cc-form="${G.classFormStart(cls.id)}"></canvas>
           <div class="cc-head">
             <div class="cc-name">${esc(cls.name)}</div>
             <div class="cc-role">${esc(cls.role)}</div>
@@ -105,7 +106,7 @@ export class UI {
           </div>
         </div>
         <p class="cc-blurb">${esc(cls.blurb)}</p>
-        <div class="cc-chain"><b>${esc(cls.tiers[0].name)}</b><span class="evo-arrow">→</span>${esc(cls.tiers[1].name)}<span class="evo-arrow">→</span>${esc(cls.tiers[2].name)}</div>
+        <div class="cc-chain">${cls.tiers.map((t, k) => `${k ? '<span class="evo-arrow">→</span>' : ''}${k === 0 ? `<b>${esc(t.name)}</b>` : esc(t.name)}`).join('')}</div>
       </button>`;
     }).join('');
     this.el.classGrid.querySelectorAll('canvas[data-cc-form]').forEach((c, i) => {
@@ -213,22 +214,30 @@ export class UI {
 
   refreshPreview() {
     const cls = G.CLASS_BY_ID[this.selectedCreateClass] || G.CLASSES[0];
-    const ci = G.CLASSES.indexOf(cls), tier = this.previewTier;
+    const maxT = cls.tiers.length;
+    const tier = clamp(this.previewTier, 1, maxT);
+    this.previewTier = tier;
     const ti = cls.tiers[tier - 1];
     const accent = cls.color;
     this.el.preview.style.setProperty('--accent', accent);
-    const form = ci * 3 + (tier - 1);
-    if (this.previewSprite) { this.previewSprite.form = form; this.previewSprite.fps = tier === 3 ? 5.5 : 4.5; }
+    const form = G.heroForm(cls.id, tier);
+    if (this.previewSprite) { this.previewSprite.form = form; this.previewSprite.fps = tier === maxT ? 5.5 : 4.5; }
     this.el.classGrid.querySelectorAll('.class-card').forEach((c) => c.classList.toggle('selected', c.dataset.class === cls.id));
+    // Tier buttons follow the class: the Novice has four forms.
+    if (this._tierBtnsFor !== cls.id) {
+      this._tierBtnsFor = cls.id;
+      this.el.previewTiers.innerHTML = cls.tiers.map((t, i) => `<button type="button" data-tier="${i + 1}">${ROMAN[i]} · ${i === 0 ? 'Base' : i === 1 ? 'Evolved' : i === 2 ? 'Ascended' : 'Super'}</button>`).join('');
+    }
     this.el.previewTiers.querySelectorAll('button[data-tier]').forEach((b) => b.classList.toggle('active', Number(b.dataset.tier) === tier));
-    this.el.previewTierLabel.textContent = `TIER ${ROMAN[tier - 1]} · ${tier === 1 ? 'BASE CLASS' : tier === 2 ? 'EVOLVED CLASS' : 'ASCENDED CLASS'}`;
+    this.el.previewTierLabel.textContent = `TIER ${ROMAN[tier - 1]} · ${TIER_LABEL[tier - 1]}`;
     this.el.previewName.textContent = ti.name;
     this.el.previewTitle.textContent = ti.title;
     this.el.previewLore.textContent = `“${ti.lore}”`;
     // chain
     this.el.previewChain.innerHTML = cls.tiers.map((t, i) => {
       const state = i < tier - 1 ? 'done' : i === tier - 1 ? 'active' : '';
-      const tag = i === 0 ? 'Base' : i === 1 ? 'Lv 8 · Job 5 · 150c' : 'Lv 20 · Job 10 · 500c';
+      const req = G.PROGRESSION.evolveReqs[i];
+      const tag = i === 0 ? 'Base' : `Lv ${req.level} · Job ${req.job} · ${req.credits}c`;
       return `<div class="chain-step ${state}"><span class="roman">${ROMAN[i]}</span><span class="cs-name">${esc(t.name)}</span><span class="cs-tag">${i < tier - 1 ? 'Passed' : i === tier - 1 ? 'Viewing' : tag}</span></div>`;
     }).join('');
     // stats
@@ -317,7 +326,7 @@ export class UI {
 
   setupHero(you) {
     const cls = G.CLASS_BY_ID[you.cls] || G.CLASSES[0];
-    const ci = G.CLASSES.indexOf(cls), form = ci * 3 + clamp(you.tier - 1, 0, 2);
+    const form = G.heroForm(you.cls, you.tier);
     this.el.playerCard.style.setProperty('--accent', cls.color);
     if (this.portraitSprite) { this.portraitSprite.form = form; this.portraitSprite.mode = 'idle'; }
     this.el.portraitRing && this.el.portraitRing.style.setProperty('--accent', cls.color);
@@ -403,7 +412,7 @@ export class UI {
     } else if (n.role === 'evolve') {
       const local = this.localPos();
       const near = Math.hypot(local.x - n.x, local.y - n.y) <= 5.2;
-      extra = me && me.tier >= 3 ? '<span class="tip-stat">You have reached your final form.</span>' : near ? '<span class="tip-stat tip-warn">Click or press E to talk about ascension</span>' : '<span class="tip-stat tip-warn">Click to walk over and talk</span>';
+      extra = me && me.tier >= G.maxTierOf(me.cls) ? '<span class="tip-stat">You have reached your final form.</span>' : near ? '<span class="tip-stat tip-warn">Click or press E to talk about ascension</span>' : '<span class="tip-stat tip-warn">Click to walk over and talk</span>';
     } else extra = '<span class="tip-stat tip-warn">Click to talk</span>';
     tip.innerHTML = `<b>${esc(n.name)}</b><span class="tip-sub" style="color:${n.color}">${esc(n.title)}</span>${esc(n.line)}${extra}`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
@@ -697,23 +706,24 @@ export class UI {
   ascendInfo() {
     const me = this.state.me; if (!me) return null;
     const cls = G.CLASS_BY_ID[me.cls] || G.CLASSES[0];
+    const maxTier = cls.tiers.length;
     const tier = me.tier, pos = this.localPos();
     const near = Math.hypot(pos.x - G.EVOLVE_NPC.x, pos.y - G.EVOLVE_NPC.y) <= 5.2;
-    if (tier >= 3) return { me, cls, tier, near, allMet: true, canAscend: false, req: null, next: null };
+    if (tier >= maxTier) return { me, cls, tier, maxTier, near, allMet: true, canAscend: false, req: null, next: null };
     const req = G.PROGRESSION.evolveReqs[tier];
     const allMet = me.level >= req.level && me.jobLevel >= req.job && me.credits >= req.credits;
-    return { me, cls, tier, near, allMet, canAscend: allMet && near, req, next: cls.tiers[tier] };
+    return { me, cls, tier, maxTier, near, allMet, canAscend: allMet && near, req, next: cls.tiers[tier] };
   }
 
   refreshAscend() {
     const info = this.ascendInfo(); if (!info) return;
-    const { me, cls, tier, near, allMet, req, next } = info;
-    this.ascendState = { allMet, near, canAscend: allMet && near, tier };
-    this.el.ascendCount.textContent = `${ROMAN[tier - 1]} / III`;
+    const { me, cls, tier, maxTier, near, allMet, req, next } = info;
+    this.ascendState = { allMet, near, canAscend: allMet && near, tier, maxTier };
+    this.el.ascendCount.textContent = `${ROMAN[tier - 1]} / ${ROMAN[maxTier - 1]}`;
     this.el.ascendChain.innerHTML = cls.tiers.map((t, i) =>
       `<span class="ac-step ${i < tier - 1 ? 'done' : i === tier - 1 ? 'active' : ''}">${ROMAN[i]} · ${esc(t.name)}</span>`
     ).join('<span class="ac-arrow">→</span>');
-    if (tier >= 3) {
+    if (tier >= maxTier) {
       this.el.ascendReqs.innerHTML = `<div class="req-row met"><span class="req-mark">✓</span>Final form achieved<span class="req-val req-sub">Ascended</span></div>`;
       this.el.ascendBtn.classList.remove('ready'); this.el.ascendBtn.disabled = true;
       this.el.ascendBtn.innerHTML = `${icon('crown')}<span>Ascended — Final Form</span>`;
@@ -741,8 +751,7 @@ export class UI {
   renderEvolveModal() {
     const st = this.state, me = st.me; if (!me) return;
     const info = this.ascendInfo(); if (!info) return;
-    const { cls, tier, near, allMet, req, next } = info;
-    const ci = G.CLASSES.indexOf(cls);
+    const { cls, tier, near, allMet, req, next, maxTier } = info;
     const cur = cls.tiers[tier - 1];
     const card = this.el.evolveModal.querySelector('.modal-card');
     card.style.setProperty('--accent', cls.color);
@@ -758,10 +767,10 @@ export class UI {
       return `<span class="ec-step ${cls2}">${ROMAN[i]} · ${esc(t.name)}</span>`;
     }).join('<span class="ec-arrow">›</span>');
 
-    if (tier >= 3) {
+    if (tier >= maxTier) {
       this.el.evolveBody.innerHTML = `
         <div class="evo-duel" style="grid-template-columns:1fr">
-          ${formHtml(cur, 3, 'Ascended', ci * 3 + 2, 'final', 'Final form')}
+          ${formHtml(cur, maxTier, tier === 3 ? 'Ascended' : 'Super', G.heroForm(cls.id, maxTier), 'final', 'Final form')}
         </div>
         <div class="evo-chain">${chain}</div>
         <div class="evo-new" style="--accent:${cls.color}">${icon('crown')}<div><b>You stand at the summit of your path.</b> ${esc(me.name)} has become ${esc(cur.name)}, ${esc(cur.title)}. Fate Weaver Lyra smiles: “There are other stories to write, wayfarer.”</div></div>`;
@@ -772,9 +781,9 @@ export class UI {
       const reqCard = (label, met, val, sub) => `<div class="evo-req ${met ? 'met' : ''}"><span class="er-label">${label}</span><span class="er-val">${val}</span>${sub || ''}</div>`;
       this.el.evolveBody.innerHTML = `
         <div class="evo-duel">
-          ${formHtml(cur, tier, tier === 1 ? 'Base' : 'Evolved', ci * 3 + tier - 1, curOkClass, 'Current form')}
+          ${formHtml(cur, tier, tier === 1 ? 'Base' : tier === 2 ? 'Evolved' : 'Ascended', G.heroForm(cls.id, tier), curOkClass, 'Current form')}
           <div class="evo-arrow">⟶</div>
-          ${formHtml(next, tier + 1, 'Evolution', ci * 3 + tier, 'next', 'Next form')}
+          ${formHtml(next, tier + 1, 'Evolution', G.heroForm(cls.id, tier + 1), 'next', 'Next form')}
         </div>
         <div class="evo-chain">${chain}</div>
         <div class="evo-section-label">Requirements for ascension</div>
@@ -817,7 +826,7 @@ export class UI {
     const st = this.state, me = st.me, el = this.el;
     const cls = G.CLASS_BY_ID[me.cls] || G.CLASSES[0];
     // portrait / identity
-    const form = G.CLASSES.indexOf(cls) * 3 + clamp(me.tier - 1, 0, 2);
+    const form = G.heroForm(me.cls, me.tier);
     if (this.portraitSprite && this.portraitSprite.form !== form) {
       this.portraitSprite.form = form; this.el.playerCard.style.setProperty('--accent', cls.color);
     }
@@ -942,7 +951,7 @@ export class UI {
     let ctxHtml = '';
     if (!me.dead) {
       if (pending && !canAsc) ctxHtml = '';
-      if (nearEvolve && tier < 3) {
+      if (nearEvolve && tier < (this.ascendState.maxTier || 3)) {
         ctxHtml = canAsc
           ? `${icon('crown')}<b>E</b> — Ascend with Fate Weaver Lyra`
           : `${icon('mark')}<b>E</b> — Speak with Fate Weaver Lyra`;

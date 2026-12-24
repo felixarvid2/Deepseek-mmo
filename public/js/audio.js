@@ -98,6 +98,7 @@ export class AudioFx {
       case 'ward': this.tone(330, 0.3, 'triangle', 0.12, 495); this.tone(660, 0.22, 'sine', 0.06, 990, 0.04); break;
       case 'flask': this.tone(420, 0.1, 'sine', 0.12, 760); this.tone(640, 0.16, 'sine', 0.08, 960, 0.08); break;
       case 'mark': this.tone(240, 0.24, 'sawtooth', 0.1, 130); this.tone(880, 0.16, 'triangle', 0.06, 1760, 0.03); break;
+      case 'summon': this.tone(150, 0.32, 'sawtooth', 0.14, 70); this.noise(0.26, 0.12, 520, 0, 0.6); this.tone(392, 0.22, 'triangle', 0.06, 196, 0.06); break;
       case 'bossSlam': this.tone(64, 0.6, 'sawtooth', 0.24, 30); this.noise(0.5, 0.24, 320, 0, 0.5); break;
       case 'mhit': case 'bossBite': this.noise(0.1, 0.13, 1200, 0, 0.8); this.tone(160, 0.09, 'triangle', 0.08, 90); break;
       default: this.tone(600, 0.1, 'triangle', 0.08);
