@@ -39,6 +39,9 @@
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></symbol>
     <symbol id="i-crystal" viewBox="0 0 24 24"><path d="M12 2l6 7-6 13-6-13zM12 2v20M6 9h12"/></symbol>
     <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 18l2-11 5 5 2-8 2 8 5-5 2 11zM3 21h18"/></symbol>
+    <symbol id="i-quest" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.5 11h6M9.5 14.5h6M9.5 18h3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 00-9 0v4.5zM10 20h4M12 3v2"/></symbol>
   </defs></svg>
 
   <div id="app">
@@ -98,7 +101,7 @@
         <section class="class-grid" id="class-grid" aria-label="Choose a class"></section>
       </main>
       <footer class="create-foot">
-        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
+        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact</span><span><b>J</b> journal</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
       </footer>
     </div>
 
@@ -135,6 +138,11 @@
           <div class="ascend-reqs" id="ascend-reqs"></div>
           <button type="button" class="btn ascend-btn" id="ascend-btn"><svg class="ico"><use href="#i-crown"/></svg><span>Speak with Fate Weaver</span><kbd>E</kbd></button>
         </section>
+
+        <section class="panel quest-panel hidden" id="quest-panel">
+          <div class="quest-head"><span class="eyebrow">EVENT QUESTS</span><span class="quest-count" id="quest-count">0 active</span></div>
+          <div class="quest-list" id="quest-list"></div>
+        </section>
       </div>
 
       <div class="hud-top-center">
@@ -167,6 +175,7 @@
         <div class="util-row">
           <button class="icon-btn" id="btn-sound" title="Toggle sound (M)"><svg class="ico"><use href="#i-sound"/></svg></button>
           <button class="icon-btn" id="btn-chat" title="Toggle chat"><svg class="ico"><use href="#i-chat"/></svg></button>
+          <button class="icon-btn" id="btn-journal" title="Quest journal (J)"><svg class="ico"><use href="#i-book"/></svg></button>
           <button class="icon-btn" id="btn-help" title="How to play (H)"><svg class="ico"><use href="#i-help"/></svg></button>
         </div>
       </div>
@@ -224,6 +233,38 @@
       </div>
     </div>
 
+    <!-- quest dialog modal -->
+    <div id="quest-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Quest dialog">
+      <div class="modal-card quest-card">
+        <button class="modal-close icon-btn" data-close="quest" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow" id="quest-eyebrow">QUEST</div>
+        <h2 class="modal-title" id="quest-title">Quest</h2>
+        <div id="quest-body"></div>
+        <div class="modal-actions" id="quest-actions"></div>
+      </div>
+    </div>
+
+    <!-- choice modal -->
+    <div id="choice-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Decision">
+      <div class="modal-card choice-card">
+        <div class="eyebrow" id="choice-eyebrow">DECISION</div>
+        <h2 class="modal-title" id="choice-title">Make your choice</h2>
+        <div id="choice-body"></div>
+        <div class="choice-options" id="choice-options"></div>
+      </div>
+    </div>
+
+    <!-- journal modal -->
+    <div id="journal-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Quest journal">
+      <div class="modal-card journal-card">
+        <button class="modal-close icon-btn" data-close="journal" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">WAYFARER'S JOURNAL</div>
+        <h2 class="modal-title">Event Quests</h2>
+        <div id="journal-body"></div>
+        <div class="modal-actions"><span class="evo-note">Quest givers show a gold <b>!</b> over their head. Press <kbd>J</kbd> to open this journal.</span><button class="btn gold" data-close="journal">Close</button></div>
+      </div>
+    </div>
+
     <!-- help modal -->
     <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play">
       <div class="modal-card help-card">
@@ -265,6 +306,17 @@
               <li>Each wild zone has one <b>Alpha</b> elite monster: bigger, tougher, with a gold aura and 2.6× rewards. Look for the gold dot on the minimap.</li>
               <li><b>Aether Leviathan</b>, the world boss, rises in the Umbral Chasm. It stamps a wide shockwave — step out or ward yourself.</li>
               <li>Click the minimap to travel. <b>Enter</b> opens world chat. <b>M</b> mutes sound.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>Event quests</h3>
+            <ul>
+              <li>Gold <b>!</b> over a head means a quest is ready. Gold <b>?</b> means a quest is ready to turn in.</li>
+              <li>Talk to quest givers, then follow the tracker at the top-left and the gold marker on your minimap.</li>
+              <li>Quests are <b>scripted events</b>: wake singing stones in order, escort spirits and survive ambushes, hold rings against waves, break wards around bosses, chase echoes, and make choices that change your reward.</li>
+              <li>Click a glowing object or press <kbd>F</kbd> next to it to interact.</li>
+              <li>If you fall, the current stage resets. Your quest stays in your journal.</li>
+              <li><kbd>J</kbd> opens your journal to review events, clues and rewards.</li>
             </ul>
           </div>
         </div>

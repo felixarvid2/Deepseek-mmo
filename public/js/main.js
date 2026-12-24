@@ -1,5 +1,6 @@
 // AETHERFALL Online - client entry: connection, state, input, game loop
 import * as G from '/shared/game-data.js';
+import * as Q from '/shared/quests.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { AudioFx } from './audio.js';
@@ -13,8 +14,9 @@ const state = {
   ws: null, phase: 'loading', joined: false,
   reconnectAttempts: 0, reconnectTimer: null, wsHadSession: false,
   token: null,
-  me: null, players: new Map(), monsters: new Map(), boss: null, online: 1,
-  targetId: null, hoverId: null, hoverNpc: null, pendingSkill: null, autoAttack: false,
+  me: null, players: new Map(), monsters: new Map(), boss: null, online: 1, events: [],
+  targetId: null, hoverId: null, hoverNpc: null, hoverEv: null, hoverEvKey: null, pendingSkill: null, autoAttack: false,
+  pendingInteract: null, pendingNpc: null,
   keys: new Set(), lastInput: { x: 0, y: 0 }, modal: null, _modalPrev: null,
   serverOffset: 0, lastSnapAt: 0, _lastFollowSend: 0, _evoSig: '',
   soundOff: false, chatHistory: [],
@@ -73,7 +75,8 @@ function handleMessage(m) {
       state.token = null;
       try { localStorage.removeItem('aetherfall.token'); } catch {}
       state.joined = false; state.phase = 'create'; state.me = null; state.modal = null;
-      state.players.clear(); state.monsters.clear(); state.targetId = null; state.pendingSkill = null; state.keys.clear();
+      state.players.clear(); state.monsters.clear(); state.events = []; state.targetId = null; state.pendingSkill = null; state.keys.clear();
+      state.pendingInteract = null; state.pendingNpc = null; state.hoverEv = null; state.hoverEvKey = null;
       renderer.setMode('attract'); renderer.camInit = false; renderer.fx = []; renderer.particles = []; renderer.floaters = [];
       if (ui) { ui.setReconnect(false); ui.resetCreateForm(); ui.showCreate(); }
       break;
@@ -104,12 +107,13 @@ function onWelcome(m) {
   state.boss = m.boss; state.online = m.online || 1;
   state.phase = 'playing'; state.joined = true; state.wsHadSession = true;
   state.reconnectAttempts = 0;
-  state.targetId = null; state.hoverId = null; state.hoverNpc = null; state.pendingSkill = null; state.autoAttack = false;
+  state.targetId = null; state.hoverId = null; state.hoverNpc = null; state.hoverEv = null; state.hoverEvKey = null; state.pendingSkill = null; state.autoAttack = false;
+  state.pendingInteract = null; state.pendingNpc = null;
   state.keys.clear(); state.lastInput = { x: 0, y: 0 };
   state._evoSig = `${m.you.tier}|${m.you.level}|${m.you.jobLevel}|${m.you.credits}`;
   state._modalPrev = null;
   if (entering) {
-    state.players.clear(); state.monsters.clear();
+    state.players.clear(); state.monsters.clear(); state.events = [];
     renderer.fx = []; renderer.particles = []; renderer.floaters = [];
   }
   renderer.setMode('game'); renderer.camInit = false;
@@ -136,7 +140,7 @@ function onSelf(m) {
   if (m.you.dead && state.modal) ui.closeModals();
   if (state.modal === 'evolve' && sigChanged) ui.renderEvolveModal();
   // respawn: drop any stale local movement
-  if (m.you.dead) { state.keys.clear(); state.pendingSkill = null; state.autoAttack = false; }
+  if (m.you.dead) { state.keys.clear(); state.pendingSkill = null; state.autoAttack = false; state.pendingInteract = null; state.pendingNpc = null; }
 }
 
 function onSnap(m) {
@@ -158,8 +162,10 @@ function onSnap(m) {
     let e = state.monsters.get(d.i);
     if (!e) { e = { rx: d.x, ry: d.y }; state.monsters.set(d.i, e); }
     e.i = d.i; e.k = d.k; e.x = d.x; e.y = d.y; e.h = d.h; e.m = d.m; e.v = d.v; e.f = d.f; e.tid = d.t; e.e = d.e || 0;
+    e.n = d.n || null; e.sm = d.sm || 1; e.w = d.w || 0; e.q = d.q || 0;
   }
   for (const id of [...state.monsters.keys()]) if (!seenM.has(id)) state.monsters.delete(id);
+  state.events = Array.isArray(m.ev) ? m.ev : [];
 
   if (state.targetId && !state.monsters.has(state.targetId)) {
     state.targetId = null; state.autoAttack = false; state.pendingSkill = null;
@@ -210,7 +216,14 @@ function onFx(e) {
     }
     case 'mdeath': {
       renderer.addDeathFx(e); audio.death(!!e.boss);
-      if (e.boss) setTimeout(() => { if (state.joined) ui.toast('The Aether Leviathan falls! The rifts calm for a while.', 'levelup', 5200); }, 350);
+      if (e.boss && !e.quest) setTimeout(() => { if (state.joined) ui.toast('The Aether Leviathan falls! The rifts calm for a while.', 'levelup', 5200); }, 350);
+      break;
+    }
+    case 'float': renderer.addFloatFx(e); break;
+    case 'whiteout': renderer.addWhiteoutFx(e); break;
+    case 'questdone': {
+      renderer.addQuestDoneFx(e); audio.quest();
+      if (state.me && e.pid === state.me.id) ui.flash('rgba(255,236,170,0.5)');
       break;
     }
     case 'death': {
@@ -256,11 +269,14 @@ function sendInput(x, y) {
 }
 function clearKeys() { state.keys.clear(); }
 function stopAllMovement() {
-  clearKeys(); state.pendingSkill = null; state.autoAttack = false;
+  clearKeys(); state.pendingSkill = null; state.autoAttack = false; state.pendingInteract = null; state.pendingNpc = null;
   state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 });
+  const p = state.me ? state.players.get(state.me.id) : null;
+  if (p && state.joined) send({ t: 'moveTo', x: p.x, y: p.y });
 }
 function refreshMoveInput() {
   if (!state.joined || !state.me || state.me.dead) return;
+  state.pendingInteract = null; state.pendingNpc = null;
   const k = state.keys;
   const right = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
   const up = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
@@ -386,6 +402,80 @@ function walkToLyra(notify = true) {
   if (notify) ui.toast('Walking to Fate Weaver Lyra in Nexus Haven…', 'info', 3200);
   audio.uiClick();
 }
+// ------------------------------------------------------------------ quest interactions
+function evKey(ev) { return `${ev.q || ''}|${ev.r || ev.t || ''}|${ev.x}|${ev.y}`; }
+function npcQuestAt(npc) { return state.me ? Q.npcQuestState(npc.id, state.me) : null; }
+function npcTalkSpot(npc) {
+  const cands = [[1.4, 0.4], [-1.4, 0.4], [0.2, 1.4], [0.2, -1.4], [1.2, 1.2], [-1.2, 1.2]];
+  for (const [dx, dy] of cands) { const x = npc.x + dx, y = npc.y + dy; if (G.isWalkable(x, y, 0.32)) return { x, y }; }
+  return { x: npc.x + 1.4, y: npc.y + 0.4 };
+}
+function interactEvent(ev) {
+  if (!state.joined || !state.me || state.me.dead || state.modal || !ev || !ev.act) return;
+  const local = localEntity(); if (!local) return;
+  if (Math.hypot(local.x - ev.x, local.y - ev.y) > 2.9) {
+    walkTo(ev.x, ev.y, '#ffd67e');
+    state.pendingInteract = { q: ev.q, r: ev.r || undefined, t: ev.t, x: ev.x, y: ev.y, until: performance.now() + 12000 };
+    return;
+  }
+  audio.uiClick(); state.pendingInteract = null;
+  send({ t: 'q', action: 'interact', id: ev.q, role: ev.r || undefined, target: ev.t });
+}
+function talkNpc(npc, speakIfIdle) {
+  if (!state.joined || !state.me || state.me.dead || !npc) return;
+  const qs = npcQuestAt(npc);
+  const local = localEntity();
+  const near = local && Math.hypot(local.x - npc.x, local.y - npc.y) <= 6.2;
+  if (qs) {
+    if (!near) {
+      const spot = npcTalkSpot(npc); clearKeys(); state.pendingSkill = null; state.autoAttack = false; state.targetId = null;
+      send({ t: 'moveTo', x: spot.x, y: spot.y }); renderer.addPing(spot.x, spot.y, '#ffd67e');
+      state.pendingNpc = { id: npc.id, until: performance.now() + 12000 };
+      ui.toast(`Walking to ${npc.name}…`, 'info', 2600); audio.uiClick();
+      return;
+    }
+    state.pendingNpc = null; audio.uiClick(); ui.openQuestDialog(npc);
+    return;
+  }
+  if (npc.role === 'evolve') {
+    if (near) { audio.uiClick(); ui.openEvolve(); }
+    else walkToLyra(true);
+    return;
+  }
+  if (speakIfIdle) { audio.uiClick(); ui.toast(`${npc.name}: “${npc.line}”`, 'info', 7200); }
+}
+function useInteract() {
+  if (!state.joined || !state.me || state.me.dead || state.modal) return;
+  const local = localEntity(); if (!local) return;
+  const npcs = G.NPCS.map((n) => ({ n, d: Math.hypot(local.x - n.x, local.y - n.y) })).filter((o) => o.d <= 6.2).sort((a, b) => a.d - b.d);
+  for (const { n } of npcs) { if (npcQuestAt(n) || n.role === 'evolve') { talkNpc(n, true); return; } }
+  const evs = state.events.filter((e) => e.act && e.i).map((e) => ({ e, d: Math.hypot(local.x - e.x, local.y - e.y) })).filter((o) => o.d <= 3.4).sort((a, b) => a.d - b.d);
+  if (evs.length) { interactEvent(evs[0].e); return; }
+  const far = state.events.filter((e) => e.act && e.i).map((e) => ({ e, d: Math.hypot(local.x - e.x, local.y - e.y) })).sort((a, b) => a.d - b.d)[0];
+  if (far && far.d <= 16) { toastLocal(`${far.e.n || 'Objective'}: walk closer to interact.`, 'info'); renderer.addPing(far.e.x, far.e.y, '#ffd67e'); return; }
+  if (npcs.length) { talkNpc(npcs[0].n, true); return; }
+  toastLocal('Nothing to interact with here. Look for a gold ! or a glowing objective.', 'info');
+}
+function processPending() {
+  if (!state.joined || !state.me || state.me.dead || state.modal) return;
+  const local = localEntity(); if (!local) return;
+  const nowP = performance.now();
+  const pi = state.pendingInteract;
+  if (pi) {
+    const ev = nowP > pi.until ? null : state.events.find((e) => e.q === pi.q && (e.r || undefined) === pi.r && e.t === pi.t && Math.abs(e.x - pi.x) < 0.6 && Math.abs(e.y - pi.y) < 0.6);
+    if (!ev || !ev.act) state.pendingInteract = null;
+    else if (Math.hypot(local.x - ev.x, local.y - ev.y) <= 2.9) {
+      state.pendingInteract = null; audio.uiClick();
+      send({ t: 'q', action: 'interact', id: ev.q, role: ev.r || undefined, target: ev.t });
+    }
+  }
+  const pn = state.pendingNpc;
+  if (pn) {
+    const npc = nowP > pn.until ? null : G.NPCS.find((n) => n.id === pn.id);
+    if (!npc || !npcQuestAt(npc)) state.pendingNpc = null;
+    else if (Math.hypot(local.x - npc.x, local.y - npc.y) <= 6.2) { state.pendingNpc = null; audio.uiClick(); ui.openQuestDialog(npc); }
+  }
+}
 function walkTo(wx, wy, color = '#8fe6ff') {
   if (!Number.isFinite(wx) || !Number.isFinite(wy)) return;
   wx = Math.max(2.4, Math.min(G.MAP.N - 2.4, wx)); wy = Math.max(2.4, Math.min(G.MAP.N - 2.4, wy));
@@ -421,6 +511,7 @@ function setupInput() {
     if (state.modal) {
       if (e.code === 'Escape') { ui.closeModals(); }
       else if (e.code === 'KeyH' && state.modal === 'help') ui.closeModals();
+      else if (e.code === 'KeyJ' && state.modal === 'journal') ui.closeModals();
       return;
     }
     switch (e.code) {
@@ -432,6 +523,8 @@ function setupInput() {
       case 'KeyH': ui.toggleHelp(); stopAllMovement(); break;
       case 'KeyM': toggleSound(); break;
       case 'KeyE': handleE(); break;
+      case 'KeyF': useInteract(); break;
+      case 'KeyJ': ui.toggleJournal(); break;
       case 'KeyR': useFlask(); break;
       case 'Space': basicAttack(); break;
       case 'Tab': cycleTarget(); break;
@@ -465,22 +558,24 @@ function setupInput() {
 
   // canvas mouse
   const clearHover = () => {
-    if (state.hoverId !== null || state.hoverNpc !== null) { state.hoverId = null; state.hoverNpc = null; canvas.style.cursor = 'default'; }
+    if (state.hoverId !== null || state.hoverNpc !== null || state.hoverEvKey !== null) { state.hoverId = null; state.hoverNpc = null; state.hoverEv = null; state.hoverEvKey = null; canvas.style.cursor = 'default'; }
     if (ui) ui.hideTooltip();
   };
   canvas.addEventListener('mousemove', (e) => {
     if (!state.joined || state.phase !== 'playing' || state.modal || (state.me && state.me.dead)) { clearHover(); return; }
     const rect = canvas.getBoundingClientRect(); const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
     const mid = renderer.pickMonster(sx, sy);
-    const npc = mid ? null : renderer.pickNpc(sx, sy);
-    const hid = mid || null, nid = npc ? npc.id : null;
-    if (hid !== state.hoverId || nid !== state.hoverNpc) {
-      state.hoverId = hid; state.hoverNpc = nid;
-      canvas.style.cursor = mid ? 'crosshair' : npc ? 'pointer' : 'default';
+    const ev = mid ? null : renderer.pickEvent(sx, sy);
+    const npc = mid || ev ? null : renderer.pickNpc(sx, sy);
+    const hid = mid || null, nid = npc ? npc.id : null, ekey = ev ? evKey(ev) : null;
+    if (hid !== state.hoverId || nid !== state.hoverNpc || ekey !== state.hoverEvKey) {
+      state.hoverId = hid; state.hoverNpc = nid; state.hoverEv = ev; state.hoverEvKey = ekey;
+      canvas.style.cursor = mid ? 'crosshair' : (npc || ev) ? 'pointer' : 'default';
       if (mid) { const m = state.monsters.get(mid); if (m) ui.showMonsterTooltip(m, e.clientX, e.clientY); else ui.hideTooltip(); }
+      else if (ev) ui.showEventTooltip(ev, e.clientX, e.clientY);
       else if (npc) ui.showNpcTooltip(npc, e.clientX, e.clientY);
       else ui.hideTooltip();
-    } else if (mid) ui.moveTooltip(e.clientX, e.clientY);
+    } else if (mid || ev || npc) ui.moveTooltip(e.clientX, e.clientY);
   });
   canvas.addEventListener('mouseleave', clearHover);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -491,17 +586,10 @@ function setupInput() {
     const rect = canvas.getBoundingClientRect(); const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
     const mid = renderer.pickMonster(sx, sy);
     if (mid) { setTarget(mid, true); audio.uiClick(); return; }
+    const ev = renderer.pickEvent(sx, sy);
+    if (ev) { interactEvent(ev); return; }
     const npc = renderer.pickNpc(sx, sy);
-    if (npc) {
-      audio.uiClick();
-      if (npc.role === 'evolve') {
-        const local = localEntity();
-        if (local && Math.hypot(local.x - npc.x, local.y - npc.y) <= 5.2) ui.openEvolve(); else walkToLyra(true);
-      } else {
-        ui.toast(`${npc.name}: “${npc.line}”`, 'info', 7200);
-      }
-      return;
-    }
+    if (npc) { talkNpc(npc, true); return; }
     const w = renderer.screenToWorld(sx, sy);
     if (w.x < 2 || w.x > G.MAP.N - 2 || w.y < 2 || w.y > G.MAP.N - 2) return;
     clearTarget();
@@ -543,6 +631,9 @@ function wireUI() {
     onTravel: () => walkToLyra(true),
     onChat: (text) => { send({ t: 'chat', text }); audio.uiClick(); },
     onToggleSound: () => toggleSound(),
+    onQuestAccept: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'q', action: 'accept', id }); },
+    onQuestTalk: (npcId) => { if (state.joined && state.me && !state.me.dead) send({ t: 'q', action: 'talk', npc: npcId }); },
+    onQuestChoose: (id, choice) => { if (state.joined && state.me && !state.me.dead) send({ t: 'q', action: 'choose', id, choice }); },
   };
   ui.setSound(true);
 }
@@ -555,6 +646,7 @@ function frame(nowMs) {
   if (state.modal && !state._modalPrev && state.joined) stopAllMovement();
   state._modalPrev = state.modal;
   try {
+    processPending();
     renderer.render(dt, state);
     if (ui) ui.tick(nowMs, renderer);
   } catch (err) {
@@ -582,7 +674,7 @@ async function boot() {
   }
   setBootProgress(0.97, 'Painting the map of Aetheria…');
   ui = new UI(state, audio, renderer);
-  window.__aether = { state, renderer, ui, audio, G };
+  window.__aether = { state, renderer, ui, audio, G, Q };
   wireUI();
   setupInput();
   renderer.snapCamera(43.5, 42, 'attract');

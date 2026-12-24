@@ -1,6 +1,6 @@
 # Aetherfall Online
 
-**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in seven zones, hunt Alpha elites, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in seven zones, hunt Alpha elites, play six scripted event quests, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
 All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge).
 
@@ -28,6 +28,8 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 - **Seven zones.** A safe hub, six wild zones with level bands, level-banded monster spawns, and a world boss.
 - **Fifteen wild monster types.** Each zone has its own mix, from Mossbots to Frostfang Wolves, Dune Stalkers and Obsidian Colossi.
 - **Alpha elites.** Every wild zone hides one Alpha monster with a golden aura: 2.4× health, 1.35× attack, 1.3× defense and 2.6× rewards. Alphas have a gold HP bar and a gold dot on the minimap.
+- **Six scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
+- **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, zone weather in every wild zone (fireflies and pollen, marsh mist and spores, foundry embers, void dust, snow and whiteouts, heat haze), animated event props and rings, and quest markers on NPCs and the minimap.
 - **Living weather.** Snow falls in Frostspire Reach; warm sun dust drifts through Solstice Wastes.
 - **RO-inspired play.** Click-to-move, click or `Space` to auto-attack, target-based skills, a hotbar, a flask, job levels, and a job-change style ascension at an NPC.
 - **Co-op tools.** World chat, shared XP for players who damage the same monster, ally heals and wards, and boss announcements.
@@ -59,11 +61,34 @@ Open <http://localhost:3000>. No build step is needed: the browser loads ES modu
 | `Tab` | Cycle to the next nearest monster |
 | `1` – `4` | Class skills. If the target is out of range, the slot pulses and you walk closer, then cast |
 | `R` | Drink an Aether Flask (+40% HP and +15% SP; refills for 30 credits when empty) |
+| `F` | Interact with the nearest event object, quest NPC or quest monster (you walk there by yourself if it is far) |
+| `J` | Open the quest journal: active quests, objectives, stage details, available and locked quests |
 | `E` | Open the Path of Ascension; use **Walk to Lyra** inside it if she is far away |
 | `Enter` | Open world chat; `Enter` sends, `Esc` cancels |
 | `Left click minimap` | Travel to a point on the map |
 | `H` / `M` | Field guide / mute sound |
 | `Esc` | Clear target or close the open window |
+
+## Event quests
+
+Quest givers show a marker over their heads and on the minimap: `!` new quest, `…` quest in progress, `?` ready to turn in. The tracker on the left shows the current objective. Click a quest object, a quest monster or an NPC, or press `F` to interact. Every decision step opens a choice window.
+
+| Quest | Giver | Level | Requires | Scripted events |
+| --- | --- | --- | --- | --- |
+| The Singing Stones | Gatekeeper Orin | 1 | — | Wake three stones in the carved order (Leaf, Sun, Moon); a wrong stone resets the sequence. Slimes ambush mid-puzzle. Escort the Awakened Sprite to the old waystone. |
+| The Drowned Bell | Gatekeeper Orin | 6 | The Singing Stones | Ring the Drowned Bell beside a marsh pond, then hold the ring for 24 seconds against four waves. Choose: lay the spirit to rest, or take the bell's echo. |
+| The Cinder Heart | Fate Weaver Lyra | 13 | The Drowned Bell | Wake the cold forge core. The Forge Warden rises behind two Anvil Wards: break both wards to drop its shield, then defeat the warden. Choose: free the spark, or keep it. |
+| Echoes of the Rift | Fate Weaver Lyra | 21 | The Cinder Heart | Seal four rift anchors in pulse order (Sun, Moon, Star, Void). Void Sentinels ambush after the second seal. Catch the Rift Echo on its ring. Choose: close the rift, or bind the echo. |
+| The Frozen Chorus | Frostwarden Sela | 26 | — | Thaw three ice tombs; wolves ambush from the ice. Escort the Frost Sprite to the Glacier Shrine while a whiteout sweeps the snowfields and ambushers close in. |
+| The Sun Eater | Sunwarden Kael | 34 | The Frozen Chorus | Wake the Sun Obelisk. Shatter two Sun Mirrors to expose the Eclipse Herald, defeat it, then hold the obelisk for 20 seconds against three waves. Choose: shatter the Eclipse Core, or bind it to the obelisk. |
+
+Event rules:
+
+- Quest objects, rings, sprites and markers are streamed from the server and draw above the world with their own glow, labels and minimap dots.
+- Quest monsters belong to the player who summoned them and only that player can damage them. They give quest credit, not normal loot or XP.
+- Warded bosses take only 12% damage until their wards break.
+- Progress is saved per step. After a death, an escort stage resets to its start, while defend, boss and chase stages restart. A disconnect pauses the stage.
+- While a player is in a boss, defend, chase or escort stage, wandering zone monsters ignore that player so event adds cannot ruin the scene.
 
 ## Classes
 
@@ -130,6 +155,7 @@ npm run forge
 ```
 server.js             Authoritative server: Express static hosting, WebSocket gameplay, saves
 shared/game-data.js   Shared rules: classes, skills, map, zones, monsters, progression
+shared/quests.js      Event quest definitions and quest-log helpers (shared by server and client)
 public/
   index.html          App shell, HUD, modals
   css/style.css       Sci-fantasy UI
@@ -154,6 +180,8 @@ data/                 Runtime save file (git-ignored)
 - Chat is rate-limited, cut to 160 characters and cleaned of control characters before broadcast. Names must be 2–14 letters, numbers or underscores, and hero names are unique.
 
 ## Testing notes
+
+Event quests were checked end to end with a scripted WebSocket bot (`node tools/preview/test_quest.mjs 1..6`, a local helper that is not part of the repository): accept, every stage, wrong-order resets, ambushes, wards, waves, chase, escort, whiteout, each choice bonus, completion, and save/resume across a server restart. All six quests passed. In the browser, the creation screen, quest dialog, Accept button, quest tracker, quest tooltips and the forest quest glade were checked; the other zone events were not viewed in the browser.
 
 The game was developed and checked in Chromium at 1024 × 693, plus one layout check at 390 × 844.
 

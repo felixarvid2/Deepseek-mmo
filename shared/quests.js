@@ -1,0 +1,459 @@
+// AETHERFALL Online - quests and scripted events.
+// Shared by the authoritative server and the browser client.
+// A quest is a chain of scripted stages; none of them is a simple kill count.
+
+export const QUESTS = [
+  // ------------------------------------------------------------------ Q1: Verdant Circuit
+  {
+    id: 'song_of_stones', name: 'The Singing Stones', chapter: 'Verdant Circuit',
+    giver: 'gate', minLevel: 1, requires: [], zone: 'forest', icon: '♪',
+    summary: 'Wake the three singing stones in the carved order, then lead the Awakened Sprite to the old waystone.',
+    intro: 'The Verdant stones are humming again. Something small and bright is lost out there. Wake the three singing stones in the carved order, then lead what answers to the old waystone. Come back and tell me what you saw.',
+    progressLine: 'The three singing stones stand in a quiet glade at the southern edge of the Verdant Circuit, close to Nexus Haven. The old post reads: Leaf, then Sun, then Moon.',
+    turnInLine: 'You woke the stones and walked the Sprite home? Then the old road remembers its song. Take this, wayfarer.',
+    rewards: { xp: 90, jobXp: 45, credits: 40 },
+    steps: [
+      {
+        type: 'sequence',
+        text: 'Wake the three singing stones in the carved order.',
+        clue: 'Leaf → Sun → Moon',
+        order: ['leaf', 'sun', 'moon'],
+        objects: [
+          { role: 'leaf', short: 'Leaf', label: 'Stone of the Leaf', x: 25.5, y: 38.5, prop: 'runestone', color: '#8fe07f' },
+          { role: 'sun', short: 'Sun', label: 'Stone of the Sun', x: 29.5, y: 39.5, prop: 'runestone', color: '#ffd36e' },
+          { role: 'moon', short: 'Moon', label: 'Stone of the Moon', x: 33.5, y: 38.5, prop: 'runestone', color: '#9fb8ff' },
+        ],
+        wrongMsg: 'The stones fall silent. Touch them in the carved order: Leaf, Sun, Moon.',
+        ambushAfter: { when: 2, monsters: [{ type: 'glitch_slime', n: 3, hpMult: 0.8 }], msg: 'The waking hum draws hungry slimes from the moss!' },
+      },
+      {
+        type: 'escort',
+        text: 'Lead the Awakened Sprite to the old waystone.',
+        start: { x: 33.5, y: 38.5 },
+        dest: { x: 26.5, y: 36.5, r: 2.3, label: 'Old Waystone' },
+        sprite: { mon: 'crystal_wisp', name: 'Awakened Sprite', scale: 0.72, color: '#9fe8ff' },
+        ambush: { at: 0.45, monsters: [{ type: 'glitch_slime', n: 3, hpMult: 0.8 }], msg: 'Slimes burst from the moss and block the path!' },
+        startMsg: 'An Awakened Sprite rises from the stones and drifts to your side. Lead it to the old waystone!',
+      },
+      { type: 'talk', npc: 'gate', text: 'Return to Gatekeeper Orin in Nexus Haven.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q2: Glasswater Marsh
+  {
+    id: 'drowned_bell', name: 'The Drowned Bell', chapter: 'Glasswater Marsh',
+    giver: 'gate', minLevel: 6, requires: ['song_of_stones'], zone: 'marsh', icon: '🔔',
+    summary: 'Ring the Drowned Bell, survive what answers, then decide what to do with the spirit that rises.',
+    intro: 'The marsh folk hear a bell under Glasswater, yet nobody rang it. Find the Drowned Bell and ring it. If the deep answers, stand your ground. And choose well what to do with what rises.',
+    progressLine: 'The Drowned Bell lies beside a pond in northern Glasswater Marsh, east of Nexus Haven. Ring it, then hold your ground.',
+    turnInLine: 'The bell is quiet now. You made a choice down there — I hope it was the right one.',
+    rewards: { xp: 220, jobXp: 110, credits: 90 },
+    steps: [
+      {
+        type: 'interact',
+        text: 'Find the Drowned Bell at the edge of Glasswater Marsh and ring it.',
+        object: { role: 'bell', label: 'Drowned Bell', x: 55.5, y: 31.5, prop: 'waystone', color: '#76b8ff', scale: 1.05 },
+        msg: 'You pull the rope. A deep note rolls across the water…',
+      },
+      {
+        type: 'defend', autoStart: true,
+        text: 'Survive while the bell tolls. Stay near the Drowned Bell.',
+        anchor: { x: 55.5, y: 31.5, r: 9.5, label: 'Drowned Bell', prop: 'waystone', color: '#76b8ff', scale: 1.05 },
+        duration: 24,
+        startMsg: 'The bell tolls! Marsh creatures rise from the water!',
+        doneMsg: 'The bell falls silent. The marsh holds its breath.',
+        leaveMsg: 'You moved too far from the bell. The tolling fades.',
+        waves: [
+          { at: 0, monsters: [{ type: 'thorn_drone', n: 3, hpMult: 0.6, atkMult: 0.8 }] },
+          { at: 7, monsters: [{ type: 'rune_hound', n: 1, hpMult: 0.6, atkMult: 0.75 }, { type: 'crystal_wisp', n: 2, hpMult: 0.6, atkMult: 0.8 }] },
+          { at: 14, monsters: [{ type: 'rune_hound', n: 2, hpMult: 0.65, atkMult: 0.8 }] },
+          { at: 19, monsters: [{ type: 'thicket_golem', n: 1, hpMult: 0.4, atkMult: 0.6 }] },
+        ],
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the Drowned Spirit.',
+        prompt: 'A pale spirit rises from the water, wrapped in weed and bell-metal. It waits for your word.',
+        choices: [
+          { id: 'banish', label: 'Ring the bell again and lay the spirit to rest', result: 'The bell rings once, soft as a lullaby. The spirit whispers thanks and fades into the mist.', bonus: { jobXp: 40 } },
+          { id: 'take', label: "Take the bell's clapper as a trophy", result: 'The spirit wails and dissolves. The clapper is cold and heavy in your pack.', bonus: { credits: 60 } },
+        ],
+      },
+      { type: 'talk', npc: 'gate', text: 'Tell Gatekeeper Orin what happened at the marsh.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q3: Cinder Foundry
+  {
+    id: 'cinder_heart', name: 'The Cinder Heart', chapter: 'Cinder Foundry',
+    giver: 'fate', minLevel: 13, requires: ['drowned_bell'], zone: 'foundry', icon: '✦',
+    summary: 'Wake the cold forge core, break the Anvil Wards, defeat the Forge Warden, then decide what becomes of the last spark.',
+    intro: 'The Cinder Foundry still holds one warm heart, and its warden will not let it rest. Touch the cold forge core. Break the Anvil Wards that shield the Forge Warden and put it down. Then decide what becomes of the last spark.',
+    progressLine: 'Seek the cold forge core on the eastern rim of the Cinder Foundry, south-east of Nexus Haven.',
+    turnInLine: 'The Cinder Heart is settled. I saw its light cross the sky — or felt it vanish. Both are endings.',
+    rewards: { xp: 520, jobXp: 240, credits: 170 },
+    steps: [
+      {
+        type: 'interact',
+        text: 'Touch the cold forge core in the Cinder Foundry.',
+        object: { role: 'core', label: 'Cold Forge Core', x: 78.5, y: 60.5, prop: 'vent', color: '#ff9a66', scale: 1.0 },
+        msg: 'Heat floods back into the forge. Something huge stirs among the anvils…',
+      },
+      {
+        type: 'boss',
+        text: 'Break the Anvil Wards, then defeat the Forge Warden.',
+        anchor: { x: 78.5, y: 60.5, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'ember_mech', name: 'Forge Warden', x: 78.5, y: 58.6, hpMult: 1.35, atkMult: 0.95, scaleMult: 1.32, speedMult: 0.9, elite: true, warded: true, color: '#ff9a66', aggro: 11 },
+          { role: 'ward', type: 'ember_mech', name: 'Anvil Ward', x: 75.2, y: 61.4, hpMult: 0.42, atkMult: 0.5, scaleMult: 0.7, speedMult: 0.55, color: '#ffcf7a', aggro: 7 },
+          { role: 'ward', type: 'ember_mech', name: 'Anvil Ward', x: 82.1, y: 61.2, hpMult: 0.42, atkMult: 0.5, scaleMult: 0.7, speedMult: 0.55, color: '#ffcf7a', aggro: 7 },
+        ],
+        startMsg: 'The forge wakes! The Forge Warden rises behind its Anvil Wards — break the wards first!',
+        wardsBrokenMsg: 'The Anvil Wards shatter — the Forge Warden is exposed!',
+        textWarded: 'Anvil Wards left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what becomes of the last spark of the Cinder Heart.',
+        prompt: 'The Cinder Heart cools in your hand. Its last spark rises and waits, bright as a falling star.',
+        choices: [
+          { id: 'free', label: 'Let the spark drift free', result: 'The ember rises like a firefly and fades among the stars. The foundry grows quiet and warm.', bonus: { jobXp: 90 } },
+          { id: 'keep', label: 'Take the ember for yourself', result: 'The ember sinks warm into your palm. Lyra will have questions — and the foundry grows cold.', bonus: { credits: 130 } },
+        ],
+      },
+      { type: 'talk', npc: 'fate', text: 'Return to Fate Weaver Lyra in Nexus Haven.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q4: Umbral Chasm
+  {
+    id: 'echoes_of_rift', name: 'Echoes of the Rift', chapter: 'Umbral Chasm',
+    giver: 'fate', minLevel: 21, requires: ['cinder_heart'], zone: 'chasm', icon: '◈',
+    summary: 'Seal the four rift anchors in the order they pulse, chase down the Rift Echo, then decide what its bargain is worth.',
+    intro: 'Four anchors stitch the Umbral Chasm shut, and something echoes between them. Seal the anchors in the order they pulse: Sun, Moon, Star, Void. Catch the echo that slips through while you work, and decide what its bargain is worth.',
+    progressLine: 'The anchors stand along the northern rim of the Umbral Chasm, west of Nexus Haven. The pulse order is Sun, Moon, Star, Void.',
+    turnInLine: 'The echo is quiet and the rift sleeps a little deeper. You chose its fate — I will weave it into your thread.',
+    rewards: { xp: 980, jobXp: 430, credits: 300 },
+    steps: [
+      {
+        type: 'sequence',
+        text: 'Seal the four rift anchors in the order they pulse.',
+        clue: 'Sun → Moon → Star → Void',
+        order: ['sun', 'moon', 'star', 'void'],
+        objects: [
+          { role: 'sun', short: 'Sun', label: 'Rift Anchor of the Sun', x: 22.5, y: 41.5, prop: 'runestone', color: '#ffd36e' },
+          { role: 'moon', short: 'Moon', label: 'Rift Anchor of the Moon', x: 18.5, y: 41.5, prop: 'runestone', color: '#9fb8ff' },
+          { role: 'star', short: 'Star', label: 'Rift Anchor of the Star', x: 14.5, y: 41.5, prop: 'runestone', color: '#c49bff' },
+          { role: 'void', short: 'Void', label: 'Rift Anchor of the Void', x: 12.5, y: 48.5, prop: 'runestone', color: '#ff7ad9' },
+        ],
+        wrongMsg: 'The anchors flare and go dark. Read the pulse order again: Sun, Moon, Star, Void.',
+        ambushAfter: { when: 2, monsters: [{ type: 'void_sentinel', n: 2, hpMult: 0.65, atkMult: 0.8 }], msg: 'The rift spits out Void Sentinels to stop the sealing!' },
+      },
+      {
+        type: 'chase',
+        text: 'Chase the Rift Echo and catch it!',
+        anchor: { x: 16.5, y: 48.5 },
+        arena: 7.5,
+        mon: 'crystal_wisp', name: 'Rift Echo', scale: 0.95, color: '#c49bff',
+        startMsg: 'A Rift Echo slips out of the last anchor! Run it down and catch it!',
+        caughtMsg: 'You catch the Rift Echo in your hands. It hums like a struck bell.',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the Rift Echo.',
+        prompt: 'The Rift Echo kneels in a fold of space. It offers a bargain: close the rift, or bind its echo to your name.',
+        choices: [
+          { id: 'close', label: 'Close the rift for good', result: 'You press the echo into the tear. The rift folds shut with a sound like a held breath released.', bonus: { jobXp: 140 } },
+          { id: 'bind', label: 'Bind the echo to your name', result: 'The echo sinks into your shadow. When you move, a second step answers — half a heartbeat late.', bonus: { credits: 180 } },
+        ],
+      },
+      { type: 'talk', npc: 'fate', text: "Bring the echo's story to Fate Weaver Lyra." },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q5: Frostspire Reach
+  {
+    id: 'frozen_chorus', name: 'The Frozen Chorus', chapter: 'Frostspire Reach',
+    giver: 'frostwarden', minLevel: 26, requires: [], zone: 'frost', icon: '❄',
+    summary: 'Thaw the three ice tombs, then lead the Frost Sprite to the Glacier Shrine while a whiteout closes in.',
+    intro: 'Three ice tombs sing under the snow. Thaw them, wake the Frost Sprite, and lead it home to the Glacier Shrine before the blizzard buries you both.',
+    progressLine: 'The ice tombs lie in the quiet western snowfields of Frostspire Reach, beside the Glacier Shrine. Loop around the ridge from the trailhead.',
+    turnInLine: 'The Chorus is whole again! Listen — the mountain sings softer now. You have the thanks of the Frostspire.',
+    rewards: { xp: 1200, jobXp: 520, credits: 380 },
+    steps: [
+      {
+        type: 'gather',
+        text: 'Thaw the three ice tombs in Frostspire Reach.',
+        objects: [
+          { role: 'tomb1', short: 'North Tomb', label: 'Ice Tomb', x: 59.5, y: 3.5, prop: 'ice_spire', color: '#a9e4ff', scale: 0.85 },
+          { role: 'tomb2', short: 'West Tomb', label: 'Ice Tomb', x: 56.5, y: 7.5, prop: 'ice_spire', color: '#a9e4ff', scale: 0.85 },
+          { role: 'tomb3', short: 'Low Tomb', label: 'Ice Tomb', x: 59.5, y: 9.5, prop: 'ice_spire', color: '#a9e4ff', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'frost_wolf', n: 2, hpMult: 0.65, atkMult: 0.75 }], msg: 'Frostfang Wolves were sleeping inside the ice!' },
+        msg: 'The ice splits with a clear ringing note. One more voice joins the Chorus.',
+      },
+      {
+        type: 'escort',
+        text: 'Lead the Frost Sprite to the Glacier Shrine.',
+        start: { x: 59.5, y: 9.5 },
+        dest: { x: 57.5, y: 2.5, r: 2.4, label: 'Glacier Shrine' },
+        sprite: { mon: 'aurora_wisp', name: 'Frost Sprite', scale: 0.85, color: '#a9e4ff' },
+        ambush: { at: 0.5, monsters: [{ type: 'frost_wolf', n: 2, hpMult: 0.7 }, { type: 'aurora_wisp', n: 1, hpMult: 0.7 }], msg: 'The blizzard howls — wolves close in on the Sprite!' },
+        whiteout: 18000,
+        startMsg: 'The last tomb opens and a Frost Sprite drifts out. Lead it to the Glacier Shrine!',
+        doneMsg: 'The Frost Sprite joins the Chorus. The snow settles into a soft, bright hush.',
+      },
+      { type: 'talk', npc: 'frostwarden', text: 'Return to Frostwarden Sela at the Frostspire trailhead.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q6: Solstice Wastes
+  {
+    id: 'sun_eater', name: 'The Sun Eater', chapter: 'Solstice Wastes',
+    giver: 'sunwarden', minLevel: 34, requires: ['frozen_chorus'], zone: 'solstice', icon: '☀',
+    summary: 'Wake the Sun Obelisk, shatter the Sun Mirrors to expose the Eclipse Herald, hold the obelisk while the eclipse breaks, then decide the fate of the dark core.',
+    intro: 'An Eclipse Herald walks the wastes, swallowing the light of our obelisk. Wake the Sun Obelisk, break its Sun Mirrors, and put the Herald down. Then hold the line while the eclipse breaks, and decide what to do with the dark core it leaves.',
+    progressLine: 'The Sun Obelisk stands at the heart of Solstice Wastes, west along the south road. Hold fast.',
+    turnInLine: 'The sun is whole again, wayfarer. The wastes will remember your name when the sand cools.',
+    rewards: { xp: 1900, jobXp: 820, credits: 600 },
+    steps: [
+      {
+        type: 'interact',
+        text: 'Wake the Sun Obelisk at the heart of the wastes.',
+        object: { role: 'obelisk', label: 'Sun Obelisk', x: 17.5, y: 87.2, prop: 'sun_obelisk', color: '#ffcf7a', existing: true },
+        msg: 'Light surges up the obelisk. A shadow peels away from the dunes and takes shape…',
+      },
+      {
+        type: 'boss',
+        text: 'Destroy the two Sun Mirrors, then defeat the Eclipse Herald.',
+        anchor: { x: 17.5, y: 87.2, r: 13 },
+        spawns: [
+          { role: 'boss', type: 'mirage_djinn', name: 'Eclipse Herald', x: 15.2, y: 84.8, hpMult: 1.5, atkMult: 1.0, scaleMult: 1.34, speedMult: 0.95, elite: true, warded: true, color: '#b58cff', aggro: 12 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Sun Mirror', x: 12.5, y: 87.5, hpMult: 1.5, atkMult: 0.4, scaleMult: 1.15, speedMult: 0.2, color: '#ffcf7a', aggro: 6 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Sun Mirror', x: 20.5, y: 84.5, hpMult: 1.5, atkMult: 0.4, scaleMult: 1.15, speedMult: 0.2, color: '#ffcf7a', aggro: 6 },
+        ],
+        startMsg: 'The Eclipse Herald unfolds from the shadow! Shatter its Sun Mirrors to drop its shield!',
+        wardsBrokenMsg: 'The Sun Mirrors shatter — the Eclipse Herald is exposed!',
+      },
+      {
+        type: 'defend', autoStart: true,
+        text: 'Hold the Sun Obelisk while the eclipse breaks.',
+        anchor: { x: 17.5, y: 87.2, r: 11.5, label: 'Sun Obelisk' },
+        duration: 20,
+        startMsg: 'The eclipse breaks over the dunes! Shadows swarm the obelisk — hold it!',
+        doneMsg: 'The last shadow burns away. Sunlight floods the wastes again.',
+        leaveMsg: 'You moved too far from the obelisk. The light wavers.',
+        waves: [
+          { at: 0, monsters: [{ type: 'dune_stalker', n: 2, hpMult: 0.55, atkMult: 0.8 }] },
+          { at: 6, monsters: [{ type: 'mirage_djinn', n: 1, hpMult: 0.5, atkMult: 0.8 }, { type: 'dune_stalker', n: 1, hpMult: 0.6, atkMult: 0.8 }] },
+          { at: 13, monsters: [{ type: 'dune_stalker', n: 2, hpMult: 0.6, atkMult: 0.8 }] },
+        ],
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the Eclipse Core.',
+        prompt: 'The Eclipse Core hangs above the obelisk, dark and waiting. It hums with swallowed sunlight.',
+        choices: [
+          { id: 'shatter', label: 'Shatter the Eclipse Core and free the light', result: 'The core bursts like black glass. A thousand stolen sunbeams rush back into the sky.', bonus: { jobXp: 180 } },
+          { id: 'bind', label: 'Bind the core to the obelisk as a ward', result: 'The core sinks into the obelisk and glows dull gold. It will guard the wastes for a thousand years.', bonus: { credits: 240 } },
+        ],
+      },
+      { type: 'talk', npc: 'sunwarden', text: 'Return to Sunwarden Kael in the Solstice Wastes.' },
+    ],
+  },
+];
+
+export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+export const NPC_BY_ID = { gate: 'Gatekeeper Orin', fate: 'Fate Weaver Lyra', frostwarden: 'Frostwarden Sela', sunwarden: 'Sunwarden Kael' };
+
+export function emptyQuestLog() { return { active: {}, done: [] }; }
+
+export function ensureQuestLog(me) {
+  if (!me) return;
+  if (!me.quests || typeof me.quests !== 'object') me.quests = emptyQuestLog();
+  if (!me.quests.active || typeof me.quests.active !== 'object') me.quests.active = {};
+  if (!Array.isArray(me.quests.done)) me.quests.done = [];
+}
+
+export function questStatus(q, me) {
+  if (!me) return 'locked';
+  const log = me.quests || emptyQuestLog();
+  if (log.done.includes(q.id)) return 'done';
+  if (log.active[q.id]) return 'active';
+  if ((me.level || 1) < q.minLevel) return 'locked-level';
+  if (q.requires.some((r) => !log.done.includes(r))) return 'locked-quest';
+  return 'available';
+}
+
+export function availableQuests(me) {
+  if (!me) return [];
+  return QUESTS.filter((q) => questStatus(q, me) === 'available').sort((a, b) => a.minLevel - b.minLevel);
+}
+
+export function activeQuests(me) {
+  if (!me) return [];
+  const log = me.quests || emptyQuestLog();
+  return QUESTS.filter((q) => log.active[q.id]).map((q) => ({ quest: q, run: log.active[q.id] })).sort((a, b) => a.quest.minLevel - b.quest.minLevel);
+}
+
+// Best quest action available at an NPC: 'turnin' | 'available' | 'active' | null
+export function npcQuestState(npcId, me) {
+  if (!me) return null;
+  const active = activeQuests(me);
+  for (const { quest, run } of active) {
+    const step = quest.steps[run.step];
+    if (step && step.type === 'talk' && step.npc === npcId) return { kind: 'turnin', quest };
+  }
+  const avail = availableQuests(me).filter((q) => q.giver === npcId);
+  if (avail.length) return { kind: 'available', quest: avail[0] };
+  for (const { quest } of active) {
+    if (quest.giver === npcId) return { kind: 'active', quest };
+  }
+  return null;
+}
+
+export function npcNearestQuestGiver(me) {
+  // used by markers: returns npcId -> 'turnin' | 'available' | 'active'
+  const out = {};
+  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden']) {
+    const st = npcQuestState(n, me);
+    if (st) out[n] = st.kind;
+  }
+  return out;
+}
+
+export function currentStep(quest, run) {
+  if (!quest || !run) return null;
+  return quest.steps[run.step] || null;
+}
+
+// Live objective line + progress for the HUD tracker and quest journal.
+export function stepStatus(step, run) {
+  if (!step) return { text: '', sub: '', progress: null };
+  const lit = (run && run.lit) || [];
+  switch (step.type) {
+    case 'sequence': {
+      const left = step.order.filter((r) => !lit.includes(r));
+      const next = step.objects.find((o) => o.role === left[0]);
+      return {
+        text: step.text,
+        sub: `Order: ${step.clue} ${next ? '· Next: ' + next.short : ''}`,
+        progress: step.order.length ? lit.length / step.order.length : null,
+      };
+    }
+    case 'gather':
+      return {
+        text: step.text,
+        sub: `${lit.length} / ${step.objects.length} thawed · ${step.objects.filter((o) => !lit.includes(o.role)).map((o) => o.short).join(', ')}`,
+        progress: step.objects.length ? lit.length / step.objects.length : null,
+      };
+    case 'interact':
+      return { text: step.text, sub: `Find: ${step.object.label}`, progress: null };
+    case 'defend': {
+      const total = Math.round((step.duration || 0) * 1000);
+      const timer = Math.max(0, Math.min(total, (run && run.timer) || 0));
+      return {
+        text: step.text,
+        sub: timer > 0 ? `Hold the ring: ${Math.max(0, Math.ceil((total - timer) / 1000))}s left` : 'Find the marked ring to begin',
+        progress: total ? timer / total : null,
+      };
+    }
+    case 'escort':
+      return { text: step.text, sub: `Lead to: ${step.dest.label}`, progress: null };
+    case 'boss':
+      return {
+        text: step.text,
+        sub: run && run.wards > 0 ? `${run.wards} ward${run.wards > 1 ? 's' : ''} still shield it` : 'Shield broken — strike now!',
+        progress: null,
+      };
+    case 'chase':
+      return { text: step.text, sub: 'Get close, then press F or click the echo', progress: null };
+    case 'choice':
+      return { text: step.text, sub: 'Open the Journal (J) or the dialog to decide', progress: null };
+    case 'talk': {
+      const npcName = NPC_BY_ID[step.npc] || step.npc;
+      return { text: step.text, sub: `Speak with ${npcName} (click or press F)`, progress: null };
+    }
+    default:
+      return { text: step.text || '', sub: '', progress: null };
+  }
+}
+
+// Marker position for a given step. Returns {x,y} or {npc} or null.
+export function stepTarget(step, run) {
+  if (!step) return null;
+  const lit = (run && run.lit) || [];
+  switch (step.type) {
+    case 'talk': return { npc: step.npc };
+    case 'sequence': {
+      const nextRole = step.order.find((r) => !lit.includes(r));
+      const o = step.objects.find((x) => x.role === nextRole) || step.objects[0];
+      return o ? { x: o.x, y: o.y } : null;
+    }
+    case 'gather': {
+      const o = step.objects.find((x) => !lit.includes(x.role));
+      return o ? { x: o.x, y: o.y } : null;
+    }
+    case 'interact': return step.object ? { x: step.object.x, y: step.object.y } : null;
+    case 'escort': return step.dest ? { x: step.dest.x, y: step.dest.y } : null;
+    case 'defend': case 'boss': case 'chase': return step.anchor ? { x: step.anchor.x, y: step.anchor.y } : null;
+    default: return null;
+  }
+}
+
+// ------------------------------------------------------------------ runtime persistence helpers
+export function makeQuestRun(q, saved, now) {
+  const step = Math.max(0, Math.min(q.steps.length - 1, (saved && Number(saved.step)) | 0));
+  return {
+    step, startedAt: (saved && saved.startedAt) || now,
+    lit: Array.isArray(saved && saved.lit) ? saved.lit.slice() : [],
+    choice: (saved && saved.choice) || null,
+    needsResume: false, active: false, timer: 0, wavesDone: 0, wards: 0, monsters: [], leaveT: 0, ambushDone: false,
+    sx: 0, sy: 0, whiteoutUntil: 0, echo: null, echoT: 0, echoDir: 1, echoFlipAt: 0, caught: false, lastSelfAt: 0, cleared: false,
+  };
+}
+
+export function loadQuestLog(saved, now) {
+  const log = { active: {}, done: [] };
+  if (saved && Array.isArray(saved.done)) log.done = saved.done.filter((id) => QUEST_BY_ID[id]);
+  const src = (saved && saved.active) || {};
+  for (const [qid, sv] of Object.entries(src)) {
+    const q = QUEST_BY_ID[qid]; if (!q || log.done.includes(qid)) continue;
+    const run = makeQuestRun(q, sv, now); run.needsResume = true; log.active[qid] = run;
+  }
+  return log;
+}
+
+export function storeQuestLog(log) {
+  const active = {};
+  for (const [qid, run] of Object.entries((log && log.active) || {})) {
+    active[qid] = { step: run.step, startedAt: run.startedAt, lit: (run.lit || []).slice(), choice: run.choice || null };
+  }
+  return { active, done: ((log && log.done) || []).slice() };
+}
+
+// Compact live view sent to the browser in selfView.
+export function questsView(log, level) {
+  const active = {};
+  for (const [qid, run] of Object.entries((log && log.active) || {})) {
+    const q = QUEST_BY_ID[qid]; if (!q) continue;
+    const st = q.steps[run.step] || {};
+    let timer = 0, duration = 0;
+    if (st.type === 'defend') { duration = Math.round((st.duration || 0) * 1000); timer = Math.max(0, Math.min(duration, Math.round(run.timer || 0))); }
+    active[qid] = {
+      step: run.step, startedAt: run.startedAt, lit: (run.lit || []).slice(), active: run.active ? 1 : 0,
+      timer, duration, wave: run.wavesDone || 0, waves: st.waves ? st.waves.length : 0,
+      wards: st.type === 'boss' ? (run.wards || 0) : 0, choice: run.choice || null,
+    };
+  }
+  return { active, done: ((log && log.done) || []).slice() };
+}
+
+export function resolveTargetPos(target, npcs) {
+  if (!target) return null;
+  if (target.npc) {
+    const n = (npcs || []).find((x) => x.id === target.npc);
+    return n ? { x: n.x, y: n.y } : null;
+  }
+  return Number.isFinite(target.x) && Number.isFinite(target.y) ? target : null;
+}

@@ -8,9 +8,10 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { WebSocketServer } from 'ws';
 import {
-  WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE,
+  WORLD, MAP, PROGRESSION, CLASS_BY_ID, MONSTERS, SPAWN_TABLE, ZONE_BY_ID, EVOLVE_NPC, BOSS, ELITE, NPCS,
   xpToNext, jobXpToNext, deriveStats, classOf, tierInfo, zoneAt, isWalkable,
 } from './shared/game-data.js';
+import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep } from './shared/quests.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -34,6 +35,7 @@ function syncChar(p) {
     credits: p.credits, flasks: p.flasks, kills: p.kills,
     hp: Math.max(1, Math.round(p.hp)), sp: Math.max(0, Math.round(p.sp)),
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), lastSeen: Date.now(),
+    quests: storeQuestLog(p.quests),
   });
 }
 function saveNow() {
@@ -137,6 +139,7 @@ function makeRuntime(c) {
     followRange: 2, followRepathAt: 0, moving: false, facing: 1, cd: [0, 0, 0, 0, 0],
     basicReadyAt: 0, flaskReadyAt: 0, shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, lastChatAt: 0,
   };
+  p.quests = loadQuestLog(c.quests, Date.now());
   refresh(p);
   if (!Number.isFinite(p.hp) || p.hp <= 0) p.hp = p.maxHp;
   if (!Number.isFinite(p.sp)) p.sp = p.maxSp;
@@ -156,6 +159,7 @@ function selfView(p) {
     cd: p.cd.map((v) => Math.round(v || 0)), flaskReadyAt: p.flaskReadyAt || 0, basicReadyAt: p.basicReadyAt || 0,
     atk: p.atk, def: p.def, range: p.range, speed: p.speed, zone: zoneAt(p.x, p.y),
     tierName: t.name, tierTitle: t.title, color: classOf(p).color, color2: classOf(p).color2,
+    quests: questsView(p.quests, p.level),
   };
 }
 function sendSelf(p) { send(p.ws, { t: 'self', you: selfView(p), ts: Date.now() }); }
@@ -170,19 +174,22 @@ function bossView() {
 
 // ------------------------------------------------------------------ world spawning
 function monsterLabel(m) {
+  if (m.customName) return m.customName;
   return (m.elite ? ELITE.label + ' ' : '') + m.def.name;
 }
 
 function createMonster(type, x, y, opts = {}) {
   const def = MONSTERS[type];
   const elite = !!opts.elite && !def.boss;
-  const maxHp = Math.round(def.hp * (elite ? ELITE.hpMult : 1));
+  const maxHp = Math.max(1, Math.round(def.hp * (elite ? ELITE.hpMult : 1) * (opts.hpMult ?? 1)));
   const m = {
     id: nextMonsterId++, type, def, x, y, homeX: x, homeY: y, spawnHomeX: x, spawnHomeY: y, zone: zoneAt(x, y),
-    elite, atk: def.atk * (elite ? ELITE.atkMult : 1), armor: def.def * (elite ? ELITE.defMult : 1),
+    elite, atk: def.atk * (elite ? ELITE.atkMult : 1) * (opts.atkMult ?? 1), armor: def.def * (elite ? ELITE.defMult : 1) * (opts.defMult ?? 1),
     hp: maxHp, maxHp, alive: true, respawnAt: 0, deadAt: 0,
     targetId: null, aggroUntil: 0, nextAttackAt: 0, nextAoeAt: 0,
     nextWander: 0, wanderTo: null, wanderUntil: 0, moving: false, facing: 1, dmg: new Map(),
+    customName: opts.name || null, scaleMult: opts.scaleMult || 1, speedMult: opts.speedMult || 1,
+    quest: opts.quest || null, warded: !!opts.warded, aggro: opts.aggro || null, wardNoteAt: 0,
   };
   monsters.set(m.id, m);
   return m;
@@ -430,6 +437,7 @@ function killPlayer(p, src) {
   const lost = Math.floor(p.credits * PROGRESSION.deathCreditLoss);
   p.credits = Math.max(0, p.credits - lost);
   p.respawnAt = now + PROGRESSION.deathRespawnMs;
+  resetQuestsOnDeath(p);
   broadcast({ t: 'fx', e: { type: 'death', pid: p.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: classOf(p).color } });
   sendToast(p, `You were defeated by ${monsterLabel(src)}. You lost ${lost} credits and return to Nexus Haven.`, 'danger');
   sendSelf(p); saveSoon();
@@ -445,16 +453,31 @@ function respawnPlayer(p) {
   sendSelf(p); saveSoon();
 }
 
+// Scripted event stages (boss / defend / chase / escort) take full focus: wandering zone
+// creatures keep away from players who are busy with an event, so adds never ruin a stage.
+const EVENT_STEP_TYPES = { boss: 1, defend: 1, chase: 1, escort: 1 };
+function inScriptedEvent(p) {
+  const log = p.quests && p.quests.active;
+  if (!log) return false;
+  for (const qid of Object.keys(log)) {
+    const step = currentStep(QUEST_BY_ID[qid], log[qid]);
+    if (step && EVENT_STEP_TYPES[step.type]) return true;
+  }
+  return false;
+}
 function monsterAI(m, now, dt) {
   let target = m.targetId ? players.get(m.targetId) : null;
   if (target && (target.dead || !target.ws || zoneAt(target.x, target.y) === 'hub'
-    || Math.hypot(target.x - m.homeX, target.y - m.homeY) > 14 || now > m.aggroUntil)) {
+    || Math.hypot(target.x - m.homeX, target.y - m.homeY) > 14 || now > m.aggroUntil
+    || (!m.quest && inScriptedEvent(target)))) {
     target = null; m.targetId = null;
   }
+  const spd = m.def.speed * (m.speedMult || 1);
   if (!target) {
-    let best = null, bd = m.def.aggro;
+    let best = null, bd = m.aggro || m.def.aggro;
     for (const p of players.values()) {
       if (p.dead || !p.ws || zoneAt(p.x, p.y) === 'hub') continue;
+      if (!m.quest && inScriptedEvent(p)) continue;
       const d = dist(m, p);
       if (d < bd && Math.hypot(p.x - m.homeX, p.y - m.homeY) < 14.5) { bd = d; best = p; }
     }
@@ -465,11 +488,11 @@ function monsterAI(m, now, dt) {
     const d = dist(m, target);
     if (d > m.def.range * 0.9) {
       const want = d - m.def.range * 0.8 + 0.01;
-      const sp = Math.min(m.def.speed * dt, want);
+      const sp = Math.min(spd * dt, want);
       if (!moveMonsterToward(m, target.x, target.y, sp)) {
         // try to side-step around small obstacles while chasing
         const ang = Math.atan2(target.y - m.y, target.x - m.x) + (Math.random() < 0.5 ? 1 : -1) * 0.9;
-        moveMonsterToward(m, m.x + Math.cos(ang) * 2, m.y + Math.sin(ang) * 2, m.def.speed * dt);
+        moveMonsterToward(m, m.x + Math.cos(ang) * 2, m.y + Math.sin(ang) * 2, spd * dt);
       }
     } else if (now >= m.nextAttackAt) {
       m.nextAttackAt = now + Math.round(m.def.cd * 1000);
@@ -485,13 +508,13 @@ function monsterAI(m, now, dt) {
   } else {
     const dh = Math.hypot(m.x - m.homeX, m.y - m.homeY);
     if (dh > 1.4) {
-      moveMonsterToward(m, m.homeX, m.homeY, Math.min(m.def.speed * 0.7 * dt, dh - 1.0));
+      moveMonsterToward(m, m.homeX, m.homeY, Math.min(spd * 0.7 * dt, dh - 1.0));
     } else {
       if (m.wanderTo) {
         const dw = Math.hypot(m.wanderTo.x - m.x, m.wanderTo.y - m.y);
         if (dw < 0.15 || now > m.wanderUntil) m.wanderTo = null;
-        else moveMonsterToward(m, m.wanderTo.x, m.wanderTo.y, Math.min(m.def.speed * 0.4 * dt, dw));
-      } else if (now > m.nextWander) {
+        else moveMonsterToward(m, m.wanderTo.x, m.wanderTo.y, Math.min(spd * 0.4 * dt, dw));
+      } else if (now > m.nextWander && !m.quest) {
         m.nextWander = now + 3500 + Math.random() * 5500;
         const a = Math.random() * Math.PI * 2, r = 0.7 + Math.random() * 1.8;
         const wx = m.homeX + Math.cos(a) * r, wy = m.homeY + Math.sin(a) * r;
@@ -591,11 +614,23 @@ function award(pl, xpGain, jobGain, creditGain) {
 function doPlayerDamage(p, m, rawAtk, opts = {}) {
   if (!m.alive) return 0;
   const now = Date.now();
+  if (m.quest && m.quest.owner !== p.id) {
+    if (now > (p._qblockAt || 0)) { p._qblockAt = now + 4000; sendToast(p, 'This trial belongs to another hero.', 'info'); }
+    return 0;
+  }
   const effDef = m.armor * (1 - (opts.pierce || 0));
   let dmg = Math.max(1, rawAtk - effDef * 0.55);
   dmg *= 0.92 + Math.random() * 0.16;
   const crit = Math.random() < 0.12;
   if (crit) dmg *= 1.55;
+  if (m.warded) {
+    dmg = Math.max(1, dmg * 0.12);
+    if (now > (m.wardNoteAt || 0)) {
+      m.wardNoteAt = now + 4500;
+      const ow = m.quest && players.get(m.quest.owner);
+      if (ow) sendToast(ow, 'The wards absorb most of the blow. Break the wards first!', 'warn');
+    }
+  }
   dmg = Math.max(1, Math.round(dmg));
   m.hp = Math.max(0, m.hp - dmg);
   const rec = m.dmg.get(p.id) || { amount: 0, last: 0 };
@@ -733,6 +768,20 @@ function useSkill(p, slot, targetId) {
 function onMonsterDeath(m, killer) {
   const now = Date.now();
   m.alive = false; m.targetId = null; m.wanderTo = null; m.moving = false; m.deadAt = now;
+  if (m.quest) {
+    m.dmg.clear();
+    broadcast({
+      t: 'fx', e: {
+        type: 'mdeath', id: m.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), boss: m.quest.role === 'boss', quest: 1, elite: m.elite ? 1 : 0,
+        color: m.def.color, scale: (m.def.scale || 1) * (m.scaleMult || 1) * (m.elite ? ELITE.scaleMult : 1),
+      },
+    });
+    monsters.delete(m.id);
+    const owner = players.get(m.quest.owner);
+    if (owner && owner.quests && owner.quests.active[m.quest.qid]) onQuestKill(owner, m.quest.qid, m.quest.role, m);
+    else for (const [qid, run] of Object.entries(owner?.quests?.active || {})) if (run.monsters) run.monsters = run.monsters.filter((id) => id !== m.id);
+    return;
+  }
   if (m.def.boss) { m.respawnAt = now + BOSS.respawnMs; m.x = m.homeX; m.y = m.homeY; }
   else m.respawnAt = now + 8500 + Math.random() * 5500;
 
@@ -761,6 +810,473 @@ function onMonsterDeath(m, killer) {
   });
   if (m.def.boss) system('The Aether Leviathan has fallen! The rifts calm for a while.');
   saveSoon();
+}
+
+// ------------------------------------------------------------------ quests & scripted events
+function qFloat(x, y, text, color = '#ffe08a', big = 0) {
+  broadcast({ t: 'fx', e: { type: 'float', x: +x.toFixed(2), y: +y.toFixed(2), text, color, big } });
+}
+
+function clearQuestMonsters(run) {
+  if (!run || !run.monsters) return;
+  for (const id of run.monsters) monsters.delete(id);
+  run.monsters = [];
+}
+
+function suspendQuests(p) {
+  for (const run of Object.values(p.quests.active)) {
+    clearQuestMonsters(run);
+    run.echo = null; run.wards = 0; run.active = false; run.timer = 0; run.wavesDone = 0; run.leaveT = 0; run.needsResume = true;
+  }
+}
+
+function resetQuestsOnDeath(p) {
+  const now = Date.now();
+  for (const [qid, run] of Object.entries(p.quests.active)) {
+    const q = QUEST_BY_ID[qid]; if (!q) continue;
+    const step = q.steps[run.step]; if (!step || step.type === 'talk' || step.type === 'choice') continue;
+    failStep(p, q, run, '', now, true);
+  }
+}
+
+function questSpawnSpot(zone, cx, cy, radius, opts = {}) {
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * Math.PI * 2, r = radius * (0.35 + Math.random() * 0.65);
+    const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    if (zoneAt(x, y) !== zone) continue;
+    if (!isWalkable(x, y, 0.44)) continue;
+    if (Math.hypot(x - WORLD.hub.x, y - WORLD.hub.y) < WORLD.hub.r + 1.4) continue;
+    if (zone === 'chasm' && Math.hypot(x - WORLD.bossHome.x, y - WORLD.bossHome.y) < 5.6) continue;
+    let near = false;
+    for (const pl of players.values()) if (!pl.dead && pl.ws && Math.hypot(pl.x - x, pl.y - y) < (opts.minPlayerDist || 2.4)) near = true;
+    if (near) continue;
+    return { x, y };
+  }
+  return null;
+}
+
+function spawnQuestList(p, q, run, list, role, cx, cy, radius, now) {
+  let spawned = 0;
+  for (const spec of list) {
+    const n = spec.n || 1;
+    for (let i = 0; i < n; i++) {
+      const spot = questSpawnSpot(q.zone, cx, cy, radius);
+      if (!spot) continue;
+      const m = createMonster(spec.type, spot.x, spot.y, {
+        hpMult: spec.hpMult ?? 1, atkMult: spec.atkMult ?? 1, defMult: spec.defMult ?? 1, speedMult: spec.speedMult ?? 1,
+        elite: !!spec.elite, name: spec.name || null, scaleMult: spec.scaleMult || 1,
+        quest: { owner: p.id, qid: q.id, role },
+      });
+      m.aggro = spec.aggro || null;
+      m.nextAttackAt = now + 900 + Math.random() * 900;
+      m.aggroUntil = now + 16000;
+      if (role !== 'ward') { m.targetId = p.id; m.aggroUntil = now + 16000; }
+      run.monsters.push(m.id);
+      spawned++;
+    }
+  }
+  return spawned;
+}
+
+function spawnBossStep(p, q, run, step, now) {
+  run.wards = 0; run.monsters = [];
+  const hasWards = step.spawns.some((o) => o.role === 'ward');
+  for (const sp of step.spawns) {
+    let x = sp.x, y = sp.y;
+    if (!isWalkable(x, y, 0.4)) { const s = nearestFreeSpot(x, y); x = s.x; y = s.y; }
+    const m = createMonster(sp.type, x, y, {
+      hpMult: sp.hpMult ?? 1, atkMult: sp.atkMult ?? 1, defMult: sp.defMult ?? 1, speedMult: sp.speedMult ?? 1,
+      elite: !!sp.elite, name: sp.name, scaleMult: sp.scaleMult || 1, warded: sp.role === 'boss' && hasWards,
+      quest: { owner: p.id, qid: q.id, role: sp.role },
+    });
+    m.aggro = sp.aggro || null;
+    m.nextAttackAt = now + 1200;
+    if (sp.role === 'boss') { m.targetId = p.id; m.aggroUntil = now + 30000; }
+    if (sp.role === 'ward') run.wards++;
+    run.monsters.push(m.id);
+  }
+  broadcast({ t: 'fx', e: { type: 'bossSpawn', x: step.anchor.x, y: step.anchor.y, color: '#ffb56b' } });
+  if (step.startMsg) sendToast(p, step.startMsg, 'quest');
+}
+
+function enterStep(p, q, run, idx, opts = {}) {
+  const now = opts.now || Date.now();
+  clearQuestMonsters(run);
+  run.step = idx; run.active = false; run.timer = 0; run.wavesDone = 0; run.leaveT = 0; run.ambushDone = false;
+  run.wards = 0; run.echo = null; run.caught = false; run.lastSelfAt = 0; run.needsResume = false;
+  const step = q.steps[idx];
+  if (!step) return;
+  if (!opts.keepLit) run.lit = [];
+  if (step.type === 'escort') {
+    run.sx = step.start.x; run.sy = step.start.y; run.ambushDone = false;
+    if (!opts.quiet) { sendToast(p, step.startMsg || 'Escort started!', 'quest'); qFloat(p.x, p.y, 'New objective', '#ffd36e', 1); }
+  } else if (step.type === 'boss') {
+    spawnBossStep(p, q, run, step, now);
+    if (!opts.quiet) qFloat(p.x, p.y, 'New objective', '#ffd36e', 1);
+  } else if (step.type === 'chase') {
+    placeChaseEcho(q, run, step, p);
+    run.echoGraceUntil = now + 900;
+    if (!opts.quiet) { sendToast(p, step.startMsg || 'Chase started!', 'quest'); qFloat(step.anchor.x, step.anchor.y, 'Rift Echo!', step.color || '#c49bff', 1); }
+  } else if (step.type === 'talk' && !opts.quiet) {
+    sendToast(p, step.text, 'quest');
+  }
+  sendSelf(p);
+}
+
+function advanceStep(p, q, run, now) {
+  clearQuestMonsters(run);
+  run.echo = null;
+  const next = run.step + 1;
+  if (next >= q.steps.length) { completeQuest(p, q, run, now); return; }
+  run.lit = [];
+  qFloat(p.x, p.y, 'Objective complete', '#ffe08a', 1);
+  broadcast({ t: 'fx', e: { type: 'ping', x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: '#ffe08a' } });
+  enterStep(p, q, run, next, { now });
+  saveSoon();
+}
+
+function failStep(p, q, run, msg, now, quiet) {
+  clearQuestMonsters(run);
+  run.echo = null; run.wards = 0;
+  if (!quiet) {
+    if (msg) sendToast(p, msg, 'warn');
+    qFloat(p.x, p.y, 'Stage reset', '#ff8f7a', 1);
+  }
+  enterStep(p, q, run, run.step, { now, quiet: true });
+  saveSoon();
+}
+
+function onQuestKill(owner, qid, role, m) {
+  const now = Date.now();
+  const run = owner.quests.active[qid]; if (!run) return;
+  run.monsters = (run.monsters || []).filter((id) => id !== m.id);
+  const q = QUEST_BY_ID[qid]; const step = q && q.steps[run.step];
+  if (!step || step.type !== 'boss') return;
+  if (role === 'boss') {
+    qFloat(m.x, m.y, `${m.customName || 'Boss'} falls!`, '#ffd36e', 1);
+    sendToast(owner, `${m.customName || 'The boss'} is defeated!`, 'quest');
+    advanceStep(owner, q, run, now);
+    return;
+  }
+  if (role === 'ward') {
+    run.wards = Math.max(0, (run.wards || 0) - 1);
+    if (run.wards === 0) {
+      for (const id of run.monsters) { const bm = monsters.get(id); if (bm && bm.quest && bm.quest.role === 'boss') bm.warded = false; }
+      sendToast(owner, step.wardsBrokenMsg || 'The wards shatter!', 'levelup');
+      qFloat(m.x, m.y, 'Wards broken!', '#ffe08a', 1);
+    }
+    sendSelf(owner);
+  }
+}
+
+function completeQuest(p, q, run, now) {
+  clearQuestMonsters(run);
+  delete p.quests.active[q.id];
+  if (!p.quests.done.includes(q.id)) p.quests.done.push(q.id);
+  const rw = q.rewards || { xp: 0, jobXp: 0, credits: 0 };
+  broadcast({ t: 'fx', e: { type: 'questdone', pid: p.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: '#ffe08a' } });
+  qFloat(p.x, p.y, 'Quest Complete', '#ffe08a', 1);
+  if (q.turnInLine) sendToast(p, q.turnInLine, 'quest');
+  award(p, rw.xp || 0, rw.jobXp || 0, rw.credits || 0);
+  sendToast(p, `Quest complete: ${q.name}  ·  +${rw.xp} XP  ·  +${rw.jobXp} JP  ·  +${rw.credits} credits`, 'reward');
+  sendSelf(p);
+  saveSoon();
+}
+
+function handleQuest(p, msg, now) {
+  if (p.dead) return;
+  const action = String(msg.action || '');
+  const npc = NPCS.find((n) => n.id === msg.npc);
+  if (action === 'accept') {
+    const q = QUEST_BY_ID[msg.id]; if (!q) return;
+    const giver = NPCS.find((n) => n.id === q.giver);
+    if (!giver || dist(p, giver) > 7.5) { sendToast(p, `Speak with ${giver ? giver.name : 'the quest giver'} to accept that quest.`, 'warn'); return; }
+    const st = questStatus(q, p);
+    if (st === 'active') { sendToast(p, 'That quest is already in your journal.', 'info'); return; }
+    if (st === 'done') { sendToast(p, 'You already completed that quest.', 'info'); return; }
+    if (st !== 'available') {
+      sendToast(p, q.minLevel > p.level ? `Requires level ${q.minLevel}.` : 'Finish the earlier quest first.', 'warn'); return;
+    }
+    const run = makeRunFor(q, null, now);
+    p.quests.active[q.id] = run;
+    enterStep(p, q, run, 0, { now });
+    sendToast(p, `Quest accepted: ${q.name}`, 'quest');
+    saveSoon();
+    return;
+  }
+  if (action === 'talk') {
+    if (!npc || dist(p, npc) > 7.5) return;
+    for (const [qid, run] of Object.entries(p.quests.active)) {
+      const q = QUEST_BY_ID[qid]; const step = q && q.steps[run.step];
+      if (step && step.type === 'talk' && step.npc === npc.id) {
+        broadcast({ t: 'fx', e: { type: 'ping', x: npc.x, y: npc.y, color: '#ffe08a' } });
+        completeQuest(p, q, run, now);
+        return;
+      }
+    }
+    sendToast(p, npc.name + ' has nothing more for you right now.', 'info');
+    return;
+  }
+  if (action === 'interact') {
+    const qid = String(msg.id || ''); const run = p.quests.active[qid]; const q = QUEST_BY_ID[qid];
+    if (!run || !q) return;
+    const step = q.steps[run.step]; if (!step) return;
+    const role = String(msg.role || '');
+    if (step.type === 'sequence' || step.type === 'gather') {
+      const obj = step.objects.find((o) => o.role === role); if (!obj) return;
+      if (dist(p, obj) > 3.0) { sendToast(p, 'Move closer.', 'warn'); return; }
+      if (run.lit.includes(role)) return;
+      if (step.type === 'sequence') {
+        const expected = step.order[run.lit.length];
+        if (role !== expected) {
+          run.lit = [];
+          broadcast({ t: 'fx', e: { type: 'ping', x: obj.x, y: obj.y, color: '#ff6b78' } });
+          sendToast(p, step.wrongMsg || 'The sequence resets.', 'warn');
+          sendSelf(p);
+          return;
+        }
+        run.lit.push(role);
+      } else {
+        run.lit.push(role);
+      }
+      broadcast({ t: 'fx', e: { type: 'ping', x: obj.x, y: obj.y, color: obj.color || '#ffe08a' } });
+      qFloat(obj.x, obj.y, step.type === 'gather' ? 'Thawed!' : (obj.short + ' wakes'), obj.color || '#ffe08a', 0);
+      let amb = null;
+      if (step.type === 'sequence') {
+        if (step.ambushAfter && run.lit.length === step.ambushAfter.when && !run.ambushDone) { run.ambushDone = true; amb = step.ambushAfter; }
+      } else {
+        clearQuestMonsters(run);
+        if (step.ambush) amb = step.ambush;
+      }
+      if (amb) {
+        spawnQuestList(p, q, run, amb.monsters, 'ambush', p.x, p.y, 5.0, now);
+        if (amb.msg) sendToast(p, amb.msg, 'danger');
+        qFloat(p.x, p.y, 'Ambush!', '#ff8f7a', 1);
+      }
+      const need = step.type === 'sequence' ? step.order.length : step.objects.length;
+      if (run.lit.length >= need) {
+        if (step.type === 'gather' && step.msg) sendToast(p, step.msg, 'quest');
+        broadcast({ t: 'fx', e: { type: 'ping', x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: '#ffe08a' } });
+        advanceStep(p, q, run, now);
+      } else sendSelf(p);
+      return;
+    }
+    if (step.type === 'interact') {
+      const o = step.object;
+      if (role && o.role && role !== o.role) return;
+      if (dist(p, o) > 3.4) { sendToast(p, 'Move closer.', 'warn'); return; }
+      run.lit = [o.role];
+      broadcast({ t: 'fx', e: { type: 'ping', x: o.x, y: o.y, color: o.color || '#ffe08a' } });
+      qFloat(o.x, o.y, o.label + ' wakes!', o.color || '#ffe08a', 1);
+      if (step.msg) sendToast(p, step.msg, 'quest');
+      advanceStep(p, q, run, now);
+      return;
+    }
+    if (step.type === 'chase') {
+      if (!run.echo) return;
+      if (Math.hypot(p.x - run.echo.x, p.y - run.echo.y) > 2.6) { sendToast(p, 'Get closer to the echo!', 'warn'); return; }
+      catchEcho(p, q, run, step, now);
+    }
+    return;
+  }
+  if (action === 'choose') {
+    const qid = String(msg.id || ''); const run = p.quests.active[qid]; const q = QUEST_BY_ID[qid];
+    if (!run || !q) return;
+    const step = q.steps[run.step];
+    if (!step || step.type !== 'choice') return;
+    const ch = step.choices.find((c) => c.id === msg.choice); if (!ch) return;
+    run.choice = ch.id;
+    broadcast({ t: 'fx', e: { type: 'ping', x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: '#c49bff' } });
+    qFloat(p.x, p.y, 'Choice made', '#d9b8ff', 1);
+    sendToast(p, ch.result, 'quest');
+    const bonus = ch.bonus || {};
+    if (bonus.xp || bonus.jobXp || bonus.credits) {
+      award(p, bonus.xp || 0, bonus.jobXp || 0, bonus.credits || 0);
+      const parts = [];
+      if (bonus.xp) parts.push(`+${bonus.xp} XP`);
+      if (bonus.jobXp) parts.push(`+${bonus.jobXp} JP`);
+      if (bonus.credits) parts.push(`+${bonus.credits} credits`);
+      sendToast(p, 'Bonus: ' + parts.join(' · '), 'reward');
+    }
+    advanceStep(p, q, run, now);
+  }
+}
+
+function makeRunFor(q, saved, now) {
+  const run = {
+    step: 0, startedAt: now, lit: [], choice: null, needsResume: false, active: false, timer: 0, wavesDone: 0, wards: 0,
+    monsters: [], leaveT: 0, ambushDone: false, sx: 0, sy: 0, whiteoutUntil: 0, echo: null, echoT: 0, echoDir: 1, echoFlipAt: 0, caught: false, lastSelfAt: 0,
+  };
+  if (saved) {
+    run.step = clamp(Number(saved.step) | 0, 0, q.steps.length - 1);
+    run.startedAt = Number(saved.startedAt) || now;
+    run.lit = Array.isArray(saved.lit) ? saved.lit.slice() : [];
+    run.choice = saved.choice || null;
+  }
+  return run;
+}
+
+function resumeStep(p, q, run, now) {
+  const step = q.steps[run.step];
+  run.needsResume = false; run.active = false; run.timer = 0; run.wavesDone = 0; run.leaveT = 0; run.echo = null; run.wards = 0; run.monsters = []; run.caught = false;
+  if (!step) return;
+  if (step.type === 'escort') { run.sx = step.start.x; run.sy = step.start.y; run.ambushDone = false; }
+  else if (step.type === 'boss') { spawnBossStep(p, q, run, step, now); sendToast(p, `${q.name}: the battle resumes!`, 'quest'); }
+  else if (step.type === 'chase') { run.echo = { x: step.anchor.x, y: step.anchor.y }; run.echoT = 0; run.echoDir = 1; run.echoFlipAt = 0; }
+  sendSelf(p);
+}
+
+function catchEcho(p, q, run, step, now) {
+  if (run.caught) return;
+  run.caught = true;
+  if (step.caughtMsg) sendToast(p, step.caughtMsg, 'quest');
+  const ex = run.echo ? run.echo.x : p.x, ey = run.echo ? run.echo.y : p.y;
+  qFloat(ex, ey, 'Caught!', step.color || '#c49bff', 1);
+  broadcast({ t: 'fx', e: { type: 'ping', x: +ex.toFixed(2), y: +ey.toFixed(2), color: step.color || '#c49bff' } });
+  advanceStep(p, q, run, now);
+}
+
+function tickEscort(p, q, run, step, now, dt) {
+  const d = step.dest;
+  const dx = p.x - run.sx, dy = p.y - run.sy, gap = Math.hypot(dx, dy);
+  if (gap > 1.25) {
+    const move = Math.min(gap - 1.15, 3.6 * dt);
+    const nx = run.sx + (dx / gap) * move, ny = run.sy + (dy / gap) * move;
+    if (isWalkable(nx, ny, 0.26)) { run.sx = nx; run.sy = ny; }
+    else if (isWalkable(nx, run.sy, 0.26)) run.sx = nx;
+    else if (isWalkable(run.sx, ny, 0.26)) run.sy = ny;
+  }
+  if (step.ambush && !run.ambushDone) {
+    const total = Math.hypot(d.x - step.start.x, d.y - step.start.y) || 1;
+    const frac = clamp(1 - Math.hypot(run.sx - d.x, run.sy - d.y) / total, 0, 1);
+    if (frac >= (step.ambush.at ?? 0.45)) {
+      run.ambushDone = true;
+      clearQuestMonsters(run);
+      spawnQuestList(p, q, run, step.ambush.monsters, 'ambush', p.x, p.y, 5.2, now);
+      sendToast(p, step.ambush.msg, 'danger');
+      qFloat(p.x, p.y, 'Ambush!', '#ff8f7a', 1);
+      if (step.whiteout) {
+        run.whiteoutUntil = now + step.whiteout;
+        broadcast({ t: 'fx', e: { type: 'whiteout', dur: step.whiteout } });
+        system('A whiteout sweeps across Frostspire Reach!');
+      }
+    }
+  }
+  if (Math.hypot(p.x - run.sx, p.y - run.sy) > 11) {
+    run.leaveT += dt * 1000;
+    if (run.leaveT >= 4000) { failStep(p, q, run, 'You left the Sprite behind. The escort resets.', now); return; }
+  } else run.leaveT = 0;
+  if (Math.hypot(run.sx - d.x, run.sy - d.y) <= d.r && Math.hypot(p.x - d.x, p.y - d.y) <= d.r + 1.6) {
+    if (step.doneMsg) sendToast(p, step.doneMsg, 'quest');
+    qFloat(d.x, d.y, 'Escort complete!', '#8fe6ff', 1);
+    broadcast({ t: 'fx', e: { type: 'ping', x: d.x, y: d.y, color: '#8fe6ff' } });
+    advanceStep(p, q, run, now);
+  }
+}
+
+function tickDefend(p, q, run, step, now, dt) {
+  const a = step.anchor;
+  const d = Math.hypot(p.x - a.x, p.y - a.y);
+  if (!run.active) {
+    if (d <= 3.6 && zoneAt(p.x, p.y) === q.zone) {
+      run.active = true; run.timer = 0; run.wavesDone = 0; run.leaveT = 0;
+      if (step.startMsg) sendToast(p, step.startMsg, 'quest');
+      qFloat(a.x, a.y, 'Hold the ring!', '#ffd36e', 1);
+      broadcast({ t: 'fx', e: { type: 'ping', x: a.x, y: a.y, color: '#ffd36e' } });
+      sendSelf(p);
+    } else return;
+  }
+  run.timer += dt * 1000;
+  while (run.wavesDone < step.waves.length && step.waves[run.wavesDone].at * 1000 <= run.timer) {
+    const w = step.waves[run.wavesDone++];
+    spawnQuestList(p, q, run, w.monsters, 'wave', p.x, p.y, 6.2, now);
+    sendToast(p, `Wave ${run.wavesDone} / ${step.waves.length}!`, 'danger');
+  }
+  if (d > a.r + 2.0) {
+    run.leaveT += dt * 1000;
+    if (run.leaveT >= 5000) { failStep(p, q, run, step.leaveMsg || 'You left the ring. The hold resets.', now); return; }
+  } else run.leaveT = 0;
+  if (run.timer >= step.duration * 1000) {
+    clearQuestMonsters(run);
+    run.active = false;
+    if (step.doneMsg) sendToast(p, step.doneMsg, 'quest');
+    qFloat(a.x, a.y, 'Held!', '#ffd36e', 1);
+    broadcast({ t: 'fx', e: { type: 'ping', x: a.x, y: a.y, color: '#ffe08a' } });
+    advanceStep(p, q, run, now);
+    return;
+  }
+  if (now - run.lastSelfAt >= 500) { run.lastSelfAt = now; sendSelf(p); }
+}
+
+// The echo appears on the far side of its ring, opposite the player, so it never spawns in reach.
+function placeChaseEcho(q, run, step, p) {
+  const a = step.anchor, R = Math.max(2.5, (step.arena || 0) * 0.6);
+  const base = Math.atan2(p.y - a.y, p.x - a.x) + Math.PI;
+  run.echoT = base; run.echoDir = Math.random() < 0.5 ? 1 : -1; run.echoFlipAt = 0;
+  const ex = a.x + Math.cos(base) * R, ey = a.y + Math.sin(base) * R;
+  if (isWalkable(ex, ey, 0.3) && zoneAt(ex, ey) === q.zone) run.echo = { x: ex, y: ey };
+  else run.echo = { x: a.x, y: a.y };
+}
+
+function tickChase(p, q, run, step, now, dt) {
+  if (!run.echo) { placeChaseEcho(q, run, step, p); run.echoGraceUntil = now + 900; }
+  const a = step.anchor, R = Math.max(2.5, step.arena * 0.6), spd = 3.3;
+  if (Math.hypot(run.echo.x - p.x, run.echo.y - p.y) < 3.8 && now > run.echoFlipAt) { run.echoDir *= -1; run.echoFlipAt = now + 1300; }
+  run.echoT += dt * 1.15 * run.echoDir;
+  const tx = a.x + Math.cos(run.echoT) * R, ty = a.y + Math.sin(run.echoT) * R;
+  const dx = tx - run.echo.x, dy = ty - run.echo.y, dd = Math.hypot(dx, dy);
+  if (dd > 0.02) {
+    const mv = Math.min(dd, spd * dt);
+    const nx = run.echo.x + (dx / dd) * mv, ny = run.echo.y + (dy / dd) * mv;
+    if (isWalkable(nx, ny, 0.3) && zoneAt(nx, ny) === q.zone) { run.echo.x = nx; run.echo.y = ny; }
+    else { run.echoDir *= -1; run.echoT += dt * 2.3 * run.echoDir; }
+  }
+  if (now >= (run.echoGraceUntil || 0) && Math.hypot(run.echo.x - p.x, run.echo.y - p.y) <= 1.8) catchEcho(p, q, run, step, now);
+}
+
+function tickQuests(now, dt) {
+  for (const p of players.values()) {
+    if (p.dead || !p.ws) continue;
+    for (const [qid, run] of Object.entries(p.quests.active)) {
+      const q = QUEST_BY_ID[qid]; if (!q) { delete p.quests.active[qid]; continue; }
+      if (run.needsResume) resumeStep(p, q, run, now);
+      const step = q.steps[run.step]; if (!step) continue;
+      if (step.type === 'escort') tickEscort(p, q, run, step, now, dt);
+      else if (step.type === 'defend') tickDefend(p, q, run, step, now, dt);
+      else if (step.type === 'chase') tickChase(p, q, run, step, now, dt);
+    }
+  }
+}
+
+function questEvents() {
+  const ev = [];
+  for (const p of players.values()) {
+    if (!p.ws || p.ws.readyState !== 1) continue;
+    for (const [qid, run] of Object.entries(p.quests.active)) {
+      const q = QUEST_BY_ID[qid]; const step = q && q.steps[run.step]; if (!step) continue;
+      const push = (o) => { if (ev.length < 90) ev.push({ o: p.id, q: qid, ...o }); };
+      if (step.type === 'sequence' || step.type === 'gather') {
+        for (const ob of step.objects) push({ t: 'prop', r: ob.role, k: ob.prop, x: ob.x, y: ob.y, n: ob.label, c: ob.color, s: ob.scale || 1, lit: run.lit.includes(ob.role) ? 1 : 0, i: 1, q: qid, act: 'interact' });
+      } else if (step.type === 'interact') {
+        const o = step.object;
+        if (o.existing) push({ t: 'mark', r: o.role, x: o.x, y: o.y, n: o.label, c: o.color, i: 1, q: qid, act: 'interact' });
+        else push({ t: 'prop', r: o.role, k: o.prop, x: o.x, y: o.y, n: o.label, c: o.color, s: o.scale || 1, i: 1, q: qid, act: 'interact' });
+      } else if (step.type === 'escort') {
+        push({ t: 'spirit', k: step.sprite.mon, x: +run.sx.toFixed(2), y: +run.sy.toFixed(2), n: step.sprite.name, c: step.sprite.color, s: step.sprite.scale });
+        push({ t: 'ring', x: step.dest.x, y: step.dest.y, rad: step.dest.r, c: step.sprite.color || '#8fe6ff', n: step.dest.label, kind: 'goal' });
+      } else if (step.type === 'defend') {
+        const a = step.anchor;
+        if (a.prop) push({ t: 'prop', k: a.prop, x: a.x, y: a.y, n: a.label, c: a.color, s: a.scale || 1, lit: run.active ? 1 : 0 });
+        push({ t: 'ring', x: a.x, y: a.y, rad: a.r, c: '#ffd36e', n: a.label, kind: 'hold', on: run.active ? 1 : 0, tmr: Math.max(0, Math.min(1, run.timer / ((step.duration || 1) * 1000))) });
+      } else if (step.type === 'boss') {
+        push({ t: 'ring', x: step.anchor.x, y: step.anchor.y, rad: step.anchor.r, c: run.wards > 0 ? '#ff9a66' : '#ff6b78', n: run.wards > 0 ? `Wards: ${run.wards}` : '', kind: 'boss', on: 1 });
+      } else if (step.type === 'chase' && run.echo) {
+        push({ t: 'ring', x: step.anchor.x, y: step.anchor.y, rad: step.arena, c: '#c49bff', n: '', kind: 'chase', on: 0 });
+        push({ t: 'spirit', k: step.mon, x: +run.echo.x.toFixed(2), y: +run.echo.y.toFixed(2), n: step.name, c: step.color, s: step.scale, i: 1, q: qid, act: 'interact', r: 'echo' });
+      }
+    }
+  }
+  return ev;
 }
 
 // ------------------------------------------------------------------ actions
@@ -871,6 +1387,8 @@ function tick() {
     }
   }
 
+  tickQuests(now, dt);
+
   for (const m of monsters.values()) {
     m.moving = false;
     if (!m.alive) {
@@ -900,7 +1418,7 @@ function tick() {
 }
 
 function broadcastSnap(now) {
-  const ps = [], ms = [];
+  const ps = [], ms = []; const ev = questEvents();
   for (const p of players.values()) {
     if (p.dead || !p.ws || p.ws.readyState !== 1) continue;
     ps.push({
@@ -913,9 +1431,10 @@ function broadcastSnap(now) {
     ms.push({
       i: m.id, k: m.type, x: +m.x.toFixed(2), y: +m.y.toFixed(2), h: Math.max(0, Math.round(m.hp)), m: m.maxHp,
       v: m.moving ? 1 : 0, f: m.facing, t: m.targetId || 0, e: m.elite ? 1 : 0,
+      q: m.quest ? 1 : 0, ...(m.customName ? { n: m.customName, sm: m.scaleMult || 1 } : {}), ...(m.warded ? { w: 1 } : {}),
     });
   }
-  broadcast({ t: 'snap', ts: now, p: ps, m: ms, boss: bossView() });
+  broadcast({ t: 'snap', ts: now, p: ps, m: ms, ev, boss: bossView() });
 }
 
 // ------------------------------------------------------------------ connection handling
@@ -937,7 +1456,7 @@ function handleHello(ws, msg) {
     char = {
       id, name, cls, tier: 1, level: 1, jobLevel: 1, xp: 0, jobXp: 0, hp: st.maxHp, sp: st.maxSp,
       credits: PROGRESSION.startCredits, flasks: PROGRESSION.flaskStart, kills: 0,
-      x: WORLD.spawn.x, y: WORLD.spawn.y, createdAt: Date.now(),
+      x: WORLD.spawn.x, y: WORLD.spawn.y, createdAt: Date.now(), quests: { active: {}, done: [] },
     };
     chars[id] = char;
     saveNow();
@@ -1022,6 +1541,7 @@ function handleMessage(ws, msg) {
       break;
     }
     case 'evolve': tryEvolve(p); break;
+    case 'q': handleQuest(p, msg, now); break;
     case 'flask': useFlask(p); break;
     case 'ping': send(ws, { t: 'pong', ts: now }); break;
     case 'chat': {
@@ -1061,6 +1581,7 @@ wss.on('connection', (ws) => {
     const p = ws.player;
     if (!p || p.ws !== ws) return;
     players.delete(p.id);
+    suspendQuests(p);
     syncChar(p);
     saveSoon();
     broadcastOnline();

@@ -115,8 +115,11 @@ export class AudioFx {
     [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.7, 'triangle', 0.11, null, i * 0.07));
     this.tone(130.81, 1.2, 'sine', 0.16, null, 0.05); this.noise(0.9, 0.12, 2600, 0.1, 0.4);
   }
+  quest() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, null, i * 0.08)); this.tone(130.81, 0.5, 'sine', 0.1); }
+  choice() { this.tone(392, 0.22, 'triangle', 0.1, 523.25); this.tone(659.25, 0.3, 'sine', 0.07, 880, 0.08); }
   toast(kind) {
     if (kind === 'reward') this.tone(988, 0.1, 'sine', 0.06, 1318);
     else if (kind === 'warn' || kind === 'danger') this.tone(240, 0.14, 'triangle', 0.08, 180);
+    else if (kind === 'quest') { this.tone(783.99, 0.12, 'sine', 0.07, 987.77); this.tone(987.77, 0.16, 'sine', 0.05, null, 0.07); }
   }
 }

@@ -1,5 +1,6 @@
 // AETHERFALL Online - DOM interface, HUD, creation screen, chat, modals
 import * as G from '/shared/game-data.js';
+import * as Q from '/shared/quests.js';
 
 const ROMAN = ['I', 'II', 'III'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,7 +53,12 @@ export class UI {
       evolveModal: $('evolve-modal'), evolveBody: $('evolve-body'), evolveActions: $('evolve-actions'),
       helpModal: $('help-modal'), reconnect: $('reconnect-screen'), reconnectSub: $('reconnect-sub'),
       tooltip: $('tooltip'), hurt: $('hurt-vignette'), flash: $('flash-layer'),
+      questPanel: $('quest-panel'), questList: $('quest-list'), questCount: $('quest-count'), btnJournal: $('btn-journal'),
+      questModal: $('quest-modal'), questEyebrow: $('quest-eyebrow'), questTitle: $('quest-title'), questBody: $('quest-body'), questActions: $('quest-actions'),
+      choiceModal: $('choice-modal'), choiceEyebrow: $('choice-eyebrow'), choiceTitle: $('choice-title'), choiceBody: $('choice-body'), choiceOptions: $('choice-options'),
+      journalModal: $('journal-modal'), journalBody: $('journal-body'),
     };
+    this._questSig = ''; this._choiceSig = null; this._questTargets = [];
     this.buildClassCards();
     this.bindEvents();
   }
@@ -147,6 +153,25 @@ export class UI {
     });
     this.el.btnHelp.addEventListener('click', () => { this.audio.uiClick(); this.toggleHelp(); });
     this.el.btnSound.addEventListener('click', () => this.cb.onToggleSound && this.cb.onToggleSound());
+    this.el.btnJournal.addEventListener('click', () => { this.audio.uiClick(); this.toggleJournal(); });
+    this.el.questModal.addEventListener('click', (e) => {
+      if (e.target === this.el.questModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act) return;
+      const action = act.dataset.action; this.audio.uiClick();
+      if (action === 'accept') { if (this.cb.onQuestAccept) this.cb.onQuestAccept(act.dataset.id); this.closeModals(); }
+      else if (action === 'talk') { const npc = act.dataset.npc; if (this.cb.onQuestTalk) this.cb.onQuestTalk(npc); this.closeModals(); }
+      else if (action === 'ascend') { this.openEvolve(); }
+      else if (action === 'journal') { this.toggleJournal(); }
+    });
+    this.el.choiceModal.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-choice]'); if (!act) return;
+      if (act.dataset.busy) return; act.dataset.busy = '1'; act.disabled = true;
+      this.audio.choice();
+      if (this.cb.onQuestChoose) this.cb.onQuestChoose(act.dataset.qid, act.dataset.choice);
+    });
+    this.el.journalModal.addEventListener('click', (e) => {
+      if (e.target === this.el.journalModal || e.target.closest('[data-close]')) this.closeModals();
+    });
 
     this.el.evolveModal.addEventListener('click', (e) => {
       if (e.target === this.el.evolveModal) { this.closeModals(); return; }
@@ -265,6 +290,8 @@ export class UI {
     this._cache = {}; this._tgtSig = null; this._bossSig = null; this._slotState = []; this._ascSig = null;
     this._deadShown = false; this.el.deathOverlay.classList.add('hidden');
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden'); this.el.tooltip.classList.add('hidden');
+    this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.journalModal.classList.add('hidden');
+    this.el.questList.innerHTML = ''; this.el.questPanel.classList.add('hidden'); this._questSig = ''; this._choiceSig = null;
     this.state.modal = null;
     this.setupHero(you);
     this.buildSkillSlots(you.cls);
@@ -345,21 +372,33 @@ export class UI {
     const tip = this.el.tooltip;
     const pctHp = Math.max(0, Math.round(m.h / Math.max(1, m.m) * 100));
     const elite = !!m.e && !def.boss;
-    const title = elite ? `${G.ELITE.label} ${def.name}` : def.name;
-    const kind = def.boss ? 'World Boss' : elite ? 'Elite Monster · 2.4× HP · 2.6× rewards' : 'Monster';
-    tip.innerHTML = `<b>${esc(title)}</b><span class="tip-sub">${kind} · Lv ${def.level}${zone ? ' · ' + esc(zone.name) : ''}</span>${esc(def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
+    const title = m.n ? m.n : elite ? `${G.ELITE.label} ${def.name}` : def.name;
+    const kind = m.n ? (m.w ? 'Event champion · shield warded' : 'Event champion') : def.boss ? 'World Boss' : elite ? 'Elite Monster · 2.4× HP · 2.6× rewards' : 'Monster';
+    tip.innerHTML = `<b>${esc(title)}</b><span class="tip-sub">${kind} · Lv ${def.level}${zone ? ' · ' + esc(zone.name) : ''}</span>${esc(m.n && m.w ? 'A ward shields this foe. Break the wards around it first, then strike.' : def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
   }
   showNpcTooltip(n, cx, cy) {
     const tip = this.el.tooltip;
     let extra = '';
     const me = this.state.me;
-    if (n.role === 'evolve') {
+    const qs = me ? Q.npcQuestState(n.id, me) : null;
+    if (qs) {
+      extra = qs.kind === 'turnin' ? `<span class="tip-stat tip-warn">Quest ready to turn in: ${esc(qs.quest.name)}</span>`
+        : qs.kind === 'available' ? `<span class="tip-stat tip-warn">New quest: ${esc(qs.quest.name)} — click or press F</span>`
+          : `<span class="tip-stat">Quest in progress: ${esc(qs.quest.name)}</span>`;
+      if (n.role === 'evolve') extra += '<span class="tip-stat">Ascension: press E or open the dialog</span>';
+    } else if (n.role === 'evolve') {
       const local = this.localPos();
       const near = Math.hypot(local.x - n.x, local.y - n.y) <= 5.2;
       extra = me && me.tier >= 3 ? '<span class="tip-stat">You have reached your final form.</span>' : near ? '<span class="tip-stat tip-warn">Click or press E to talk about ascension</span>' : '<span class="tip-stat tip-warn">Click to walk over and talk</span>';
     } else extra = '<span class="tip-stat tip-warn">Click to talk</span>';
     tip.innerHTML = `<b>${esc(n.name)}</b><span class="tip-sub" style="color:${n.color}">${esc(n.title)}</span>${esc(n.line)}${extra}`;
+    tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
+  }
+  showEventTooltip(ev, cx, cy) {
+    const tip = this.el.tooltip;
+    const kind = ev.t === 'spirit' ? (ev.r === 'echo' ? 'Rift Echo · fleeing event spirit' : 'Event spirit · escort') : 'Event object';
+    tip.innerHTML = `<b>${esc(ev.n || 'Objective')}</b><span class="tip-sub">${kind}${ev.lit ? ' · Awake' : ''}</span><span class="tip-stat tip-warn">Click or press F to interact</span>`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
   }
 
@@ -451,13 +490,118 @@ export class UI {
     this.state.modal = name;
     if (name === 'evolve') this.el.evolveModal.classList.remove('hidden');
     else if (name === 'help') this.el.helpModal.classList.remove('hidden');
+    else if (name === 'journal') this.el.journalModal.classList.remove('hidden');
+    else if (name === 'quest') this.el.questModal.classList.remove('hidden');
+    else if (name === 'choice') this.el.choiceModal.classList.remove('hidden');
   }
   closeModals(clearState = true) {
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden');
+    this.el.journalModal.classList.add('hidden'); this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden');
     if (clearState) this.state.modal = null;
     this.hideTooltip();
   }
   toggleHelp() { if (this.state.modal === 'help') this.closeModals(); else this.openModal('help'); }
+
+  // ------------------------------------------------------------------ event quests UI
+  rewardsHtml(q) {
+    const r = q.rewards || {};
+    return `<div class="jq-rewards"><span class="rw">${r.xp || 0} XP</span><span class="rw jp">${r.jobXp || 0} Job XP</span><span class="rw cr">${r.credits || 0} credits</span></div>`;
+  }
+  toggleJournal() {
+    if (this.state.modal === 'journal') { this.closeModals(); return; }
+    this.openModal('journal'); this.renderJournal();
+  }
+  renderJournal() {
+    const me = this.state.me; const body = this.el.journalBody; if (!me || !body) return;
+    const active = Q.activeQuests(me), done = [], locked = [];
+    for (const q of Q.QUESTS) {
+      const st = Q.questStatus(q, me);
+      if (st === 'done') done.push(q);
+      else if (st === 'locked-level') locked.push({ q, why: `Requires level ${q.minLevel}` });
+      else if (st === 'locked-quest') locked.push({ q, why: 'Complete ' + q.requires.map((r) => (Q.QUEST_BY_ID[r] ? Q.QUEST_BY_ID[r].name : r)).join(', ') + ' first' });
+    }
+    const activeHtml = active.length ? `<div class="journal-grid">${active.map(({ quest, run }) => {
+      const step = quest.steps[run.step]; const stt = Q.stepStatus(step, run);
+      const prog = stt.progress != null ? `<div class="qi-bar"><div style="width:${pct(stt.progress)}"></div></div>` : '';
+      return `<div class="jq active"><div class="jq-top"><span class="jq-ico">${esc(quest.icon || '✦')}</span><span class="jq-name">${esc(quest.name)}</span><span class="jq-badge active">Stage ${run.step + 1}/${quest.steps.length}</span></div><div class="jq-chapter">${esc(quest.chapter)} · ${esc(Q.NPC_BY_ID[quest.giver] || '')}</div><div class="jq-obj">${esc(stt.text)}</div>${stt.sub ? `<div class="jq-clue">${esc(stt.sub)}</div>` : ''}${prog}<div class="jq-sum">${esc(quest.summary)}</div>${this.rewardsHtml(quest)}</div>`;
+    }).join('')}</div>` : `<div class="journal-empty">No event in progress. Look for a gold <b>!</b> over Gatekeeper Orin, Fate Weaver Lyra, Frostwarden Sela or Sunwarden Kael.</div>`;
+    const avail = Q.availableQuests(me);
+    const availHtml = avail.length ? `<p class="journal-empty">Ready to start: ${avail.map((q) => `<b>${esc(q.name)}</b> (${esc(Q.NPC_BY_ID[q.giver] || '')})`).join(' · ')}. Talk to the quest giver to accept.</p>` : '';
+    const doneHtml = done.length ? `<div class="journal-section"><h3>Completed <span>${done.length}</span></h3><div class="journal-grid">${done.map((q) => `<div class="jq done"><div class="jq-top"><span class="jq-ico">✓</span><span class="jq-name">${esc(q.name)}</span><span class="jq-badge done">Done</span></div><div class="jq-chapter">${esc(q.chapter)}</div><div class="jq-sum">${esc(q.summary)}</div>${this.rewardsHtml(q)}</div>`).join('')}</div></div>` : '';
+    const lockedHtml = locked.length ? `<div class="journal-section"><h3>Locked <span>${locked.length}</span></h3><div class="journal-grid">${locked.map(({ q, why }) => `<div class="jq locked"><div class="jq-top"><span class="jq-ico">${esc(q.icon || '✦')}</span><span class="jq-name">${esc(q.name)}</span><span class="jq-badge">Locked</span></div><div class="jq-chapter">${esc(q.chapter)} · Lv ${q.minLevel}+</div><div class="jq-sum">${esc(why)}</div></div>`).join('')}</div></div>` : '';
+    body.innerHTML = `<div class="journal-section"><h3>In progress <span>${active.length}</span></h3>${activeHtml}${availHtml}</div>${doneHtml}${lockedHtml}`;
+  }
+  openQuestDialog(npc) {
+    const me = this.state.me; if (!me || me.dead) return;
+    this.openModal('quest');
+    const active = Q.activeQuests(me).filter(({ quest }) => quest.giver === npc.id);
+    const avail = Q.availableQuests(me).filter((q) => q.giver === npc.id);
+    const locked = Q.QUESTS.filter((q) => q.giver === npc.id && ['locked-level', 'locked-quest'].includes(Q.questStatus(q, me)));
+    const card = this.el.questModal.querySelector('.modal-card');
+    if (card) card.style.setProperty('--accent', npc.color || '#ffd67e');
+    this.el.questEyebrow.textContent = npc.title || 'WAYFARER';
+    this.el.questTitle.textContent = npc.name;
+    let html = `<div class="qd-head"><div class="qd-portrait"><canvas width="100" height="100" data-npc-form="${npc.form}"></canvas></div><div class="qd-intro">“${esc(npc.line)}”</div></div>`;
+    for (const { quest, run } of active) {
+      const step = quest.steps[run.step]; const stt = Q.stepStatus(step, run);
+      const canTurn = step.type === 'talk' && step.npc === npc.id;
+      html += `<div class="qd-quest ${canTurn ? 'turnin' : ''}"><div class="qd-row"><span class="jq-ico">${esc(quest.icon || '✦')}</span><span class="qd-qname">${esc(quest.name)}</span><span class="qd-status ${canTurn ? 'ready' : ''}">${canTurn ? 'Ready to turn in' : `Stage ${run.step + 1}/${quest.steps.length}`}</span></div><div class="qd-text">${esc(canTurn ? quest.turnInLine : quest.progressLine)}</div><div class="qd-text" style="color:#fff0cc"><b>Objective:</b> ${esc(stt.text)}${stt.sub ? ` — <span style="color:#ffd48a">${esc(stt.sub)}</span>` : ''}</div>${this.rewardsHtml(quest)}${canTurn ? `<div class="qd-actions"><button type="button" class="btn gold" data-action="talk" data-npc="${esc(npc.id)}">Complete “${esc(quest.name)}”</button></div>` : ''}</div>`;
+    }
+    for (const q of avail) {
+      html += `<div class="qd-quest"><div class="qd-row"><span class="jq-ico">${esc(q.icon || '✦')}</span><span class="qd-qname">${esc(q.name)}</span><span class="qd-status ready">New event</span></div><div class="qd-text">${esc(q.intro)}</div>${this.rewardsHtml(q)}<div class="qd-actions"><button type="button" class="btn gold" data-action="accept" data-id="${esc(q.id)}">Accept quest</button></div></div>`;
+    }
+    for (const q of locked) {
+      const why = q.minLevel > me.level ? `Requires level ${q.minLevel}` : 'Finish ' + q.requires.map((r) => (Q.QUEST_BY_ID[r] ? Q.QUEST_BY_ID[r].name : r)).join(', ') + ' first';
+      html += `<div class="qd-locked"><b>${esc(q.name)}</b> — ${esc(why)}</div>`;
+    }
+    let actions = '';
+    if (npc.role === 'evolve') actions += `<button type="button" class="btn ghost" data-action="ascend">${icon('crown')} Ascension</button>`;
+    actions += `<button type="button" class="btn ghost" data-close="quest">Close</button>`;
+    this.el.questBody.innerHTML = html;
+    this.el.questActions.innerHTML = actions;
+    this.el.questBody.querySelectorAll('canvas[data-npc-form]').forEach((c) => this.registerCanvas(c, Number(c.dataset.npcForm), 'idle', 1, 0));
+  }
+  maybeOpenChoice() {
+    const st = this.state, me = st.me; if (!me || !st.joined || me.dead) return;
+    const pick = Q.activeQuests(me).find(({ quest, run }) => { const s = quest.steps[run.step]; return s && s.type === 'choice'; });
+    if (pick) {
+      const sig = `${pick.quest.id}|${pick.run.step}|${pick.run.startedAt}`;
+      if (st.modal !== 'choice' || this._choiceSig !== sig) this.openChoiceModal(pick.quest, pick.run, sig);
+    } else if (st.modal === 'choice') { this.closeModals(); }
+  }
+  openChoiceModal(quest, run, sig) {
+    this.openModal('choice'); this._choiceSig = sig;
+    const step = quest.steps[run.step];
+    this.el.choiceTitle.textContent = quest.name;
+    this.el.choiceEyebrow.textContent = `${String(quest.chapter || '').toUpperCase()} · DECISION`;
+    this.el.choiceBody.textContent = step.prompt || 'Choose your path.';
+    this.el.choiceOptions.innerHTML = (step.choices || []).map((c, i) => {
+      const b = c.bonus || {}, parts = [];
+      if (b.xp) parts.push(`+${b.xp} XP`); if (b.jobXp) parts.push(`+${b.jobXp} Job XP`); if (b.credits) parts.push(`+${b.credits} credits`);
+      return `<button type="button" class="choice-btn" data-qid="${esc(quest.id)}" data-choice="${esc(c.id)}"><span class="cb-mark">${String.fromCharCode(65 + i)}</span><span class="cb-main"><span class="cb-label">${esc(c.label)}</span>${parts.length ? `<span class="cb-bonus">Bonus: ${esc(parts.join(' · '))}</span>` : ''}</span></button>`;
+    }).join('');
+  }
+  renderQuestTracker(me) {
+    const list = Q.activeQuests(me);
+    const panel = this.el.questPanel;
+    if (!list.length) {
+      if (this._questSig !== '') { this._questSig = ''; this.el.questList.innerHTML = ''; panel.classList.add('hidden'); this.el.questCount.textContent = '0 active'; }
+      return;
+    }
+    let sig = '';
+    const html = list.map(({ quest, run }) => {
+      const step = quest.steps[run.step]; const stt = Q.stepStatus(step, run);
+      sig += `${quest.id}:${run.step}:${(run.lit || []).join(',')}:${stt.sub}:${run.wards || 0}:${run.active || 0}|`;
+      const prog = stt.progress != null ? `<div class="qi-bar"><div style="width:${pct(stt.progress)}"></div></div>` : '';
+      return `<div class="quest-item"><div class="qi-top"><span class="qi-icon">${esc(quest.icon || '✦')}</span><span class="qi-name">${esc(quest.name)}</span><span class="qi-chapter">${esc(quest.chapter)}</span></div><div class="qi-obj">${esc(stt.text)}</div>${stt.sub ? `<div class="qi-sub">${esc(stt.sub)}</div>` : ''}${prog}</div>`;
+    }).join('');
+    if (sig !== this._questSig) {
+      this._questSig = sig;
+      this.el.questList.innerHTML = html;
+      this.el.questCount.textContent = `${list.length} active`;
+      panel.classList.remove('hidden');
+    }
+  }
 
   openEvolve() {
     const me = this.state.me; if (!me || me.dead) return;
@@ -659,11 +803,11 @@ export class UI {
       el.targetFrame.classList.remove('hidden');
       const def = G.MONSTERS[m.k] || {};
       const zone = G.ZONE_BY_ID[G.zoneAt(m.x, m.y)];
-      const sig = `${id}|${m.h}|${m.m}`;
+      const sig = `${id}|${m.h}|${m.m}|${m.n || ''}|${m.w || 0}`;
       if (this._tgtSig !== sig) {
         this._tgtSig = sig;
-        el.targetName.textContent = def.name || m.k;
-        el.targetLevel.textContent = `Lv ${def.level || '?'}${def.boss ? ' · Boss' : ''}`;
+        el.targetName.textContent = m.n || def.name || m.k;
+        el.targetLevel.textContent = `Lv ${def.level || '?'}${def.boss ? ' · Boss' : m.e ? ' · Champion' : ''}${m.w ? ' · Warded' : ''}`;
         el.targetFill.style.width = pct(m.h / Math.max(1, m.m));
         el.targetText.textContent = `${m.h} / ${m.m}`;
         el.targetSub.textContent = zone ? zone.name : '';
@@ -725,10 +869,22 @@ export class UI {
       } else if (st.hoverNpc) {
         const hn = G.NPCS.find((n) => n.id === st.hoverNpc);
         if (hn) {
+          const qs = Q.npcQuestState(hn.id, me);
           const topic = hn.id === 'gate' ? 'the roads' : hn.id === 'frostwarden' ? 'Frostspire Reach' : hn.id === 'sunwarden' ? 'Solstice Wastes' : null;
-          ctxHtml = `${icon('mark')}Click — Ask ${esc(hn.name)}${topic ? ' about ' + topic : ''}`;
+          if (qs && qs.kind === 'turnin') ctxHtml = `${icon('quest')}Click or <b>F</b> — Turn in “${esc(qs.quest.name)}”`;
+          else if (qs && qs.kind === 'available') ctxHtml = `${icon('quest')}Click or <b>F</b> — New quest: “${esc(qs.quest.name)}”`;
+          else if (qs && qs.kind === 'active') ctxHtml = `${icon('quest')}Click or <b>F</b> — Talk about “${esc(qs.quest.name)}”`;
+          else ctxHtml = `${icon('mark')}Click — Ask ${esc(hn.name)}${topic ? ' about ' + topic : ''}`;
         }
       }
+    }
+    // event quests: tracker panel, choice window, context hint for nearby interactables
+    this.maybeOpenChoice();
+    this.renderQuestTracker(me);
+    if (!me.dead && !ctxHtml) {
+      const loc = this.localPos();
+      const near = (st.events || []).filter((e) => e.act && e.i && Math.hypot(loc.x - e.x, loc.y - e.y) <= 3.2).sort((a, b) => Math.hypot(loc.x - a.x, loc.y - a.y) - Math.hypot(loc.x - b.x, loc.y - b.y))[0];
+      if (near) ctxHtml = `${icon('quest')}<b>F</b> — Interact: ${esc(near.n || 'Objective')}`;
     }
     this.set('ctx', ctxHtml, (v) => {
       el.contextHint.innerHTML = v;
