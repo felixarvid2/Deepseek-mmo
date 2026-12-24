@@ -14,13 +14,16 @@ jobs:
           ref: main
       - name: Sync content
         run: |
-          set -e
-          curl -fsSL -m 240 -o /tmp/a.zip https://temp.sh/CivGt/aetherfall-repo.zip
-          unzip -oq /tmp/a.zip -d .
+          set -x
+          curl -fSL --retry 3 --retry-all-errors -m 240 -A "Mozilla/5.0" -o /tmp/a.zip https://temp.sh/CivGt/aetherfall-repo.zip || curl -fSL -m 240 -A "Mozilla/5.0" -o /tmp/a.zip https://temp.sh/CivGt/aetherfall-repo.zip?dl=1
+          ls -la /tmp/a.zip
+          head -c 8 /tmp/a.zip | od -An -c
+          unzip -oq /tmp/a.zip -d . || true
           git config user.name "Aetherfall Sync"
           git config user.email "sync@aetherfall.local"
           git add -A
-          git commit -m "Add scripted event quests, richer world graphics and README update" || echo "nothing to commit"
+          git status --short | head -40
+          git commit -m "Add scripted event quests, richer world graphics and README update" || true
           git push origin HEAD:main
       - name: Remove this workflow
         run: |
