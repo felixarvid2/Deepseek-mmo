@@ -2,6 +2,7 @@
 import * as G from '/shared/game-data.js';
 import * as Q from '/shared/quests.js';
 import * as A from '/shared/activities.js';
+import * as Gear from '/shared/gear.js';
 import { Renderer } from './render.js';
 import { EffectsLayer } from './effects.js';
 import { UI } from './ui.js';
@@ -618,6 +619,7 @@ function setupInput() {
       if (e.code === 'Escape') { ui.closeModals(); }
       else if (e.code === 'KeyH' && state.modal === 'help') ui.closeModals();
       else if (e.code === 'KeyJ' && state.modal === 'journal') ui.closeModals();
+      else if (e.code === 'KeyG' && state.modal === 'gear') ui.closeModals();
       return;
     }
     // while a line is in the water, F or Space reels it in
@@ -636,6 +638,7 @@ function setupInput() {
       case 'KeyE': handleE(); break;
       case 'KeyF': useInteract(); break;
       case 'KeyJ': ui.toggleJournal(); break;
+      case 'KeyG': ui.toggleGear(); break;
       case 'KeyR': useFlask(); break;
       case 'Space': basicAttack(); break;
       case 'Tab': cycleTarget(); break;
@@ -745,6 +748,9 @@ function wireUI() {
     onQuestAccept: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'q', action: 'accept', id }); },
     onQuestTalk: (npcId) => { if (state.joined && state.me && !state.me.dead) send({ t: 'q', action: 'talk', npc: npcId }); },
     onQuestChoose: (id, choice) => { if (state.joined && state.me && !state.me.dead) send({ t: 'q', action: 'choose', id, choice }); },
+    onGearEquip: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'equip', id }); },
+    onGearUnequip: (slot) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'unequip', slot }); },
+    onGearSalvage: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'salvage', id }); },
   };
   ui.setSound(true);
 }
@@ -776,7 +782,7 @@ function setBootProgress(p, label) {
 async function boot() {
   if (window.__aetherBooted) return;
   window.__aetherBooted = true;
-  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging eight heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
+  const labels = { tiles: 'Laying the cobblestones of Nexus Haven…', heroes: 'Forging nine heroes and their ascensions…', monsters: 'Waking the creatures of the wilds…', boss: 'Chaining the Aether Leviathan…' };
   try {
     await renderer.load((p, label) => setBootProgress(p * 0.9, labels[label] || (p < 0.75 ? 'Binding sprites…' : 'Raising spires and waystones…')));
   } catch (err) {
@@ -786,7 +792,7 @@ async function boot() {
   }
   setBootProgress(0.97, 'Painting the map of Aetheria…');
   ui = new UI(state, audio, renderer);
-  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q, A, fx: fxLayer };
+  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q, A, Gear, fx: fxLayer };
   wireUI();
   setupInput();
   renderer.snapCamera(43.5, 42, 'attract');

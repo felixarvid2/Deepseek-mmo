@@ -202,13 +202,31 @@ export const CLASSES = [
       { id: 'skyfallrune', name: 'Skyfall Rune', glyph: 'hammer', unlockTier: 2, target: 'enemy', range: 6.5, radius: 4.0, mult: 2.85, cooldown: 16, mana: 55, style: 'judgement', desc: 'Draw a giant rune in the sky and slam it onto the target area.' },
     ],
   },
+  {
+    id: 'soulbinder', name: 'Soulbinder', role: 'Spirit Conjurer', difficulty: 2,
+    color: '#7df0c6', color2: '#b78cff',
+    blurb: 'A lantern-bearing medium who binds wandering spirits into bolts and novas.',
+    basicName: 'Veil Lance', range: 9.6, speed: 4.1, basicStyle: 'bolt',
+    base: { hp: 120, hpGrow: 13, sp: 142, spGrow: 12.5, atk: 16.5, atkGrow: 2.5, def: 4.8, defGrow: 0.65 },
+    tiers: [
+      { name: 'Soulbinder', title: 'Lantern Medium', lore: 'Carries a spirit lantern down the roads of Aetheria and listens to the dead.' },
+      { name: 'Pactweaver', title: 'Spirit Broker', lore: 'Trades favours with the wandering dead and binds them to their will.' },
+      { name: 'Eternal Shepherd', title: 'Warden of the Veil', lore: 'The veil between worlds opens at their word. Every lost soul follows their lantern.' },
+    ],
+    skills: [
+      { id: 'veillance', name: 'Veil Lance', glyph: 'bolt', unlockTier: 0, target: 'enemy', range: 9.5, radius: 0, mult: 1.55, cooldown: 2.1, mana: 12, style: 'bolt', desc: 'Fire a spear of pale spirit flame at one foe.' },
+      { id: 'spiritnova', name: 'Spirit Nova', glyph: 'pulse', unlockTier: 0, target: 'none', radius: 2.9, mult: 1.2, cooldown: 7, mana: 24, style: 'nova', desc: 'Release the bound spirits around you in a wailing burst.' },
+      { id: 'hauntstep', name: 'Haunt Step', glyph: 'smoke', unlockTier: 1, target: 'enemy', range: 7.5, radius: 1.4, mult: 2.0, cooldown: 9, mana: 28, style: 'dash', desc: 'Slip through the veil, strike a foe and land in the mist.' },
+      { id: 'soulstorm', name: 'Soulstorm', glyph: 'void', unlockTier: 2, target: 'enemy', range: 9.5, radius: 4.8, mult: 3.1, cooldown: 18, mana: 62, style: 'supernova', desc: 'Open a gate of souls over the target area. Nothing near it is spared.' },
+    ],
+  },
 ];
 
 export const CLASS_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 export const GLYPH_COLORS = {
   vanguard: '#ffd36e', gearmancer: '#ffb25e', starweaver: '#c49bff',
   medic: '#8dffd2', nightblade: '#ff7ad9', ranger: '#78f09a',
-  stormcaller: '#8fb8ff', runeguard: '#ff7b6b',
+  stormcaller: '#8fb8ff', runeguard: '#ff7b6b', soulbinder: '#7df0c6',
 };
 
 export function classOf(player) {

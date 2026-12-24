@@ -1,6 +1,6 @@
-"""Forge the 24 hero forms (8 classes x 3 evolution tiers) with pixelforge.sculpt.
+"""Forge the 27 hero forms (9 classes x 3 evolution tiers) with pixelforge.sculpt.
 
-Output: public/assets/heroes.png - 24 columns (class*3 + tier) x 3 rows
+Output: public/assets/heroes.png - 27 columns (class*3 + tier) x 3 rows
         (0 = idle, 1/2 = walk cycle frames), 100x100 px cells, bottom centred.
 """
 from __future__ import annotations
@@ -823,9 +823,93 @@ def build_runeguard(tier, fr):
     return m
 
 
+# ------------------------------------------------------------------ 8. Soulbinder line
+def build_soulbinder(tier, fr):
+    bob, stride = pose(fr)
+    m = Model()
+    if tier == 0:
+        robe, panel, hem, hair_m, trim, glow, orb = "teal", "violet", "cyan", "hair", "brass", "cyan_g", "cyan_g"
+    elif tier == 1:
+        robe, panel, hem, hair_m, trim, glow, orb = "violet", "teal", "teal", "violet", "gold", "cyan_g", "violet_g"
+    else:
+        robe, panel, hem, hair_m, trim, glow, orb = "white", "violet", "gold_g", "hair", "gold", "emerald_g", "white_g"
+    c = dict(robe=True, leg=robe, boot="leather" if tier < 2 else "gold", skirt=robe, torso=robe, chest=panel,
+             accent=trim, hem=hem, tabard=panel, belt="leather" if tier < 2 else "gold",
+             buckle=trim if tier < 2 else "gold_g", emblem=glow)
+    body(m, c, bob, stride)
+    # shawl of bound spirits across the shoulders
+    ell(m, (0.02, 1.41 + bob, 0), (0.24, 0.07, 0.37), panel if tier < 2 else "gold", 0.03)
+    ell(m, (0.12, 1.45 + bob, 0), (0.045, 0.03, 0.31), trim, 0.0)
+    for s in (-1, 1):
+        if tier == 0:
+            ell(m, (0.0, 1.39 + bob, 0.28 * s), (0.1, 0.085, 0.09), robe, 0.02)
+        else:
+            pauldron(m, s, "violet" if tier == 1 else "gold", trim, 0.9 + 0.05 * tier, bob, spikes=(tier == 2))
+    S_l, S_r = (0, 1.36 + bob, 0.27), (0, 1.36 + bob, -0.27)
+    arm(m, S_l, (0.38, 1.04 + bob, 0.44), robe, robe if tier < 2 else "white",
+        "leather" if tier < 2 else "gold", (0.4, -0.35, 0.9), bracelet=trim, scale=0.92)
+    arm(m, S_r, (0.32, 1.14 + bob, -0.4), robe, robe if tier < 2 else "white",
+        "leather" if tier < 2 else "gold", (0.4, -0.3, -0.9), bracelet=trim, scale=0.92)
+    if tier < 2:
+        hood_head(m, bob, robe, trim=("brass" if tier == 0 else "gold"), glow=(tier == 1), peak=True)
+        if tier == 1:
+            halo(m, (-0.12, 2.04 + bob, 0), 0.22, "cyan_g", 10, 0.028)
+    else:
+        hair(m, bob, hair_m, style="long", glow_eyes=True)
+        crown(m, (0.02, 1.92 + bob, 0), "gold_g", 5, 0.155, 0.22)
+        halo(m, (-0.13, 2.13 + bob, 0), 0.33, "cyan_g", 18, 0.036)
+        halo(m, (-0.13, 2.13 + bob, 0), 0.25, "gold", 6, 0.05)
+        for s in (-1, 1):
+            wing(m, s, 1.14, ["emerald", "teal", "white", "violet"], glow="emerald_g", base=(-0.14, 1.36 + bob, 0.13))
+    # spirit lantern staff
+    base = (0.4, 0.28, 0.5)
+    if tier == 0:
+        staff(m, base, (0.36, 1.88 + bob, 0.47), "wood", 0.04, ("brass",))
+        c0 = V(0.36, 2.0 + bob, 0.47)
+        for k in range(4):
+            a = math.pi * k / 2
+            cap(m, tuple(c0 + V(-0.02, 0.1, 0)), tuple(c0 + V(0.11 * math.cos(a) - 0.02, 0.3, 0.11 * math.sin(a))), 0.02, 0.012, "brass", 0.0)
+        sph(m, tuple(c0 + V(0, 0.2, 0)), 0.09, orb)
+        ring(m, tuple(c0 + V(0, 0.2, 0)), 0.14, "brass", 8, 0.025, normal=(0.3, 0.15, 0.9))
+    elif tier == 1:
+        staff(m, base, (0.36, 1.84 + bob, 0.47), "steel_dark", 0.042, ("gold",))
+        c0 = V(0.36, 2.06 + bob, 0.47)
+        sph(m, tuple(c0), 0.13, orb)
+        sph(m, tuple(c0), 0.07, "cyan_g")
+        ring(m, tuple(c0), 0.22, "gold_g", 12, 0.03, normal=(0.3, 0.2, 0.9))
+        for s in (-1, 1):
+            cap(m, tuple(c0 + V(-0.02, 0.12, 0)), tuple(c0 + V(-0.04, 0.36 + 0.04 * s, 0.12 * s)), 0.028, 0.01, "gold", 0.0)
+    else:
+        staff(m, base, (0.36, 1.78 + bob, 0.47), "gold", 0.05, ("white_g",))
+        c0 = V(0.36, 2.09 + bob, 0.47)
+        sph(m, tuple(c0), 0.15, orb)
+        sph(m, tuple(c0), 0.09, "emerald_g")
+        ring(m, tuple(c0), 0.3, "gold_g", 18, 0.036, normal=(0.32, 0.22, 0.9))
+        ring(m, tuple(c0), 0.2, "cyan_g", 12, 0.028, normal=(0.2, 0.35, 0.9))
+        for s in (-1, 1):
+            cap(m, tuple(c0 + V(-0.02, 0.14, 0)), tuple(c0 + V(-0.05, 0.46 + 0.05 * s, 0.15 * s)), 0.03, 0.008, "gold_g", 0.0)
+    if tier == 1:
+        cape(m, "violet", "gold", width=0.32, sway=stride * 0.3)
+    elif tier == 2:
+        cape(m, "white", "gold", width=0.34, sway=stride * 0.3)
+    # floating spirit wisps
+    wisps = {
+        0: [(-0.42, 1.9, 0.26, "cyan_g"), (0.5, 1.64, -0.28, "teal")],
+        1: [(-0.5, 2.02, 0.22, "cyan_g"), (0.56, 1.78, -0.28, "violet_g"), (-0.42, 1.56, -0.3, "teal")],
+        2: [(-0.52, 2.14, 0.22, "emerald_g"), (0.58, 1.82, -0.28, "cyan_g"), (-0.42, 1.58, -0.3, "violet_g"), (0.24, 2.46, 0.06, "gold_g")],
+    }[tier]
+    for i, (ox, oy, oz, mt) in enumerate(wisps):
+        yy = oy + bob + (0.04 if (fr == 1 and i % 2 == 0) or (fr == 2 and i % 2 == 1) else -0.02)
+        sph(m, (ox, yy, oz), 0.052 if tier < 2 else 0.06, mt)
+        if tier >= 1:
+            ring(m, (ox, yy, oz), 0.085, "gold" if tier == 2 else "brass", 6, 0.012, normal=(0.3, 0.5, 0.6))
+    return m
+
+
 BUILDERS = [build_vanguard, build_gearmancer, build_starweaver, build_medic, build_nightblade, build_ranger,
-            build_stormcaller, build_runeguard]
-CLASS_IDS = ["vanguard", "gearmancer", "starweaver", "medic", "nightblade", "ranger", "stormcaller", "runeguard"]
+            build_stormcaller, build_runeguard, build_soulbinder]
+CLASS_IDS = ["vanguard", "gearmancer", "starweaver", "medic", "nightblade", "ranger", "stormcaller", "runeguard",
+             "soulbinder"]
 NCLASSES = len(BUILDERS)
 
 

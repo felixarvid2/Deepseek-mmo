@@ -2,6 +2,7 @@
 import * as G from '/shared/game-data.js';
 import * as Q from '/shared/quests.js';
 import * as A from '/shared/activities.js';
+import * as Gear from '/shared/gear.js';
 
 const ROMAN = ['I', 'II', 'III'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,7 +46,7 @@ export class UI {
       targetFill: $('target-fill'), targetSub: $('target-sub'), targetText: $('target-text'), targetClear: $('target-clear'),
       zonePill: document.querySelector('.zone-pill'), zoneDot: $('zone-dot'), zoneName: $('zone-name'), zoneSub: $('zone-sub'),
       onlineCount: $('online-count'), minimap: $('minimap'), mapCoords: $('map-coords'),
-      btnSound: $('btn-sound'), btnChat: $('btn-chat'), btnHelp: $('btn-help'),
+      btnSound: $('btn-sound'), btnChat: $('btn-chat'), btnHelp: $('btn-help'), btnGear: $('btn-gear'),
       zoneBanner: $('zone-banner'), zoneBannerTitle: $('zone-banner-title'), zoneBannerSub: $('zone-banner-sub'),
       toasts: $('toasts'), chatPanel: $('chat-panel'), chatMessages: $('chat-messages'), chatForm: $('chat-form'), chatInput: $('chat-input'),
       contextHint: $('context-hint'), fishingBar: $('fishing-bar'), hotbar: $('hotbar'), slotBasic: $('slot-basic'), slotFlask: $('slot-flask'),
@@ -58,6 +59,7 @@ export class UI {
       questModal: $('quest-modal'), questEyebrow: $('quest-eyebrow'), questTitle: $('quest-title'), questBody: $('quest-body'), questActions: $('quest-actions'),
       choiceModal: $('choice-modal'), choiceEyebrow: $('choice-eyebrow'), choiceTitle: $('choice-title'), choiceBody: $('choice-body'), choiceOptions: $('choice-options'),
       journalModal: $('journal-modal'), journalBody: $('journal-body'),
+      gearModal: $('gear-modal'), gearBody: $('gear-body'),
     };
     this._questSig = ''; this._choiceSig = null; this._questTargets = [];
     this.buildClassCards();
@@ -155,6 +157,16 @@ export class UI {
     this.el.btnHelp.addEventListener('click', () => { this.audio.uiClick(); this.toggleHelp(); });
     this.el.btnSound.addEventListener('click', () => this.cb.onToggleSound && this.cb.onToggleSound());
     this.el.btnJournal.addEventListener('click', () => { this.audio.uiClick(); this.toggleJournal(); });
+    this.el.btnGear.addEventListener('click', () => { this.audio.uiClick(); this.toggleGear(); });
+    this.el.gearModal.addEventListener('click', (e) => {
+      if (e.target === this.el.gearModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act) return;
+      this.audio.uiClick();
+      const action = act.dataset.action;
+      if (action === 'equip' && this.cb.onGearEquip) this.cb.onGearEquip(act.dataset.id);
+      else if (action === 'unequip' && this.cb.onGearUnequip) this.cb.onGearUnequip(act.dataset.slot);
+      else if (action === 'salvage' && this.cb.onGearSalvage) this.cb.onGearSalvage(act.dataset.id);
+    });
     this.el.questModal.addEventListener('click', (e) => {
       if (e.target === this.el.questModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
       const act = e.target.closest('[data-action]'); if (!act) return;
@@ -291,7 +303,7 @@ export class UI {
     this._cache = {}; this._tgtSig = null; this._bossSig = null; this._slotState = []; this._ascSig = null;
     this._deadShown = false; this.el.deathOverlay.classList.add('hidden');
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden'); this.el.tooltip.classList.add('hidden');
-    this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.journalModal.classList.add('hidden');
+    this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.journalModal.classList.add('hidden'); this.el.gearModal.classList.add('hidden');
     this.el.questList.innerHTML = ''; this.el.questPanel.classList.add('hidden'); this._questSig = ''; this._choiceSig = null;
     this.state.modal = null;
     this.setupHero(you);
@@ -498,16 +510,56 @@ export class UI {
     if (name === 'evolve') this.el.evolveModal.classList.remove('hidden');
     else if (name === 'help') this.el.helpModal.classList.remove('hidden');
     else if (name === 'journal') this.el.journalModal.classList.remove('hidden');
+    else if (name === 'gear') this.el.gearModal.classList.remove('hidden');
     else if (name === 'quest') this.el.questModal.classList.remove('hidden');
     else if (name === 'choice') this.el.choiceModal.classList.remove('hidden');
   }
   closeModals(clearState = true) {
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden');
-    this.el.journalModal.classList.add('hidden'); this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden');
+    this.el.journalModal.classList.add('hidden'); this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.gearModal.classList.add('hidden');
     if (clearState) this.state.modal = null;
     this.hideTooltip();
   }
   toggleHelp() { if (this.state.modal === 'help') this.closeModals(); else this.openModal('help'); }
+
+  // ------------------------------------------------------------------ weapons & armor UI
+  toggleGear() {
+    if (this.state.modal === 'gear') { this.closeModals(); return; }
+    const me = this.state.me; if (!me || me.dead) return;
+    this.openModal('gear'); this.renderGear();
+  }
+  gearSig() {
+    const me = this.state.me; if (!me || !me.gear) return '';
+    return JSON.stringify(me.gear) + '|' + me.credits + '|' + me.level + '|' + me.tier + '|' + me.atk + '|' + me.def + '|' + me.maxHp;
+  }
+  renderGear() {
+    const me = this.state.me, body = this.el.gearBody; if (!me || !body) return;
+    this._gearSig = this.gearSig();
+    const gear = me.gear || { equipped: { weapon: null, armor: null }, inventory: [] };
+    const base = G.deriveStats(me.cls, me.tier, me.level);
+    const bonus = Gear.gearBonus(gear.equipped);
+    const slotCard = (slot) => {
+      const label = Gear.SLOT_LABEL[slot];
+      const it = gear.equipped && gear.equipped[slot] ? Gear.ITEM_BY_ID[gear.equipped[slot]] : null;
+      if (!it) return `<div class="gear-slot empty"><div class="gs-top"><span class="gs-label">${label}</span></div><div class="gs-empty">Empty ${label.toLowerCase()} slot. Defeat monsters to find one.</div></div>`;
+      const r = Gear.RARITY[it.rarity] || Gear.RARITY.common;
+      const stats = it.slot === 'weapon' ? `+${it.stats.atk} Attack` : `+${it.stats.def} Defense · +${it.stats.hp} Health`;
+      return `<div class="gear-slot" style="--rar:${r.color}"><div class="gs-top"><span class="gs-label">${label}</span><span class="gs-rar" style="color:${r.color}">${r.name} · Lv ${it.ilvl}</span></div><div class="gs-name">${esc(it.name)}</div><div class="gs-stats">${stats}</div><div class="gs-proc"><b>${esc(it.proc.name)}</b> — ${esc(it.proc.desc)}</div><button type="button" class="btn ghost gear-btn" data-action="unequip" data-slot="${slot}">Unequip</button></div>`;
+    };
+    const inv = gear.inventory || [];
+    const rows = inv.map((id) => {
+      const it = Gear.ITEM_BY_ID[id]; if (!it) return '';
+      const r = Gear.RARITY[it.rarity] || Gear.RARITY.common;
+      const stats = it.slot === 'weapon' ? `+${it.stats.atk} ATK` : `+${it.stats.def} DEF · +${it.stats.hp} HP`;
+      return `<div class="gear-item" style="--rar:${r.color}"><div class="gi-main"><div class="gi-top"><span class="gi-name">${esc(it.name)}</span><span class="gi-rar" style="color:${r.color}">${r.name}</span><span class="gi-meta">${Gear.SLOT_LABEL[it.slot]} · Lv ${it.ilvl} · ${stats}</span></div><div class="gi-proc"><b>${esc(it.proc.name)}</b> — ${esc(it.proc.brief)} · ${esc(it.proc.desc)}</div></div><div class="gi-actions"><button type="button" class="btn cyan gear-btn" data-action="equip" data-id="${esc(id)}">Equip</button><button type="button" class="btn ghost gear-btn" data-action="salvage" data-id="${esc(id)}">Salvage +${Gear.sellValue(it)}</button></div></div>`;
+    }).filter(Boolean).join('');
+    const invHtml = inv.length
+      ? `<div class="gear-list">${rows}</div>`
+      : `<div class="journal-empty">Your pack is empty. Defeat wild monsters for weapons and armor. Alphas always drop a piece, and the Aether Leviathan drops a legendary.</div>`;
+    body.innerHTML = `<div class="gear-totals"><span class="rw">Attack ${me.atk} <i>(${base.atk} + ${bonus.atk})</i></span><span class="rw jp">Defense ${me.def} <i>(${base.def} + ${bonus.def})</i></span><span class="rw cr">Health ${me.maxHp} <i>(${base.maxHp} + ${bonus.hp})</i></span></div>` +
+      `<div class="gear-slots">${slotCard('weapon')}${slotCard('armor')}</div>` +
+      `<div class="journal-section"><h3>Pack <span>${inv.length} / ${Gear.INV_MAX}</span></h3>${invHtml}</div>`;
+  }
 
   // ------------------------------------------------------------------ event quests UI
   rewardsHtml(q) {
@@ -916,6 +968,7 @@ export class UI {
         ? `${icon('mark')}<b>Bite!</b> Press <kbd>F</kbd> or <kbd>Space</kbd> to reel it in!`
         : fishState === 'cast' ? `${icon('quest')}Fishing… wait for the bite. Move or press <kbd>Esc</kbd> to stop.` : '';
     }
+    if (st.modal === 'gear') { const gs = this.gearSig(); if (gs !== this._gearSig) this.renderGear(); }
     // event quests: tracker panel, choice window, context hint for nearby interactables
     this.maybeOpenChoice();
     this.renderQuestTracker(me);

@@ -1,6 +1,6 @@
 # Aetherfall Online
 
-**A starlit techno-fantasy MMORPG for the browser.** Eight classes, two ascensions each, one shared world. Click to move, fight monsters in eight zones, hunt Alpha elites, play fifteen scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+**A starlit techno-fantasy MMORPG for the browser.** Nine classes, two ascensions each, one shared world. Click to move, fight monsters in eight zones, collect weapons and armor with unique spell effects, hunt Alpha elites, play fifteen scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
 All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge). The adaptive soundtrack is built with [Tone.js](https://tonejs.github.io/), and wild monster movement uses [Yuka](https://github.com/Mugen87/yuka).
 
@@ -23,7 +23,8 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 
 ## Features
 
-- **Eight classes, three forms each.** Every class evolves twice, for 24 hero forms in total, with new names, titles, stats and a new skill at each tier.
+- **Nine classes, three forms each.** Every class evolves twice, for 27 hero forms in total, with new names, titles, stats and a new skill at each tier.
+- **220 weapons and armor with unique effects.** Every piece carries its own spell: a weapon can cast **Fireball I** on attack, **Ice Lance V**, **Inferno Burst**, **Cinder Chain** or **Searing Drain**, and armor can answer a hit with thorns, a nova, a ward or a heal. 110 weapons and 110 armor pieces cover 12 schools (fire, frost, storm, void, light, nature, tide, star, forge, rune, venom, arcane) and spell levels I–V in four rarities (Common, Rare, Epic, Legendary). Wild monsters drop gear; Alphas always drop and the Aether Leviathan drops a legendary. Press `G` to open your armory and equip, unequip or salvage gear for credits. See [Weapons & armor](#weapons--armor).
 - **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
 - **Eight zones.** A safe hub, seven wild zones with level bands, level-banded monster spawns, and a world boss.
 - **Twenty-four wild monster types.** Each zone has its own mix, from Mossbots to Bog Lurkers, Ash Revenants, Tide Oracles and Obsidian Colossi.
@@ -67,6 +68,7 @@ Open <http://localhost:3000>. No build step is needed: the browser loads ES modu
 | `R` | Drink an Aether Flask (+40% HP and +15% SP; refills for 30 credits when empty) |
 | `F` | Interact with the nearest event object, quest NPC, quest monster, fishing spot, herb patch or Tide Chest (you walk there by yourself if it is far). While a line is in the water: cast, reel in on **Bite!**, or `Esc` to stop |
 | `J` | Open the quest journal: active quests, objectives, stage details, available and locked quests |
+| `G` | Open the armory: equipped weapon and armor, pack, equip / unequip / salvage |
 | `E` | Open the Path of Ascension; use **Walk to Lyra** inside it if she is far away |
 | `Enter` | Open world chat; `Enter` sends, `Esc` cancels |
 | `Left click minimap` | Travel to a point on the map |
@@ -125,6 +127,7 @@ These side activities work in every state of the game and save with your hero.
 | Aether Scout | Primal Marksman | Aether Ranger | Nova Huntress | Piercing Shot, Volley, Starlight Arrow, Nova Rain |
 | Stormcaller | Tempest Conduit | Tempest Adept | Thunder Sovereign | Chain Arc, Squall Ring, Thunder Step, Maelstrom |
 | Runeguard | Rune-clad Bulwark | Rune Warden | Colossus Warden | Rune Strike, Aegis Rune, Rune Quake, Skyfall Rune |
+| Soulbinder | Spirit Conjurer | Pactweaver | Eternal Shepherd | Veil Lance, Spirit Nova, Haunt Step, Soulstorm |
 
 Each row lists the four skills unlocked across the three tiers: two at Tier I, one at Tier II and one at Tier III. Ascension needs all three requirements and must happen beside **Fate Weaver Lyra** in Nexus Haven:
 
@@ -132,6 +135,24 @@ Each row lists the four skills unlocked across the three tiers: two at Tier I, o
 | --- | --- | --- | --- |
 | Tier I → Tier II | 8 | 5 | 150 |
 | Tier II → Tier III | 20 | 10 | 500 |
+
+## Weapons & armor
+
+Monsters drop weapons and armor. Alphas always drop a piece and the Aether Leviathan drops a legendary. A drop goes to your pack; if the slot is empty it equips at once. The pack holds 30 pieces; a drop that does not fit is salvaged for credits.
+
+- **Weapons** add Attack. On an attack, a weapon may cast its spell:
+  - **bolt** — hits your target (for example `Fireball I`).
+  - **blast** — hits your target and every foe within 2.7 tiles.
+  - **nova** — hits every foe within 2.9 tiles of you.
+  - **chain** — hits your target and arcs to up to 3 foes within 4.5 tiles.
+  - **drain** — hits your target and heals you for 40% of the damage.
+- **Armor** adds Defense and Health. When a monster hits you, armor may cast its spell:
+  - **thorns** — reflects damage at the attacker.
+  - **burst** — hits every foe within 2.8 tiles of you.
+  - **ward** — grants an absorb shield.
+  - **mend** — restores health.
+
+Each spell has a level from I to V and a chance and cooldown shown on the item. Common, Rare, Epic and Legendary pieces scale the stats and the spell chance. The catalog is built in `shared/gear.js`: 12 schools × proc shapes × 5 levels, 220 items in total, each with a unique name and a unique spell.
 
 ## World
 
@@ -171,7 +192,7 @@ npm run forge
 | Script | Output |
 | --- | --- |
 | `tools/forge_tiles.py` | `public/assets/tiles.png` — 22 isometric ground tile types |
-| `tools/forge_heroes.py` | `public/assets/heroes.png` — 8 classes × 3 forms × 3 animation frames |
+| `tools/forge_heroes.py` | `public/assets/heroes.png` — 9 classes × 3 forms × 3 animation frames (27 forms, 2700 × 300) |
 | `tools/forge_monsters.py` | `public/assets/monsters.png` (24 monsters) and `public/assets/boss.png` (Aether Leviathan) |
 | `tools/forge_props.py` | `public/assets/props/*.png` — 18 pieces of scenery |
 
@@ -184,13 +205,14 @@ server.js             Authoritative server: Express static hosting, WebSocket ga
 shared/game-data.js   Shared rules: classes, skills, map, zones, monsters, progression
 shared/quests.js      Event quest definitions and quest-log helpers (shared by server and client)
 shared/activities.js  Fish pools, forage patches, fishing/forage/chest spot placement and field notes
+shared/gear.js       220 weapons and armor, unique spell procs, rarities and drop rolls
 public/
   index.html          App shell, HUD, modals
   css/style.css       Sci-fantasy UI
   css/fonts.css       Local font faces
   js/main.js          Connection, input, state, skills, effects
   js/render.js        Canvas renderer: world, sprites, effects, minimap
-  js/ui.js            HUD, creation screen, chat, tooltips, evolution UI
+  js/ui.js            HUD, creation screen, chat, tooltips, evolution UI, armory window
   js/audio.js         Web Audio sound effects and ambient loop
   js/music.js         Tone.js adaptive soundtrack: zone themes and combat layers
   js/themes.js        Music theme data: tempo, scales, chords, melodies, drums
@@ -226,6 +248,8 @@ Event quests were checked end to end with a scripted WebSocket bot (`node tools/
 - New content (browser): the creation screen showed 8 class cards in a 4 × 2 grid at 1024 × 693 and a single column at 390 × 844 with no sideways scroll. Selecting Stormcaller and Runeguard showed their tier I–III sprites, skill icons (including the new tempest and hammer glyphs) and ascension chains. A new Stormcaller hero was created and entered the world; its hotbar showed all four skills and Squall Ring cast with its ring effect. A Runeguard Tier III hero fixture stood in the world, showed the new Rune Strike / Aegis Rune / Rune Quake / Skyfall Rune hotbar, and Aegis Rune cast with a shield and ward effect. The Gatekeeper Orin, Fate Weaver Lyra and Frostwarden Sela quest dialogs listed The Lantern Thief, The Ashen Accord and The Icebound Oath with their rewards. The console showed no errors. The quest scenes of quests 10–12 and the new bosses were not viewed in the browser.
 - New content (scripted WebSocket checks): The Tide Oracle, The Ember Choir and The Reed Nest passed every stage: accept, ambushes, the chase, the escort and its ambush, boss wards and exposure, each choice bonus (Job XP), turn-in and rewards. Quests 2 and 8 passed again, and `npm run check` and `node tools/preview/test_activities.mjs` passed. The world now spawns 126 monsters, including 3 Bog Lurkers in Glasswater Marsh, 3 Ash Revenants in Cinder Foundry and 3 Tide Oracles at Tideglass Shore.
 - New content (browser): the three new monster types spawned in their zones and were rendered in the world (Bog Lurkers in Glasswater Marsh and Tide Oracles at Tideglass Shore were clear on screen; an Ash Revenant stood beside the hero in a busy Cinder Foundry fight). The monster sheet loaded at 2400 × 300 (24 columns) and the console showed no errors. The quest scenes of quests 13–15 and their bosses were not viewed in the browser.
+- New content (scripted WebSocket checks): `node tools/preview/test_gear.mjs` (a local helper that is not part of the repository) checked the catalog (220 items: 110 weapons and 110 armor; 220 unique ids, names and proc spells) and the live game: gear equipped on login, Attack/Defense/Health bonuses on the hero, a weapon proc cast on attack (Ice Lance V, with its name floating over the hero), an armor proc cast when hit (Arcane Ward III) that granted a shield, equipping from the pack, unequipping, salvage paying credits, gear surviving a reconnect, and a wild monster drop going to the pack. The Soulbinder was checked as the ninth class with three tiers and four skills; all four skills cast and dealt damage. `npm run check`, `test_activities.mjs` and quests 1 and 15 passed again.
+- New content (browser): the creation screen showed 9 class cards in a 3 × 3 grid at 1024 × 693 and one column at 390 × 844 with no sideways scroll. Selecting Soulbinder showed its tier chain, lore and four skills. An Eternal Shepherd (Soulbinder Tier III) hero stood in Nexus Haven with the new sprite, portrait and four-skill hotbar. The armory window (`G`) showed the stat totals with the gear bonus, the equipped weapon and armor, and five pack items with rarity, stats and proc text. Clicking Equip swapped the weapon (Attack 124.1 → 111.1; the old weapon returned to the pack), and Salvage paid 5 credits and removed the item. The hero sheet loaded at 2700 × 300 (27 forms), and the console showed no errors. Weapon and armor proc animations, gear drops, the armory window on a phone-sized screen and the new help section were not viewed in the browser.
 - Old content: the creation screen, quest dialog, Accept button, quest tracker, quest tooltips and the forest quest glade were checked in an earlier pass; the other zone events were not viewed in the browser.
 
 The game was developed and checked in Chromium at 1024 × 693, plus one layout check at 390 × 844.

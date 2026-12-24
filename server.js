@@ -14,6 +14,7 @@ import {
 } from './shared/game-data.js';
 import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep } from './shared/quests.js';
 import { FISH, FORAGE, SPOTS, SPOT_BY_ID, rollFish, emptyField } from './shared/activities.js';
+import { ITEM_BY_ID, SCHOOL_BY_ID, INV_MAX, SLOTS, sanitizeGear, gearBonus, sellValue, rollDrop, PROC_STYLE } from './shared/gear.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -38,6 +39,7 @@ function syncChar(p) {
     hp: Math.max(1, Math.round(p.hp)), sp: Math.max(0, Math.round(p.sp)),
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), lastSeen: Date.now(),
     quests: storeQuestLog(p.quests), field: p.field,
+    gear: { equipped: { ...p.gear.equipped }, inventory: [...p.gear.inventory] },
   });
 }
 function saveNow() {
@@ -135,7 +137,8 @@ function loadField(saved) {
 
 function refresh(p) {
   const st = deriveStats(p.cls, p.tier, p.level);
-  p.maxHp = st.maxHp; p.maxSp = st.maxSp; p.atk = st.atk; p.def = st.def;
+  const gb = gearBonus(p.gear && p.gear.equipped);
+  p.maxHp = st.maxHp + gb.hp; p.maxSp = st.maxSp; p.atk = st.atk + gb.atk; p.def = st.def + gb.def;
   p.range = st.range; p.speed = st.speed;
 }
 
@@ -159,6 +162,8 @@ function makeRuntime(c) {
   };
   p.quests = loadQuestLog(c.quests, Date.now());
   p.field = loadField(c.field);
+  p.gear = sanitizeGear(c.gear);
+  p.gearCd = { w: 0, a: 0 };
   refresh(p);
   if (!Number.isFinite(p.hp) || p.hp <= 0) p.hp = p.maxHp;
   if (!Number.isFinite(p.sp)) p.sp = p.maxSp;
@@ -180,6 +185,7 @@ function selfView(p) {
     tierName: t.name, tierTitle: t.title, color: classOf(p).color, color2: classOf(p).color2,
     quests: questsView(p.quests, p.level),
     field: { fish: { ...p.field.fish }, herbs: { ...p.field.herbs }, chests: p.field.chests },
+    gear: { equipped: { weapon: p.gear.equipped.weapon || null, armor: p.gear.equipped.armor || null }, inventory: [...p.gear.inventory] },
     fishing: p.fish ? { state: p.fish.state, x: +p.fish.x.toFixed(2), y: +p.fish.y.toFixed(2), until: p.fish.until || 0 } : null,
   };
 }
@@ -492,7 +498,8 @@ function applyMonsterHit(m, p, rawAtk, opts = {}) {
       amt: dmg, absorbed, style: opts.style || (m.def.boss ? 'bossBite' : 'mhit'),
     },
   });
-  if (p.hp <= 0) killPlayer(p, m); else sendSelf(p);
+  if (p.hp <= 0) killPlayer(p, m);
+  else { if (dmg > 0 || absorbed > 0) tryArmorProc(p, m, now); sendSelf(p); }
 }
 
 function killPlayer(p, src) {
@@ -731,6 +738,7 @@ function useBasic(p, m) {
     },
   });
   doPlayerDamage(p, m, p.atk, { slot: 0, style: cls.basicStyle });
+  if (m.alive) tryWeaponProc(p, m, now);
 }
 
 function useSkill(p, slot, targetId) {
@@ -830,7 +838,137 @@ function useSkill(p, slot, targetId) {
   for (const m of targets) {
     doPlayerDamage(p, m, p.atk * (sk.mult || 0), { slot, style: sk.style, pierce: sk.pierce || 0, main: !!(target && m.id === target.id) });
   }
+  if (target && target.alive) tryWeaponProc(p, target, now);
   sendSelf(p);
+}
+
+// ------------------------------------------------------------------ gear procs & drops
+function canProcHit(p, m) {
+  return m && m.alive && (!m.quest || m.quest.owner === p.id);
+}
+
+function gearProcCast(p, proc, tx, ty) {
+  const sc = SCHOOL_BY_ID[proc.school] || { color: '#8fe6ff', color2: '#ffffff' };
+  broadcast({
+    t: 'fx', e: {
+      type: 'cast', sid: p.id, slot: -2, proc: 1, procName: proc.name, style: PROC_STYLE[proc.shape] || 'bolt',
+      color: sc.color, color2: sc.color2, cls: p.cls, tier: p.tier, basic: false,
+      x: +p.x.toFixed(2), y: +p.y.toFixed(2), tx: +tx.toFixed(2), ty: +ty.toFixed(2), radius: 0,
+    },
+  });
+  qFloat(p.x, p.y - 0.3, proc.name, sc.color, 0);
+}
+
+function tryWeaponProc(p, target, now) {
+  if (p.dead || !p.gear) return;
+  const it = ITEM_BY_ID[p.gear.equipped.weapon];
+  const proc = it && it.proc;
+  if (!proc || !target) return;
+  if (now < (p.gearCd.w || 0)) return;
+  if (Math.random() >= proc.chance) return;
+  p.gearCd.w = now + proc.cd;
+  gearProcCast(p, proc, target.x, target.y);
+  const style = proc.style;
+  const dmg = p.atk * (proc.mult || 0);
+  if (proc.shape === 'nova') {
+    for (const m of [...monsters.values()]) if (canProcHit(p, m) && Math.hypot(m.x - p.x, m.y - p.y) <= 2.9) doPlayerDamage(p, m, dmg, { style });
+  } else if (proc.shape === 'blast') {
+    for (const m of [...monsters.values()]) if (canProcHit(p, m) && Math.hypot(m.x - target.x, m.y - target.y) <= 2.7) doPlayerDamage(p, m, dmg, { style });
+  } else if (proc.shape === 'chain') {
+    const near = [...monsters.values()].filter((m) => canProcHit(p, m) && Math.hypot(m.x - target.x, m.y - target.y) <= 4.5)
+      .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)).slice(0, 3);
+    for (const m of near) doPlayerDamage(p, m, dmg, { style });
+  } else {
+    const dealt = doPlayerDamage(p, target, dmg, { style });
+    if (proc.shape === 'drain' && dealt > 0) p.hp = Math.min(p.maxHp, p.hp + Math.round(dealt * 0.4));
+  }
+  sendSelf(p);
+}
+
+function tryArmorProc(p, attacker, now) {
+  if (p.dead || !p.gear) return;
+  const it = ITEM_BY_ID[p.gear.equipped.armor];
+  const proc = it && it.proc;
+  if (!proc) return;
+  if (now < (p.gearCd.a || 0)) return;
+  if (Math.random() >= proc.chance) return;
+  if (proc.shape === 'mend' && p.hp >= p.maxHp) return;
+  if (proc.shape === 'ward' && (p.shield || 0) >= p.maxHp * 0.5) return;
+  p.gearCd.a = now + proc.cd;
+  gearProcCast(p, proc, p.x, p.y);
+  const style = proc.style;
+  if (proc.shape === 'thorns') {
+    if (attacker && canProcHit(p, attacker)) doPlayerDamage(p, attacker, p.atk * (proc.mult || 0), { style });
+  } else if (proc.shape === 'burst') {
+    for (const m of [...monsters.values()]) if (canProcHit(p, m) && Math.hypot(m.x - p.x, m.y - p.y) <= 2.8) doPlayerDamage(p, m, p.atk * (proc.mult || 0), { style });
+  } else if (proc.shape === 'ward') {
+    p.shield = Math.max(p.shield || 0, Math.round(p.maxHp * proc.shieldPct + p.atk * 0.4));
+    p.shieldUntil = now + 6500;
+  } else if (proc.shape === 'mend') {
+    p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * proc.healPct + p.atk * 0.3));
+  }
+  sendSelf(p);
+}
+
+function grantItem(pl, id) {
+  const it = ITEM_BY_ID[id]; if (!it) return;
+  const rar = it.rarity;
+  const rarName = rar.charAt(0).toUpperCase() + rar.slice(1);
+  const slotName = it.slot === 'weapon' ? 'weapon' : 'armor';
+  let msg;
+  if (!pl.gear.equipped[it.slot]) {
+    pl.gear.equipped[it.slot] = id;
+    refresh(pl); pl.hp = Math.min(pl.hp, pl.maxHp);
+    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}) — equipped! ${it.proc.brief}`;
+  } else if (pl.gear.inventory.length < INV_MAX) {
+    pl.gear.inventory.push(id);
+    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}). ${it.proc.brief} — press G to open your pack.`;
+  } else {
+    const cr = sellValue(it); pl.credits += cr;
+    msg = `Found ${it.name}, but your pack is full. Salvaged for ${cr} credits.`;
+  }
+  sendToast(pl, msg, 'reward');
+  sendSelf(pl); saveSoon();
+}
+
+function maybeDropGear(pl, m) {
+  const lvl = m.def.level || 1;
+  const ilvl = clamp(lvl + Math.floor(Math.random() * 3) - 1, 1, 40);
+  const id = rollDrop(ilvl, { elite: m.elite, boss: !!m.def.boss });
+  if (id) grantItem(pl, id);
+}
+
+function handleGear(p, msg, now) {
+  if (p.dead || !p.gear) return;
+  const act = String(msg.action || '');
+  if (act === 'equip') {
+    const id = String(msg.id || '');
+    const it = ITEM_BY_ID[id];
+    const idx = p.gear.inventory.indexOf(id);
+    if (!it || idx < 0) return;
+    p.gear.inventory.splice(idx, 1);
+    const old = p.gear.equipped[it.slot];
+    p.gear.equipped[it.slot] = id;
+    if (old) p.gear.inventory.push(old);
+    refresh(p); p.hp = Math.min(p.hp, p.maxHp); p.sp = Math.min(p.sp, p.maxSp);
+    sendToast(p, `Equipped ${it.name}. ${it.proc.brief}`, 'info');
+  } else if (act === 'unequip') {
+    const slot = SLOTS.includes(msg.slot) ? msg.slot : 'weapon';
+    const id = p.gear.equipped[slot];
+    if (!id) return;
+    if (p.gear.inventory.length >= INV_MAX) { sendToast(p, 'Your pack is full.', 'warn'); return; }
+    p.gear.equipped[slot] = null; p.gear.inventory.push(id);
+    refresh(p); p.hp = Math.min(p.hp, p.maxHp);
+  } else if (act === 'salvage') {
+    const id = String(msg.id || '');
+    const idx = p.gear.inventory.indexOf(id);
+    const it = ITEM_BY_ID[id];
+    if (!it || idx < 0) return;
+    p.gear.inventory.splice(idx, 1);
+    const cr = sellValue(it); p.credits += cr;
+    sendToast(p, `Salvaged ${it.name} for ${cr} credits.`, 'info');
+  } else return;
+  sendSelf(p); saveSoon();
 }
 
 function onMonsterDeath(m, killer) {
@@ -868,6 +1006,7 @@ function onMonsterDeath(m, killer) {
     award(pl, xp, jxp, cr);
     sendToast(pl, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits`, 'reward');
     sendSelf(pl);
+    maybeDropGear(pl, m);
   }
   m.dmg.clear();
   broadcast({
@@ -1669,7 +1808,7 @@ function handleHello(ws, msg) {
     const cls = String(msg.cls || '').trim();
     if (!name && !cls) { send(ws, { t: 'needCreate' }); return; }
     if (!/^[A-Za-z0-9_]{2,14}$/.test(name)) { send(ws, { t: 'createError', error: 'Names need 2-14 letters, numbers or underscores.' }); return; }
-    if (!CLASS_BY_ID[cls]) { send(ws, { t: 'createError', error: 'Pick one of the eight classes.' }); return; }
+    if (!CLASS_BY_ID[cls]) { send(ws, { t: 'createError', error: 'Pick one of the nine classes.' }); return; }
     if (Object.values(chars).some((c) => String(c.name).toLowerCase() === name.toLowerCase())) {
       send(ws, { t: 'createError', error: 'That hero name is already taken. Try another.' }); return;
     }
@@ -1679,6 +1818,7 @@ function handleHello(ws, msg) {
       id, name, cls, tier: 1, level: 1, jobLevel: 1, xp: 0, jobXp: 0, hp: st.maxHp, sp: st.maxSp,
       credits: PROGRESSION.startCredits, flasks: PROGRESSION.flaskStart, kills: 0,
       x: WORLD.spawn.x, y: WORLD.spawn.y, createdAt: Date.now(), quests: { active: {}, done: [] },
+      gear: { equipped: { weapon: null, armor: null }, inventory: [] },
     };
     chars[id] = char;
     saveNow();
@@ -1768,6 +1908,7 @@ function handleMessage(ws, msg) {
     case 'collect': handleCollect(p, msg, now); break;
     case 'fish': if (msg.action === 'reel') reelFishing(p, now); else if (msg.action === 'cancel') cancelFishing(p); break;
     case 'flask': useFlask(p); break;
+    case 'gear': handleGear(p, msg, now); break;
     case 'ping': send(ws, { t: 'pong', ts: now }); break;
     case 'chat': {
       if (now - p.lastChatAt < 650) return;
