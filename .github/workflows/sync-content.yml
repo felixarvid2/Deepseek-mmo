@@ -14,11 +14,11 @@ jobs:
         with:
           ref: main
       - name: Download bundle
-        run: curl -fsSL -o /tmp/aetherfall-repo.zip 'https://temp.sh/nIcTO/aetherfall-repo.zip'
+        run: curl -fsSL -o /tmp/aetherfall-repo.zip 'https://temp.sh/FmQBl/aetherfall-repo.zip' && python3 -c "import zipfile; zipfile.ZipFile('/tmp/aetherfall-repo.zip').testzip()"
       - name: Unpack
         run: |
           rm -rf /tmp/afpack && mkdir -p /tmp/afpack
-          unzip -q /tmp/aetherfall-repo.zip -d /tmp/afpack
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/aetherfall-repo.zip').extractall('/tmp/afpack')"
           tar -C /tmp/afpack -cf - . | tar -xf - -C .
       - name: Commit and push
         run: |
