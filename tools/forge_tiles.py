@@ -1,6 +1,6 @@
 """Forge the isometric ground atlas with pixelforge's palette + indexed Doc.
 
-Output: public/assets/tiles.png - 4 variants per row, 18 tile kinds, 64x32 cells.
+Output: public/assets/tiles.png - 4 variants per row, 22 tile kinds, 64x32 cells.
 Row order matches TILE_ORDER in shared/game-data.js.
 """
 from __future__ import annotations
@@ -13,7 +13,8 @@ from art_common import ASSETS, PAL, PREVIEW, RAMPS, save_preview
 
 TW, TH, TEX = 64, 32, 32
 TILE_ORDER = ["grass", "moss", "flower", "path", "plaza", "deck", "water", "ash", "lava", "void", "rune", "stone",
-              "snow", "ice", "glacier", "sand", "sandstone", "obsidian"]
+              "snow", "ice", "glacier", "sand", "sandstone", "obsidian",
+              "mycelium", "spore", "shore", "reef"]
 LUT = {name: np.array([PAL.c(f"{name}:{i}") for i in range(len(ramp))], np.uint8) for name, ramp in RAMPS.items()}
 STEP_UP = np.array([PAL.step(i, 1) for i in range(len(PAL.colors))], np.uint8)
 STEP_DN = np.array([PAL.step(i, -1) for i in range(len(PAL.colors))], np.uint8)
@@ -327,13 +328,65 @@ def make_tile(kind, variant):
         dots(ti, rng, 5, "violet", 2)
         dots(ti, rng, 4, "ice", 2)
 
+    elif kind == "mycelium":
+        lv = np.floor(1.0 + (blob - 0.5) * 2.0 + (mid - 0.5) * 1.1 + (fine - 0.5) * 0.5)
+        ti = fill("violet", lv, "ink", blob < 0.3)
+        ti[(blob > 0.7) & (mid > 0.58)] = col("steel_dark", 2)
+        crack(ti, rng, 3, 8, "teal", 2)
+        for _ in range(7):
+            x, y = int(rng.integers(1, TEX - 2)), int(rng.integers(1, TEX - 2))
+            ti[y, x] = col("cyan", 3) if rng.random() < 0.6 else col("magenta", 3)
+            ti[(y + 1) % TEX, x] = col("violet", 1)
+        dots(ti, rng, 6, "cyan", 3)
+        dots(ti, rng, 5, "violet", 3)
+        dots(ti, rng, 3, "teal", 2)
+
+    elif kind == "spore":
+        lv = np.floor(1.15 + (blob - 0.5) * 1.8 + (mid - 0.5) * 1.0 + (fine - 0.5) * 0.5)
+        ti = fill("teal", lv, "violet", blob < 0.36)
+        ti[(blob > 0.66) & (mid > 0.56)] = col("cyan", 2)
+        for _ in range(8):
+            x, y = int(rng.integers(2, TEX - 3)), int(rng.integers(2, TEX - 3))
+            ti[y, x:x + 2] = col("cyan", 0)
+            ti[y - 1, x:x + 2] = col("white", 2)
+            ti[y - 2, x + 1] = col("cyan", 3)
+            ti[y - 1, x + 1] = col("magenta", 3) if rng.random() < 0.3 else col("white", 1)
+        dots(ti, rng, 7, "white", 2)
+        dots(ti, rng, 5, "cyan", 3)
+
+    elif kind == "shore":
+        lv = np.floor(1.2 + (blob - 0.5) * 1.5 + (mid - 0.5) * 0.9 + (fine - 0.5) * 0.4)
+        ti = fill("ice", lv, "gold", blob < 0.32)
+        ripple = np.sin(iv * 0.7 + np.sin(iu * 0.22 + variant) * 1.5 + blob * 4)
+        ti[ripple > 0.82] = col("white", 2)
+        ti[ripple < -0.86] = col("cyan", 1)
+        for _ in range(5):
+            x, y = int(rng.integers(1, TEX - 2)), int(rng.integers(1, TEX - 2))
+            ti[y, x] = col("gold", 3) if rng.random() < 0.5 else col("white", 2)
+        dots(ti, rng, 5, "gold", 2)
+        dots(ti, rng, 4, "cyan", 2)
+
+    elif kind == "reef":
+        phase = variant * 1.1
+        lv = np.floor(1.3 + (blob - 0.5) * 1.7 + (mid - 0.5) * 0.9)
+        ti = fill("teal", np.clip(lv + 0.2, 0, 3), "cyan", blob > 0.58)
+        caustic = np.sin(iu * 0.5 + iv * 0.7 + phase) + 0.6 * np.sin(iu * 0.85 - iv * 0.32 + phase * 1.6)
+        ti[caustic > 1.02] = col("cyan", 3)
+        ti[caustic > 1.38] = col("white", 1)
+        seabed = (blob < 0.26) & (mid > 0.45)
+        ti[seabed] = col("gold", 1)
+        shell = (fine > 0.955)
+        ti[shell] = col("magenta", 3)
+        dots(ti, rng, 6, "white", 1)
+        dots(ti, rng, 5, "cyan", 4)
+
     # map texture to the isometric diamond
     idx = np.zeros((TH, TW), np.uint8)
     idx[INSIDE] = ti[IV0[INSIDE], IU0[INSIDE]]
     # light from the upper left: top facets brighten, lower facets darken
     edge_top = INSIDE & (np.abs(DX) + np.abs(DY) > 0.86) & (DY < 0)
     edge_bot = INSIDE & (np.abs(DX) + np.abs(DY) > 0.86) & (DY > 0)
-    if kind not in ("lava", "rune"):
+    if kind not in ("lava", "rune", "reef"):
         idx[edge_top] = STEP_UP[idx[edge_top]]
         idx[edge_bot] = STEP_DN[idx[edge_bot]]
     return idx

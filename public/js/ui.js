@@ -1,6 +1,7 @@
 // AETHERFALL Online - DOM interface, HUD, creation screen, chat, modals
 import * as G from '/shared/game-data.js';
 import * as Q from '/shared/quests.js';
+import * as A from '/shared/activities.js';
 
 const ROMAN = ['I', 'II', 'III'];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -47,7 +48,7 @@ export class UI {
       btnSound: $('btn-sound'), btnChat: $('btn-chat'), btnHelp: $('btn-help'),
       zoneBanner: $('zone-banner'), zoneBannerTitle: $('zone-banner-title'), zoneBannerSub: $('zone-banner-sub'),
       toasts: $('toasts'), chatPanel: $('chat-panel'), chatMessages: $('chat-messages'), chatForm: $('chat-form'), chatInput: $('chat-input'),
-      contextHint: $('context-hint'), hotbar: $('hotbar'), slotBasic: $('slot-basic'), slotFlask: $('slot-flask'),
+      contextHint: $('context-hint'), fishingBar: $('fishing-bar'), hotbar: $('hotbar'), slotBasic: $('slot-basic'), slotFlask: $('slot-flask'),
       skillSlots: $('skill-slots'), flaskCount: $('flask-count'), flaskCd: $('flask-cd'),
       deathOverlay: $('death-overlay'), respawnCount: $('respawn-count'),
       evolveModal: $('evolve-modal'), evolveBody: $('evolve-body'), evolveActions: $('evolve-actions'),
@@ -397,8 +398,14 @@ export class UI {
   }
   showEventTooltip(ev, cx, cy) {
     const tip = this.el.tooltip;
-    const kind = ev.t === 'spirit' ? (ev.r === 'echo' ? 'Rift Echo · fleeing event spirit' : 'Event spirit · escort') : 'Event object';
-    tip.innerHTML = `<b>${esc(ev.n || 'Objective')}</b><span class="tip-sub">${kind}${ev.lit ? ' · Awake' : ''}</span><span class="tip-stat tip-warn">Click or press F to interact</span>`;
+    const isSpot = ev.t === 'spot';
+    const kind = isSpot
+      ? (ev.k === 'fish' ? 'Fishing spot' : ev.k === 'chest' ? 'Tide Chest' : 'Forage patch')
+      : ev.t === 'spirit' ? (ev.r === 'echo' ? 'Rift Echo · fleeing event spirit' : 'Event spirit · escort') : 'Event object';
+    const hint = isSpot
+      ? (ev.k === 'fish' ? 'Stand on the bank and press F to cast. Press F or Space when you see Bite!' : ev.k === 'chest' ? 'Click or press F to open' : 'Click or press F to gather')
+      : 'Click or press F to interact';
+    tip.innerHTML = `<b>${esc(ev.n || 'Objective')}</b><span class="tip-sub">${kind}${ev.lit ? ' · Awake' : ''}</span><span class="tip-stat tip-warn">${hint}</span>`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
   }
 
@@ -524,12 +531,33 @@ export class UI {
       const step = quest.steps[run.step]; const stt = Q.stepStatus(step, run);
       const prog = stt.progress != null ? `<div class="qi-bar"><div style="width:${pct(stt.progress)}"></div></div>` : '';
       return `<div class="jq active"><div class="jq-top"><span class="jq-ico">${esc(quest.icon || '✦')}</span><span class="jq-name">${esc(quest.name)}</span><span class="jq-badge active">Stage ${run.step + 1}/${quest.steps.length}</span></div><div class="jq-chapter">${esc(quest.chapter)} · ${esc(Q.NPC_BY_ID[quest.giver] || '')}</div><div class="jq-obj">${esc(stt.text)}</div>${stt.sub ? `<div class="jq-clue">${esc(stt.sub)}</div>` : ''}${prog}<div class="jq-sum">${esc(quest.summary)}</div>${this.rewardsHtml(quest)}</div>`;
-    }).join('')}</div>` : `<div class="journal-empty">No event in progress. Look for a gold <b>!</b> over Gatekeeper Orin, Fate Weaver Lyra, Frostwarden Sela or Sunwarden Kael.</div>`;
+    }).join('')}</div>` : `<div class="journal-empty">No event in progress. Look for a gold <b>!</b> over Gatekeeper Orin, Fate Weaver Lyra, Frostwarden Sela, Sunwarden Kael, Sporekeeper Mael or Tidekeeper Neris.</div>`;
     const avail = Q.availableQuests(me);
     const availHtml = avail.length ? `<p class="journal-empty">Ready to start: ${avail.map((q) => `<b>${esc(q.name)}</b> (${esc(Q.NPC_BY_ID[q.giver] || '')})`).join(' · ')}. Talk to the quest giver to accept.</p>` : '';
     const doneHtml = done.length ? `<div class="journal-section"><h3>Completed <span>${done.length}</span></h3><div class="journal-grid">${done.map((q) => `<div class="jq done"><div class="jq-top"><span class="jq-ico">✓</span><span class="jq-name">${esc(q.name)}</span><span class="jq-badge done">Done</span></div><div class="jq-chapter">${esc(q.chapter)}</div><div class="jq-sum">${esc(q.summary)}</div>${this.rewardsHtml(q)}</div>`).join('')}</div></div>` : '';
     const lockedHtml = locked.length ? `<div class="journal-section"><h3>Locked <span>${locked.length}</span></h3><div class="journal-grid">${locked.map(({ q, why }) => `<div class="jq locked"><div class="jq-top"><span class="jq-ico">${esc(q.icon || '✦')}</span><span class="jq-name">${esc(q.name)}</span><span class="jq-badge">Locked</span></div><div class="jq-chapter">${esc(q.chapter)} · Lv ${q.minLevel}+</div><div class="jq-sum">${esc(why)}</div></div>`).join('')}</div></div>` : '';
-    body.innerHTML = `<div class="journal-section"><h3>In progress <span>${active.length}</span></h3>${activeHtml}${availHtml}</div>${doneHtml}${lockedHtml}`;
+    body.innerHTML = `<div class="journal-section"><h3>In progress <span>${active.length}</span></h3>${activeHtml}${availHtml}</div>${doneHtml}${lockedHtml}${this.fieldNotesHtml(me)}`;
+  }
+  fieldNotesHtml(me) {
+    const f = (me && me.field) || { fish: {}, herbs: {}, chests: 0 };
+    const fishRows = Object.entries(f.fish || {}).map(([id, n]) => {
+      const d = A.FISH[id]; if (!d) return '';
+      return `<span class="fnote"><b style="color:${A.RARITY_COLOR[d.rarity] || '#cfe3ff'}">${esc(d.name)}</b><i>×${n} · ${esc(d.rarity)}</i></span>`;
+    }).filter(Boolean);
+    const herbRows = Object.entries(f.herbs || {}).map(([id, n]) => {
+      const d = Object.values(A.FORAGE).find((x) => x.id === id); if (!d) return '';
+      return `<span class="fnote"><b style="color:${d.color}">${esc(d.name)}</b><i>×${n}</i></span>`;
+    }).filter(Boolean);
+    const totalFish = Object.values(f.fish || {}).reduce((a, b) => a + b, 0);
+    const totalHerbs = Object.values(f.herbs || {}).reduce((a, b) => a + b, 0);
+    return `<div class="journal-section"><h3>Field notes <span>${totalFish} fish · ${totalHerbs} herbs · ${f.chests || 0} chests</span></h3>` +
+      `<div class="field-notes">` +
+      (fishRows.length
+        ? `<div class="fn-title">Catch log</div><div class="fn-list">${fishRows.join('')}</div>`
+        : `<div class="journal-empty">No fish yet. Find a shimmering pool in Glasswater Marsh, Gloamcap Hollow, Tideglass Shore or the Verdant pond, then press <b>F</b> to cast and <b>F</b> again when you see <b>Bite!</b></div>`) +
+      (herbRows.length ? `<div class="fn-title">Satchel</div><div class="fn-list">${herbRows.join('')}</div>` : '') +
+      `<div class="journal-empty">Gather glowing patches for herbs and open golden <b>Tide Chests</b> hidden in every wild zone. New fish species pay a bonus.</div>` +
+      `</div></div>`;
   }
   openQuestDialog(npc) {
     const me = this.state.me; if (!me || me.dead) return;
@@ -878,13 +906,28 @@ export class UI {
         }
       }
     }
+    // fishing prompt (cast or bite)
+    const fishState = me.fishing ? me.fishing.state : '';
+    if (this._fishState !== fishState) {
+      this._fishState = fishState;
+      el.fishingBar.classList.toggle('hidden', !fishState);
+      el.fishingBar.classList.toggle('bite', fishState === 'bite');
+      el.fishingBar.innerHTML = fishState === 'bite'
+        ? `${icon('mark')}<b>Bite!</b> Press <kbd>F</kbd> or <kbd>Space</kbd> to reel it in!`
+        : fishState === 'cast' ? `${icon('quest')}Fishing… wait for the bite. Move or press <kbd>Esc</kbd> to stop.` : '';
+    }
     // event quests: tracker panel, choice window, context hint for nearby interactables
     this.maybeOpenChoice();
     this.renderQuestTracker(me);
     if (!me.dead && !ctxHtml) {
       const loc = this.localPos();
       const near = (st.events || []).filter((e) => e.act && e.i && Math.hypot(loc.x - e.x, loc.y - e.y) <= 3.2).sort((a, b) => Math.hypot(loc.x - a.x, loc.y - a.y) - Math.hypot(loc.x - b.x, loc.y - b.y))[0];
-      if (near) ctxHtml = `${icon('quest')}<b>F</b> — Interact: ${esc(near.n || 'Objective')}`;
+      if (near) {
+        const lbl = near.act === 'collect'
+          ? (near.k === 'fish' ? 'Fish here' : near.k === 'chest' ? 'Open Tide Chest' : 'Gather: ' + (near.n || 'patch'))
+          : 'Interact: ' + (near.n || 'Objective');
+        ctxHtml = `${icon('quest')}<b>F</b> — ${esc(lbl)}`;
+      }
     }
     this.set('ctx', ctxHtml, (v) => {
       el.contextHint.innerHTML = v;

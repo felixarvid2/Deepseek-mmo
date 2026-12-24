@@ -13,6 +13,7 @@ import {
   xpToNext, jobXpToNext, deriveStats, classOf, tierInfo, zoneAt, isWalkable,
 } from './shared/game-data.js';
 import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep } from './shared/quests.js';
+import { FISH, FORAGE, SPOTS, SPOT_BY_ID, rollFish, emptyField } from './shared/activities.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -36,7 +37,7 @@ function syncChar(p) {
     credits: p.credits, flasks: p.flasks, kills: p.kills,
     hp: Math.max(1, Math.round(p.hp)), sp: Math.max(0, Math.round(p.sp)),
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), lastSeen: Date.now(),
-    quests: storeQuestLog(p.quests),
+    quests: storeQuestLog(p.quests), field: p.field,
   });
 }
 function saveNow() {
@@ -57,6 +58,7 @@ const players = new Map();     // id -> runtime player
 const monsters = new Map();    // numeric id -> monster
 let nextMonsterId = 1;
 let boss = null;
+const spotState = new Map(); // activity spot id -> { nextAt } (forage and chest respawn timers)
 const recentChats = [];
 let lastTick = Date.now();
 let tickCount = 0;
@@ -117,6 +119,20 @@ function system(text) { pushChat({ system: true, text, ts: Date.now() }); }
 function broadcastOnline() { broadcast({ t: 'online', n: players.size }); }
 
 // ------------------------------------------------------------------ player state
+function loadField(saved) {
+  const f = emptyField();
+  if (saved && typeof saved === 'object') {
+    if (saved.fish && typeof saved.fish === 'object') {
+      for (const [id, n] of Object.entries(saved.fish)) if (FISH[id] && Number(n) > 0) f.fish[id] = Math.floor(Number(n));
+    }
+    if (saved.herbs && typeof saved.herbs === 'object') {
+      for (const [id, n] of Object.entries(saved.herbs)) if (Number(n) > 0) f.herbs[id] = Math.floor(Number(n));
+    }
+    f.chests = Math.max(0, Math.floor(Number(saved.chests) || 0));
+  }
+  return f;
+}
+
 function refresh(p) {
   const st = deriveStats(p.cls, p.tier, p.level);
   p.maxHp = st.maxHp; p.maxSp = st.maxSp; p.atk = st.atk; p.def = st.def;
@@ -139,8 +155,10 @@ function makeRuntime(c) {
     ws: null, path: [], pathGoal: null, input: { x: 0, y: 0 }, followId: null, followAttack: false,
     followRange: 2, followRepathAt: 0, moving: false, facing: 1, cd: [0, 0, 0, 0, 0],
     basicReadyAt: 0, flaskReadyAt: 0, shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, lastChatAt: 0,
+    fish: null, collectReadyAt: 0,
   };
   p.quests = loadQuestLog(c.quests, Date.now());
+  p.field = loadField(c.field);
   refresh(p);
   if (!Number.isFinite(p.hp) || p.hp <= 0) p.hp = p.maxHp;
   if (!Number.isFinite(p.sp)) p.sp = p.maxSp;
@@ -161,6 +179,8 @@ function selfView(p) {
     atk: p.atk, def: p.def, range: p.range, speed: p.speed, zone: zoneAt(p.x, p.y),
     tierName: t.name, tierTitle: t.title, color: classOf(p).color, color2: classOf(p).color2,
     quests: questsView(p.quests, p.level),
+    field: { fish: { ...p.field.fish }, herbs: { ...p.field.herbs }, chests: p.field.chests },
+    fishing: p.fish ? { state: p.fish.state, x: +p.fish.x.toFixed(2), y: +p.fish.y.toFixed(2), until: p.fish.until || 0 } : null,
   };
 }
 function sendSelf(p) { send(p.ws, { t: 'self', you: selfView(p), ts: Date.now() }); }
@@ -465,6 +485,7 @@ function applyMonsterHit(m, p, rawAtk, opts = {}) {
   }
   dmg = Math.round(dmg); absorbed = Math.round(absorbed);
   if (dmg > 0) p.hp = Math.max(0, p.hp - dmg);
+  if (dmg > 0 && p.fish) cancelFishing(p);
   broadcast({
     t: 'fx', e: {
       type: 'hit', kind: 'monster', pid: p.id, sid: m.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2),
@@ -478,7 +499,7 @@ function killPlayer(p, src) {
   const now = Date.now();
   if (p.dead) return;
   p.dead = true; p.hp = 0; p.shield = 0; p.shieldUntil = 0;
-  p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false; p.input = { x: 0, y: 0 }; p.moving = false;
+  p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false; p.input = { x: 0, y: 0 }; p.moving = false; p.fish = null;
   const lost = Math.floor(p.credits * PROGRESSION.deathCreditLoss);
   p.credits = Math.max(0, p.credits - lost);
   p.respawnAt = now + PROGRESSION.deathRespawnMs;
@@ -630,8 +651,9 @@ function bossAI(m, now, dt) {
 }
 
 // ------------------------------------------------------------------ combat: players
-function award(pl, xpGain, jobGain, creditGain) {
-  pl.xp += xpGain; pl.jobXp += jobGain; pl.credits += creditGain; pl.kills += 1;
+function award(pl, xpGain, jobGain, creditGain, opts = {}) {
+  pl.xp += xpGain; pl.jobXp += jobGain; pl.credits += creditGain;
+  if (opts.kill !== false) pl.kills += 1;
   let leveled = false, jobUp = false, jobBefore = pl.jobLevel;
   while (pl.level < PROGRESSION.maxLevel) {
     const need = xpToNext(pl.level);
@@ -963,6 +985,9 @@ function enterStep(p, q, run, idx, opts = {}) {
     placeChaseEcho(q, run, step, p);
     run.echoGraceUntil = now + 900;
     if (!opts.quiet) { sendToast(p, step.startMsg || 'Chase started!', 'quest'); qFloat(step.anchor.x, step.anchor.y, 'Rift Echo!', step.color || '#c49bff', 1); }
+  } else if (step.type === 'fish' && !opts.quiet) {
+    sendToast(p, step.startMsg || step.text, 'quest');
+    qFloat(p.x, p.y, 'New objective', '#ffd36e', 1);
   } else if (step.type === 'talk' && !opts.quiet) {
     sendToast(p, step.text, 'quest');
   }
@@ -1319,8 +1344,22 @@ function questEvents() {
       } else if (step.type === 'chase' && run.echo) {
         push({ t: 'ring', x: step.anchor.x, y: step.anchor.y, rad: step.arena, c: '#c49bff', n: '', kind: 'chase', on: 0 });
         push({ t: 'spirit', k: step.mon, x: +run.echo.x.toFixed(2), y: +run.echo.y.toFixed(2), n: step.name, c: step.color, s: step.scale, i: 1, q: qid, act: 'interact', r: 'echo' });
+      } else if (step.type === 'fish' && step.anchor) {
+        push({ t: 'ring', x: step.anchor.x, y: step.anchor.y, rad: step.anchor.r || 8, c: '#bfe6ff', n: 'Moonfin waters', kind: 'goal', on: 1 });
       }
     }
+  }
+  // side activity spots: the same spots for every player; forage and chests hide while they restock
+  const spotNow = Date.now();
+  for (const s of SPOTS) {
+    if (s.kind !== 'fish') {
+      const st = spotState.get(s.id);
+      if (st && spotNow < st.nextAt) continue;
+    }
+    ev.push({
+      t: 'spot', k: s.kind, r: s.id, x: s.x, y: s.y, zone: s.zone,
+      n: s.kind === 'fish' ? 'Fishing spot' : s.label, c: s.color, i: 1, act: 'collect', q: 'spot',
+    });
   }
   return ev;
 }
@@ -1390,6 +1429,136 @@ function useFlask(p) {
   sendSelf(p); saveSoon();
 }
 
+// ------------------------------------------------------------------ side activities: fishing, foraging, tide chests
+function cancelFishing(p, quiet = true) {
+  if (!p.fish) return;
+  p.fish = null;
+  if (!quiet) sendToast(p, 'Your line goes slack.', 'info');
+  sendSelf(p);
+}
+
+function startFishing(p, spot, now) {
+  if (p.dead || !spot || spot.kind !== 'fish') return;
+  if (p.fish) return;
+  if (Math.hypot(p.x - spot.x, p.y - spot.y) > 3.4) { sendToast(p, 'Move closer to the water.', 'warn'); return; }
+  if (now < (p.collectReadyAt || 0)) return;
+  p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false; p.input = { x: 0, y: 0 };
+  const wait = 2200 + Math.random() * 3200;
+  p.fish = { spotId: spot.id, x: spot.x, y: spot.y, zone: spot.zone, state: 'cast', biteAt: now + wait, until: 0, startedAt: now };
+  broadcast({ t: 'fx', e: { type: 'splash', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), phase: 'cast', color: '#8fe6ff' } });
+  sendToast(p, 'You cast your line into the glowing water…', 'info');
+  sendSelf(p);
+}
+
+function tickFishing(p, now) {
+  const f = p.fish;
+  if (!f) return;
+  if (p.dead || Math.hypot(p.x - f.x, p.y - f.y) > 4.2) { cancelFishing(p); return; }
+  if (f.state === 'cast' && now >= f.biteAt) {
+    f.state = 'bite'; f.until = now + 2400;
+    sendToast(p, 'A bite! Press F or Space now!', 'quest');
+    broadcast({ t: 'fx', e: { type: 'splash', x: +f.x.toFixed(2), y: +f.y.toFixed(2), phase: 'bite', color: '#ffd36e' } });
+    sendSelf(p);
+  } else if (f.state === 'bite' && now > f.until + 400) {
+    p.fish = null; p.collectReadyAt = now + 900;
+    sendToast(p, 'The fish slipped away. Cast again.', 'info');
+    sendSelf(p);
+  }
+}
+
+function grantGather(p, xpGain, jobGain, credits, x, y, text, color) {
+  award(p, xpGain, jobGain, credits, { kill: false });
+  qFloat(x, y, text, color || '#ffe08a', 0);
+}
+
+function reelFishing(p, now) {
+  if (!p.fish) return;
+  const f = p.fish;
+  if (f.state === 'cast') {
+    p.fish = null; p.collectReadyAt = now + 1000;
+    broadcast({ t: 'fx', e: { type: 'splash', x: +f.x.toFixed(2), y: +f.y.toFixed(2), phase: 'miss', color: '#9fb8ff' } });
+    sendToast(p, 'Too early! The fish was only nibbling.', 'warn');
+    sendSelf(p); return;
+  }
+  if (f.state !== 'bite' || now > f.until + 400) {
+    p.fish = null; p.collectReadyAt = now + 900;
+    sendToast(p, 'The fish slipped away. Cast again.', 'info');
+    sendSelf(p); return;
+  }
+  // An active fish quest raises the chance for its target species.
+  let questFish = null;
+  for (const [qid, run] of Object.entries(p.quests.active)) {
+    const q = QUEST_BY_ID[qid]; const step = q && q.steps[run.step];
+    if (step && step.type === 'fish' && step.zone === f.zone) { questFish = { q, run, step }; break; }
+  }
+  const boosted = !!(questFish && questFish.step.fish && !(questFish.run.lit || []).includes(questFish.step.fish));
+  const id = rollFish(f.zone, boosted ? questFish.step.fish : null, boosted ? 60 : 0);
+  p.fish = null; p.collectReadyAt = now + 800;
+  if (!id) { sendSelf(p); return; }
+  const def = FISH[id];
+  const size = +(def.minSize + Math.random() * (def.maxSize - def.minSize)).toFixed(1);
+  const first = !p.field.fish[id];
+  p.field.fish[id] = (p.field.fish[id] || 0) + 1;
+  const credits = def.credits + (first ? def.credits * 4 : 0);
+  const xp = def.xp + (first ? def.xp * 3 : 0);
+  const jobXp = Math.round(def.xp / 2) + (first ? def.xp : 0);
+  grantGather(p, xp, jobXp, credits, p.x, p.y, 'Caught ' + def.name, def.color);
+  broadcast({ t: 'fx', e: { type: 'splash', x: +f.x.toFixed(2), y: +f.y.toFixed(2), phase: 'catch', color: def.color } });
+  sendToast(p, `Caught ${def.name} (${size} kg)!  +${xp} XP · +${jobXp} JP · +${credits} credits${first ? ' · New species!' : ''}`, 'reward');
+  if (questFish && boosted) {
+    if (!questFish.run.lit) questFish.run.lit = [];
+    questFish.run.lit.push(questFish.step.fish);
+    if (questFish.step.catchMsg) sendToast(p, questFish.step.catchMsg, 'quest');
+    broadcast({ t: 'fx', e: { type: 'ping', x: +f.x.toFixed(2), y: +f.y.toFixed(2), color: def.color } });
+    advanceStep(p, questFish.q, questFish.run, now);
+  }
+  sendSelf(p); saveSoon();
+}
+
+function gatherForage(p, spot, now) {
+  const def = spot.def || FORAGE[spot.zone];
+  if (!def) return;
+  const st = spotState.get(spot.id);
+  if (st && now < st.nextAt) { sendToast(p, 'This patch is picked clean. Come back in a little while.', 'info'); return; }
+  spotState.set(spot.id, { nextAt: now + (def.respawnMs || 45000) });
+  p.field.forage = (p.field.forage || 0) + 1;
+  p.field.herbs[def.id] = (p.field.herbs[def.id] || 0) + 1;
+  p.collectReadyAt = now + 700;
+  grantGather(p, def.xp, Math.round(def.xp / 2), def.credits, p.x, p.y, '+' + def.name, def.color);
+  broadcast({ t: 'fx', e: { type: 'ping', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), color: def.color } });
+  sendToast(p, `Gathered ${def.name}: +${def.xp} XP · +${Math.round(def.xp / 2)} JP · +${def.credits} credits`, 'reward');
+  sendSelf(p); saveSoon();
+}
+
+function openChest(p, spot, now) {
+  const st = spotState.get(spot.id);
+  if (st && now < st.nextAt) { sendToast(p, 'This chest is already looted. Another will wash ashore later.', 'info'); return; }
+  const def = spot.def || { respawnMs: 240000 };
+  spotState.set(spot.id, { nextAt: now + def.respawnMs });
+  const credits = (def.credits || 34) + Math.round(Math.random() * 30) + p.level * 2;
+  const xp = (def.xp || 48) + p.level * 4;
+  const jobXp = 14 + p.level * 2;
+  p.field.chests = (p.field.chests || 0) + 1;
+  p.collectReadyAt = now + 700;
+  let flask = false;
+  if (p.flasks < PROGRESSION.flaskMax && Math.random() < 0.5) { p.flasks += 1; flask = true; }
+  grantGather(p, xp, jobXp, credits, p.x, p.y, 'Tide Chest!', '#ffd36e');
+  broadcast({ t: 'fx', e: { type: 'ping', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), color: '#ffd36e' } });
+  sendToast(p, `You open the Tide Chest: +${credits} credits · +${xp} XP · +${jobXp} JP${flask ? ' · +1 Aether Flask' : ''}`, 'reward');
+  sendSelf(p); saveSoon();
+}
+
+function handleCollect(p, msg, now) {
+  if (p.dead) return;
+  const spot = SPOT_BY_ID[String(msg.id || '')];
+  if (!spot) return;
+  if (Math.hypot(p.x - spot.x, p.y - spot.y) > 3.4) { sendToast(p, 'Move closer.', 'warn'); return; }
+  if (spot.kind === 'fish') { startFishing(p, spot, now); return; }
+  if (p.fish || now < (p.collectReadyAt || 0)) return;
+  if (spot.kind === 'forage') gatherForage(p, spot, now);
+  else if (spot.kind === 'chest') openChest(p, spot, now);
+}
+
 // ------------------------------------------------------------------ tick loop
 function tick() {
   const now = Date.now();
@@ -1434,6 +1603,12 @@ function tick() {
   }
 
   tickQuests(now, dt);
+
+  for (const p of players.values()) {
+    if (p.dead || !p.ws) continue;
+    if (p.fish && (p.moving || p.path.length || p.followId || p.input.x || p.input.y)) { cancelFishing(p); continue; }
+    if (p.fish) tickFishing(p, now);
+  }
 
   for (const m of monsters.values()) {
     m.moving = false;
@@ -1526,6 +1701,7 @@ function attachPlayer(ws, char) {
   }
   p.input = { x: 0, y: 0 }; p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false;
   p.followRepathAt = 0; p.moving = false; p.cd = [0, 0, 0, 0, 0]; p.basicReadyAt = 0; p.flaskReadyAt = 0; p.lastChatAt = 0;
+  p.fish = null;
   if (p.dead || p.hp <= 0) {
     p.dead = false; refresh(p); p.hp = p.maxHp; p.sp = p.maxSp;
     const s = nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y); p.x = s.x; p.y = s.y;
@@ -1589,6 +1765,8 @@ function handleMessage(ws, msg) {
     }
     case 'evolve': tryEvolve(p); break;
     case 'q': handleQuest(p, msg, now); break;
+    case 'collect': handleCollect(p, msg, now); break;
+    case 'fish': if (msg.action === 'reel') reelFishing(p, now); else if (msg.action === 'cancel') cancelFishing(p); break;
     case 'flask': useFlask(p); break;
     case 'ping': send(ws, { t: 'pong', ts: now }); break;
     case 'chat': {

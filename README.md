@@ -1,6 +1,6 @@
 # Aetherfall Online
 
-**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in seven zones, hunt Alpha elites, play six scripted event quests, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
+**A starlit techno-fantasy MMORPG for the browser.** Six classes, two ascensions each, one shared world. Click to move, fight monsters in eight zones, hunt Alpha elites, play nine scripted event quests, fish and gather for your field notes, evolve your hero at Fate Weaver Lyra, and face the Aether Leviathan with other players.
 
 All pixel art is generated with [Pixelforge](https://github.com/saldestechnology/pixelforge). The adaptive soundtrack is built with [Tone.js](https://tonejs.github.io/), and wild monster movement uses [Yuka](https://github.com/Mugen87/yuka).
 
@@ -25,13 +25,14 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 
 - **Six classes, three forms each.** Every class evolves twice, for 18 hero forms in total, with new names, titles, stats and a new skill at each tier.
 - **Shared real-time world.** A Node.js server runs the simulation and streams snapshots to every connected browser over WebSocket. Other players appear, move and fight beside you.
-- **Seven zones.** A safe hub, six wild zones with level bands, level-banded monster spawns, and a world boss.
-- **Fifteen wild monster types.** Each zone has its own mix, from Mossbots to Frostfang Wolves, Dune Stalkers and Obsidian Colossi.
+- **Eight zones.** A safe hub, seven wild zones with level bands, level-banded monster spawns, and a world boss.
+- **Twenty-one wild monster types.** Each zone has its own mix, from Mossbots to Sporelings, Reef Serpents and Obsidian Colossi.
 - **Alpha elites.** Every wild zone hides one Alpha monster with a golden aura: 2.4× health, 1.35× attack, 1.3× defense and 2.6× rewards. Alphas have a gold HP bar and a gold dot on the minimap.
-- **Six scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
-- **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, zone weather in every wild zone (fireflies and pollen, marsh mist and spores, foundry embers, void dust, snow and whiteouts, heat haze), animated event props and rings, and quest markers on NPCs and the minimap.
+- **Nine scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
+- **Fishing, gathering and Tide Chests.** Cast a line at shimmering pools in four zones, pick glowing herb patches, and open one hidden Tide Chest in every wild zone. New fish species pay a big first-catch bonus. Your journal keeps a catch log and satchel. See [Field activities](#field-activities).
+- **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, zone weather in every wild zone (fireflies and pollen, marsh mist and spores, foundry embers, void dust, snow and whiteouts, heat haze, violet spore motes and sea spray), animated event props, rings and activity spots, and quest markers on NPCs and the minimap.
 - **Living weather.** Snow falls in Frostspire Reach; warm sun dust drifts through Solstice Wastes.
-- **Adaptive soundtrack (Tone.js).** Every zone has its own theme with its own tempo, key, chords, melody and instruments: a calm hub chime, a plucked forest tune, a bell-led marsh, a driving foundry, a deep chasm drone, icy Frostspire bells and warm Solstice strings. The music reacts to play: exploring is pad, bass and melody; a fight adds drums; a scripted event or the world boss adds a snare and a saw lead. Zone changes wait for the next bar line, so they never click.
+- **Adaptive soundtrack (Tone.js).** Every zone has its own theme with its own tempo, key, chords, melody and instruments: a calm hub chime, a plucked forest tune, a bell-led marsh, a driving foundry, a deep chasm drone, icy Frostspire bells, warm Solstice strings, a dark Gloamcap bell tune and a bright Tideglass pluck. The music reacts to play: exploring is pad, bass and melody; a fight adds drums; a scripted event or the world boss adds a snare and a saw lead. Zone changes wait for the next bar line, so they never click.
 - **Smarter wild monsters (Yuka).** Wild monsters steer with a seek force toward their target and a separation force from close neighbours. Packs curve toward you and spread around you instead of stacking on one line. Quest monsters and the boss keep their scripted movement.
 - **RO-inspired play.** Click-to-move, click or `Space` to auto-attack, target-based skills, a hotbar, a flask, job levels, and a job-change style ascension at an NPC.
 - **Co-op tools.** World chat, shared XP for players who damage the same monster, ally heals and wards, and boss announcements.
@@ -63,7 +64,7 @@ Open <http://localhost:3000>. No build step is needed: the browser loads ES modu
 | `Tab` | Cycle to the next nearest monster |
 | `1` – `4` | Class skills. If the target is out of range, the slot pulses and you walk closer, then cast |
 | `R` | Drink an Aether Flask (+40% HP and +15% SP; refills for 30 credits when empty) |
-| `F` | Interact with the nearest event object, quest NPC or quest monster (you walk there by yourself if it is far) |
+| `F` | Interact with the nearest event object, quest NPC, quest monster, fishing spot, herb patch or Tide Chest (you walk there by yourself if it is far). While a line is in the water: cast, reel in on **Bite!**, or `Esc` to stop |
 | `J` | Open the quest journal: active quests, objectives, stage details, available and locked quests |
 | `E` | Open the Path of Ascension; use **Walk to Lyra** inside it if she is far away |
 | `Enter` | Open world chat; `Enter` sends, `Esc` cancels |
@@ -83,6 +84,9 @@ Quest givers show a marker over their heads and on the minimap: `!` new quest, `
 | Echoes of the Rift | Fate Weaver Lyra | 21 | The Cinder Heart | Seal four rift anchors in pulse order (Sun, Moon, Star, Void). Void Sentinels ambush after the second seal. Catch the Rift Echo on its ring. Choose: close the rift, or bind the echo. |
 | The Frozen Chorus | Frostwarden Sela | 26 | — | Thaw three ice tombs; wolves ambush from the ice. Escort the Frost Sprite to the Glacier Shrine while a whiteout sweeps the snowfields and ambushers close in. |
 | The Sun Eater | Sunwarden Kael | 34 | The Frozen Chorus | Wake the Sun Obelisk. Shatter two Sun Mirrors to expose the Eclipse Herald, defeat it, then hold the obelisk for 20 seconds against three waves. Choose: shatter the Eclipse Core, or bind it to the obelisk. |
+| The Lantern Cap | Sporekeeper Mael | 8 | — | Wake three lantern caps; sporelings ambush each one. Escort the Lantern Sprite to the Grove Heart while gloom moths dive in. Choose: plant the lantern seed, or keep it. |
+| The Moonfin's Debt | Tidekeeper Neris | 16 | — | Catch the Silver Moonfin at a Tideglass fishing spot (its bite chance rises while the quest is active). Its song wakes the reef: hold the lagoon for 22 seconds against four waves. Choose: release the Moonfin, or keep it. |
+| The Dreaming Grove | Sporekeeper Mael | 12 | The Lantern Cap | Ring four dream bells in the carved order (Dawn, Dusk, Star, Deep); a wrong bell resets the sequence and gloom moths ambush after the second. Break two Spore Lanterns to expose the Elder Cap Brute, defeat it, then choose: scatter the dream light, or bottle it. |
 
 Event rules:
 
@@ -91,6 +95,16 @@ Event rules:
 - Warded bosses take only 12% damage until their wards break.
 - Progress is saved per step. After a death, an escort stage resets to its start, while defend, boss and chase stages restart. A disconnect pauses the stage.
 - While a player is in a boss, defend, chase or escort stage, wandering zone monsters ignore that player so event adds cannot ruin the scene.
+
+## Field activities
+
+These side activities work in every state of the game and save with your hero.
+
+- **Fishing.** Shimmering ripples on a water edge mark a fishing spot. Stand on the bank and press `F` to cast. After a few seconds the fish bites: a gold **Bite!** bar shows and a ping sounds. Press `F` or `Space` within the window to reel it in. Reeling too early, moving, taking damage or pressing `Esc` loses the fish. Fishing spots sit in the Verdant Circuit pond, Glasswater Marsh, Gloamcap Hollow and Tideglass Shore.
+- **Fish pools.** Forest: Pond Minnow, Glass Perch. Marsh: Pond Minnow, Glass Perch, Marsh Pike. Gloamcap Hollow: Pond Minnow, Glass Perch, Lantern Eel. Tideglass Shore: Tide Sardine, Pearl Bream, Silver Moonfin, Storm Marlin. Rarer fish pay more credits and XP. The first catch of each species pays 4× credits and 3× XP.
+- **Foraging.** A glowing patch stands in every wild zone (two to three per zone: Dewcap Herb, Glowreed Stalk, Gloamcap Spore, Tideglass Bloom). Press `F` beside it to gather. The patch hides while it regrows (45–55 seconds).
+- **Tide Chests.** One golden chest hides in each of the eight wild zones. Open it for credits, XP and job XP and a 50% chance of an Aether Flask. It washes back in after 4 minutes.
+- **Field notes.** The journal (`J`) lists your catch log, satchel and chest count.
 
 ## Classes
 
@@ -121,10 +135,12 @@ Each row lists the four skills unlocked across the three tiers: two at Tier I, o
 | Umbral Chasm (west) | 21–30 | Void Sentinel, Aether Wyrm, Ember Mech, and the world boss |
 | Frostspire Reach (north along the east road) | 26–33 | Frostfang Wolf, Aurora Wisp, Glacier Golem; snow, ice and glacier tiles |
 | Solstice Wastes (west along the south road) | 34–40 | Dune Stalker, Mirage Djinn, Obsidian Colossus; sand, sandstone and obsidian tiles |
+| Gloamcap Hollow (north along the west road) | 8–15 | Sporeling, Gloom Moth, Cap Brute; glowing mycelium, spore pools and giant mushrooms |
+| Tideglass Shore (south along the east road) | 16–24 | Tide Crab, Reef Serpent, Brine Wraith; pearl-sand shore, reef shallows and a fishing lagoon |
 
-Two new NPCs mark the outer zones: **Frostwarden Sela** at the Frostspire trailhead and **Sunwarden Kael** at the Solstice trailhead. Gatekeeper Orin now points to all six roads.
+Four NPCs mark the outer zones: **Frostwarden Sela** at the Frostspire trailhead, **Sunwarden Kael** at the Solstice trailhead, **Sporekeeper Mael** in Gloamcap Hollow and **Tidekeeper Neris** at Tideglass Shore. Gatekeeper Orin now points to all eight roads.
 
-**Alpha elites** — one per wild zone: Alpha Thorn Drone (Verdant Circuit), Alpha Thicket Golem (Glasswater Marsh), Alpha Ember Mech (Cinder Foundry), Alpha Aether Wyrm (Umbral Chasm), Alpha Glacier Golem (Frostspire Reach) and Alpha Obsidian Colossus (Solstice Wastes). Elites look larger, glow gold, show a gold health bar and an `Alpha … · Elite` label, and give 2.6× XP, job XP and credits.
+**Alpha elites** — one per wild zone: Alpha Thorn Drone (Verdant Circuit), Alpha Thicket Golem (Glasswater Marsh), Alpha Ember Mech (Cinder Foundry), Alpha Aether Wyrm (Umbral Chasm), Alpha Glacier Golem (Frostspire Reach), Alpha Obsidian Colossus (Solstice Wastes), Alpha Cap Brute (Gloamcap Hollow) and Alpha Brine Wraith (Tideglass Shore). Elites look larger, glow gold, show a gold health bar and an `Alpha … · Elite` label, and give 2.6× XP, job XP and credits.
 
 **World boss: Aether Leviathan** — Lv 35, 12,000 HP, guards the Umbral Chasm. It stamps a 4.6-tile shockwave every few seconds and bites players in melee range. It respawns 180 seconds after death. The boss bar at the top of the HUD shows its health or the respawn countdown for everyone online.
 
@@ -145,10 +161,10 @@ npm run forge
 
 | Script | Output |
 | --- | --- |
-| `tools/forge_tiles.py` | `public/assets/tiles.png` — 18 isometric ground tile types |
+| `tools/forge_tiles.py` | `public/assets/tiles.png` — 22 isometric ground tile types |
 | `tools/forge_heroes.py` | `public/assets/heroes.png` — 6 classes × 3 forms × 3 animation frames |
-| `tools/forge_monsters.py` | `public/assets/monsters.png` (15 monsters) and `public/assets/boss.png` (Aether Leviathan) |
-| `tools/forge_props.py` | `public/assets/props/*.png` — 16 pieces of scenery |
+| `tools/forge_monsters.py` | `public/assets/monsters.png` (21 monsters) and `public/assets/boss.png` (Aether Leviathan) |
+| `tools/forge_props.py` | `public/assets/props/*.png` — 18 pieces of scenery |
 
 `tools/art_common.py` holds the shared Pixelforge palette, materials and rendering helpers. The scripts were built against Pixelforge commit `f364063`.
 
@@ -158,6 +174,7 @@ npm run forge
 server.js             Authoritative server: Express static hosting, WebSocket gameplay, saves
 shared/game-data.js   Shared rules: classes, skills, map, zones, monsters, progression
 shared/quests.js      Event quest definitions and quest-log helpers (shared by server and client)
+shared/activities.js  Fish pools, forage patches, fishing/forage/chest spot placement and field notes
 public/
   index.html          App shell, HUD, modals
   css/style.css       Sci-fantasy UI
@@ -188,7 +205,11 @@ data/                 Runtime save file (git-ignored)
 
 ## Testing notes
 
-Event quests were checked end to end with a scripted WebSocket bot (`node tools/preview/test_quest.mjs 1..6`, a local helper that is not part of the repository): accept, every stage, wrong-order resets, ambushes, wards, waves, chase, escort, whiteout, each choice bonus, completion, and save/resume across a server restart. All six quests passed. In the browser, the creation screen, quest dialog, Accept button, quest tracker, quest tooltips and the forest quest glade were checked; the other zone events were not viewed in the browser.
+Event quests were checked end to end with a scripted WebSocket bot (`node tools/preview/test_quest.mjs 1..9`, a local helper that is not part of the repository): accept, every stage, wrong-order resets, ambushes, wards, waves, chase, escort, fishing, whiteout, each choice bonus, completion, and save/resume across a server restart. All nine quests passed, and quests 1–6 passed again after the new zones were added.
+
+- New content (scripted WebSocket checks): The Lantern Cap, The Moonfin's Debt and The Dreaming Grove passed every stage. Fishing was checked with `node tools/preview/test_activities.mjs` and in quest 8: casting, the Bite! window, reeling too early (no catch), reeling on the bite, catch log, first-catch species bonus, cancel by moving and by `Esc`, splash effects. Foraging, pick-clean restock, Tide Chests and looted-chest lockout were checked, and the field log survived a server restart. The scripted bots are not in the repository.
+- New content (browser): created a new hero and saw Gloamcap Hollow and Tideglass Shore rendered with their tiles, props, weather, zone banners, minimap dots for spots, and the zone HUD. Checked the updated field guide, the journal Field notes section with catch log and satchel, and one full catch at the Verdant pond (F to cast, gold Bite! bar, F to reel, catch toast and catch log update). `Esc` cancelled a cast. The console showed no errors. The quest dialogs and scripted event scenes of quests 7–9 were not viewed in the browser; the Ascension panel note for Gloamcap Hollow was also seen in the HUD.
+- Old content: the creation screen, quest dialog, Accept button, quest tracker, quest tooltips and the forest quest glade were checked in an earlier pass; the other zone events were not viewed in the browser.
 
 The game was developed and checked in Chromium at 1024 × 693, plus one layout check at 390 × 844.
 

@@ -1,6 +1,7 @@
 // AETHERFALL Online - quests and scripted events.
 // Shared by the authoritative server and the browser client.
 // A quest is a chain of scripted stages; none of them is a simple kill count.
+import { FISH } from './activities.js';
 
 export const QUESTS = [
   // ------------------------------------------------------------------ Q1: Verdant Circuit
@@ -261,10 +262,153 @@ export const QUESTS = [
       { type: 'talk', npc: 'sunwarden', text: 'Return to Sunwarden Kael in the Solstice Wastes.' },
     ],
   },
+
+  // ------------------------------------------------------------------ Q7: Gloamcap Hollow
+  {
+    id: 'lantern_cap', name: 'The Lantern Cap', chapter: 'Gloamcap Hollow',
+    giver: 'sporewarden', minLevel: 8, requires: [], zone: 'gloam', icon: '🍄',
+    summary: 'Wake the three lantern caps, lead the Lantern Sprite to the Grove Heart, then decide what to do with its seed.',
+    intro: 'The lantern caps of Gloamcap Hollow have gone dark, and a little light is lost among the spores. Wake the three caps, guide what wakes to the Grove Heart, and decide what becomes of its seed.',
+    progressLine: 'The lantern caps stand in the southern groves of Gloamcap Hollow, up the west road from Nexus Haven. Wake all three, then lead the Sprite home.',
+    turnInLine: 'The hollow glows brighter tonight. You have its thanks, wayfarer.',
+    rewards: { xp: 360, jobXp: 180, credits: 130 },
+    steps: [
+      {
+        type: 'gather',
+        text: 'Wake the three lantern caps in Gloamcap Hollow.',
+        objects: [
+          { role: 'cap1', short: 'East Cap', label: 'Lantern Cap', x: 11.5, y: 7.5, prop: 'mushroom', color: '#c58cff', scale: 0.85 },
+          { role: 'cap2', short: 'West Cap', label: 'Lantern Cap', x: 4.5, y: 11.5, prop: 'mushroom', color: '#c58cff', scale: 0.85 },
+          { role: 'cap3', short: 'Low Cap', label: 'Lantern Cap', x: 10.5, y: 17.5, prop: 'mushroom', color: '#c58cff', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'sporeling', n: 2, hpMult: 0.6, atkMult: 0.75 }], msg: 'Sporelings burst out of the cap at the noise!' },
+        msg: 'The lantern cap opens and spills soft violet light across the grove.',
+      },
+      {
+        type: 'escort',
+        text: 'Lead the Lantern Sprite to the Grove Heart.',
+        start: { x: 10.5, y: 17.5 },
+        dest: { x: 4.5, y: 13.5, r: 2.4, label: 'Grove Heart' },
+        sprite: { mon: 'gloom_moth', name: 'Lantern Sprite', scale: 0.8, color: '#c58cff' },
+        ambush: { at: 0.5, monsters: [{ type: 'gloom_moth', n: 1, hpMult: 0.7 }, { type: 'sporeling', n: 2, hpMult: 0.7 }], msg: 'Gloom moths dive out of the caps and swarm the path!' },
+        startMsg: 'A Lantern Sprite drifts out of the last cap. Lead it to the Grove Heart!',
+        doneMsg: 'The Lantern Sprite settles into the Grove Heart. The whole hollow sighs with light.',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the lantern seed.',
+        prompt: 'The Grove Heart opens like a slow eye. One bright seed rests inside, warm as a coal.',
+        choices: [
+          { id: 'plant', label: 'Plant the seed in the grove', result: 'You press the seed into the loam. A new cap pushes up at once, glowing faintly toward the stars.', bonus: { jobXp: 70 } },
+          { id: 'keep', label: 'Keep the lantern seed for yourself', result: 'The seed cools in your pocket, still glowing. The grove grows a little darker.', bonus: { credits: 90 } },
+        ],
+      },
+      { type: 'talk', npc: 'sporewarden', text: 'Tell Sporekeeper Mael what the grove gave you.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q8: Tideglass Shore
+  {
+    id: 'moonfin_debt', name: "The Moonfin's Debt", chapter: 'Tideglass Shore',
+    giver: 'tidewarden', minLevel: 16, requires: [], zone: 'shore', icon: '🌙',
+    summary: 'Catch the Silver Moonfin in a Tideglass pool, hold the tide pool against the reef, then decide what to do with the fish.',
+    intro: 'A Silver Moonfin sings in the Tideglass pools, and the whole reef listens. Catch one at a shimmering spot on the water. When it sings, hold your ground and keep the ring. Then decide what to do with the fish.',
+    progressLine: 'Walk down the east road to Tideglass Shore. Step to the bank of any glowing pool and press F to cast. The Moonfin bites more often while this tune is in your ears.',
+    turnInLine: 'I heard the song ring all the way up the coast. Good work, fisher.',
+    rewards: { xp: 720, jobXp: 330, credits: 230 },
+    steps: [
+      {
+        type: 'fish',
+        fish: 'moonfin', zone: 'shore',
+        anchor: { x: 82.5, y: 80.5, r: 8 },
+        text: 'Catch the Silver Moonfin in Tideglass Shore.',
+        startMsg: 'Find a shimmering pool in Tideglass Shore. Cast your line with F, then press F or Space the moment the bite comes!',
+        catchMsg: 'The Silver Moonfin blazes in your hands and sings a long clear note. The tide answers!',
+      },
+      {
+        type: 'defend', autoStart: true,
+        text: 'Hold the tide pool while the reef answers the song.',
+        anchor: { x: 82.5, y: 80.5, r: 10.5, label: 'Tideglass Lagoon' },
+        duration: 22,
+        startMsg: 'The tide surges! Reef creatures crawl out of the pools — hold the ring!',
+        doneMsg: 'The song fades and the tide falls quiet. The pool glitters like new glass.',
+        leaveMsg: 'You moved too far from the lagoon. The song breaks.',
+        waves: [
+          { at: 0, monsters: [{ type: 'tide_crab', n: 2, hpMult: 0.55, atkMult: 0.8 }] },
+          { at: 7, monsters: [{ type: 'reef_serpent', n: 1, hpMult: 0.55, atkMult: 0.8 }, { type: 'tide_crab', n: 1, hpMult: 0.55, atkMult: 0.8 }] },
+          { at: 14, monsters: [{ type: 'reef_serpent', n: 2, hpMult: 0.6, atkMult: 0.8 }] },
+          { at: 18, monsters: [{ type: 'brine_wraith', n: 1, hpMult: 0.35, atkMult: 0.6 }] },
+        ],
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the Silver Moonfin.',
+        prompt: 'The Moonfin rests in your hands, still humming. The tide waits for your word.',
+        choices: [
+          { id: 'release', label: 'Return the Moonfin to the pool', result: 'The Moonfin slips back into the glassy water and sings once. Its song follows you down the coast.', bonus: { jobXp: 90 } },
+          { id: 'keep', label: 'Keep the Moonfin for your catch log', result: 'The Moonfin goes quiet in your creel. It is the finest fish you have ever landed.', bonus: { credits: 110 } },
+        ],
+      },
+      { type: 'talk', npc: 'tidewarden', text: 'Tell Tidekeeper Neris how the song ended.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q9: Gloamcap Hollow (second chapter)
+  {
+    id: 'dreaming_grove', name: 'The Dreaming Grove', chapter: 'Gloamcap Hollow',
+    giver: 'sporewarden', minLevel: 12, requires: ['lantern_cap'], zone: 'gloam', icon: '✦',
+    summary: 'Ring the four dream bells in order, break the Spore Lanterns, defeat the Elder Cap Brute, then decide what to do with its dream light.',
+    intro: 'Deep under the hollow, four dream bells ring out of turn, and the grove will not sleep. Ring the bells in the order of the old song: Dawn, Dusk, Star, Deep. Break the Spore Lanterns that shield the Elder Cap Brute and put it to rest. Then decide what becomes of its dream light.',
+    progressLine: 'The dream bells stand in the quiet northern groves of Gloamcap Hollow. The carved song reads: Dawn, then Dusk, then Star, then Deep.',
+    turnInLine: 'The grove sleeps at last. Its dream light walks with you now — or stays here, where it belongs.',
+    rewards: { xp: 640, jobXp: 290, credits: 210 },
+    steps: [
+      {
+        type: 'sequence',
+        text: 'Ring the four dream bells in the carved order.',
+        clue: 'Dawn → Dusk → Star → Deep',
+        order: ['sun', 'moon', 'star', 'void'],
+        objects: [
+          { role: 'sun', short: 'Dawn', label: 'Dream Bell of Dawn', x: 16.5, y: 10.5, prop: 'crystal_dark', color: '#ffd36e' },
+          { role: 'moon', short: 'Dusk', label: 'Dream Bell of Dusk', x: 5.5, y: 15.5, prop: 'crystal_dark', color: '#9fb8ff' },
+          { role: 'star', short: 'Star', label: 'Dream Bell of Stars', x: 16.5, y: 18.0, prop: 'crystal_dark', color: '#c49bff' },
+          { role: 'void', short: 'Deep', label: 'Dream Bell of the Deep', x: 11.5, y: 3.6, prop: 'crystal_dark', color: '#ff7ad9' },
+        ],
+        wrongMsg: 'The bells clash and fall silent. Ring them in the carved order: Dawn, Dusk, Star, Deep.',
+        ambushAfter: { when: 2, monsters: [{ type: 'gloom_moth', n: 2, hpMult: 0.65, atkMult: 0.8 }], msg: 'The wrong notes wake the grove — gloom moths swarm in!' },
+      },
+      {
+        type: 'boss',
+        text: 'Break the Spore Lanterns, then defeat the Elder Cap Brute.',
+        anchor: { x: 9.5, y: 12.5, r: 11 },
+        spawns: [
+          { role: 'boss', type: 'cap_brute', name: 'Elder Cap Brute', x: 8.5, y: 11.5, hpMult: 1.45, atkMult: 0.95, scaleMult: 1.32, speedMult: 0.9, elite: true, warded: true, color: '#c58cff', aggro: 11 },
+          { role: 'ward', type: 'gloom_moth', name: 'Spore Lantern', x: 11.2, y: 10.2, hpMult: 0.9, atkMult: 0.4, scaleMult: 0.85, speedMult: 0.3, color: '#7fe8d8', aggro: 6 },
+          { role: 'ward', type: 'gloom_moth', name: 'Spore Lantern', x: 5.2, y: 13.4, hpMult: 0.9, atkMult: 0.4, scaleMult: 0.85, speedMult: 0.3, color: '#7fe8d8', aggro: 6 },
+        ],
+        startMsg: 'The grove trembles! The Elder Cap Brute rises behind its Spore Lanterns — break the lanterns first!',
+        wardsBrokenMsg: 'The Spore Lanterns burst — the Elder Cap Brute is exposed!',
+        textWarded: 'Spore Lanterns left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the dream light.',
+        prompt: 'The Elder Cap Brute sinks into the loam. Its dream light drifts up, pale and waiting.',
+        choices: [
+          { id: 'scatter', label: 'Scatter the dream light over the hollow', result: 'You lift the light and let it go. It drifts across the caps like a slow fall of stars, and the grove sleeps.', bonus: { jobXp: 120 } },
+          { id: 'bottle', label: 'Bottle the dream light for the road', result: 'You seal the light in a glass vial. It glows against your hip, warm as a small sun.', bonus: { credits: 150 } },
+        ],
+      },
+      { type: 'talk', npc: 'sporewarden', text: 'Return to Sporekeeper Mael at the edge of the hollow.' },
+    ],
+  },
 ];
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
-export const NPC_BY_ID = { gate: 'Gatekeeper Orin', fate: 'Fate Weaver Lyra', frostwarden: 'Frostwarden Sela', sunwarden: 'Sunwarden Kael' };
+export const NPC_BY_ID = {
+  gate: 'Gatekeeper Orin', fate: 'Fate Weaver Lyra', frostwarden: 'Frostwarden Sela', sunwarden: 'Sunwarden Kael',
+  sporewarden: 'Sporekeeper Mael', tidewarden: 'Tidekeeper Neris',
+};
 
 export function emptyQuestLog() { return { active: {}, done: [] }; }
 
@@ -315,7 +459,7 @@ export function npcQuestState(npcId, me) {
 export function npcNearestQuestGiver(me) {
   // used by markers: returns npcId -> 'turnin' | 'available' | 'active'
   const out = {};
-  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden']) {
+  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden', 'sporewarden', 'tidewarden']) {
     const st = npcQuestState(n, me);
     if (st) out[n] = st.kind;
   }
@@ -368,6 +512,14 @@ export function stepStatus(step, run) {
       };
     case 'chase':
       return { text: step.text, sub: 'Get close, then press F or click the echo', progress: null };
+    case 'fish': {
+      const f = FISH[step.fish];
+      return {
+        text: step.text,
+        sub: `Catch: ${f ? f.name : step.fish} · press F at a shimmering pool, then F or Space on the bite`,
+        progress: null,
+      };
+    }
     case 'choice':
       return { text: step.text, sub: 'Open the Journal (J) or the dialog to decide', progress: null };
     case 'talk': {
@@ -396,7 +548,7 @@ export function stepTarget(step, run) {
     }
     case 'interact': return step.object ? { x: step.object.x, y: step.object.y } : null;
     case 'escort': return step.dest ? { x: step.dest.x, y: step.dest.y } : null;
-    case 'defend': case 'boss': case 'chase': return step.anchor ? { x: step.anchor.x, y: step.anchor.y } : null;
+    case 'defend': case 'boss': case 'chase': case 'fish': return step.anchor ? { x: step.anchor.x, y: step.anchor.y } : null;
     default: return null;
   }
 }

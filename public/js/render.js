@@ -7,18 +7,21 @@ export const MONSTER_ANCHORS = {
   mossbot: 80.51, glitch_slime: 79.57, crystal_wisp: 88.46, thorn_drone: 85.92, rune_hound: 82.58,
   thicket_golem: 88.13, ember_mech: 88.46, void_sentinel: 89.19, aether_wyrm: 88.27, leviathan: 138.04,
   frost_wolf: 81.3, aurora_wisp: 85.0, glacier_golem: 85.7, dune_stalker: 83.5, mirage_djinn: 85.0, obsidian_colossus: 85.5,
+  sporeling: 80.5, gloom_moth: 84.5, cap_brute: 82.0, tide_crab: 82.0, reef_serpent: 82.5, brine_wraith: 83.0,
 };
 const MONSTER_VIS = {
   mossbot: 54, glitch_slime: 40, crystal_wisp: 56, thorn_drone: 50, rune_hound: 48, thicket_golem: 70,
   ember_mech: 72, void_sentinel: 74, aether_wyrm: 74, leviathan: 158,
   frost_wolf: 54, aurora_wisp: 60, glacier_golem: 68, dune_stalker: 60, mirage_djinn: 64, obsidian_colossus: 74,
+  sporeling: 54, gloom_moth: 62, cap_brute: 66, tide_crab: 50, reef_serpent: 62, brine_wraith: 66,
 };
 const PROP_KEYS = ['spire', 'portal', 'tree', 'tree_glow', 'crystal', 'crystal_dark', 'lamp', 'pillar', 'wreck', 'vent', 'runestone', 'waystone', 'banner',
-  'ice_spire', 'frost_pine', 'sun_obelisk'];
+  'ice_spire', 'frost_pine', 'sun_obelisk', 'mushroom', 'coral'];
 const MINI_COLORS = {
   grass: '#2b6650', moss: '#205245', flower: '#3a6e66', path: '#73809e', plaza: '#4c6492', deck: '#45557d',
   water: '#2973b1', ash: '#3a3246', lava: '#c7552f', void: '#352b68', rune: '#bb9148', stone: '#6a7697',
   snow: '#c3d6f2', ice: '#8fc4ea', glacier: '#5b8fd0', sand: '#d8b472', sandstone: '#b58a55', obsidian: '#332a45',
+  mycelium: '#3b2d73', spore: '#2f7f86', shore: '#a9cfe4', reef: '#2f9fa8',
 };
 const CAST_TTL = {
   slash: 300, twin: 380, cuts: 560, cleave: 440, bolt: 320, arrow: 300, volley: 760, rain: 860,
@@ -157,6 +160,17 @@ export class Renderer {
           if (r3 < 0.28) { c.fillStyle = 'rgba(200,170,255,0.5)'; c.fillRect(px - 1, py - 1, 2, 2); c.fillStyle = 'rgba(120,90,220,0.3)'; c.fillRect(px - 3, py + 1, 6, 1); }
         } else if (name === 'obsidian') {
           if (r3 < 0.3) { c.strokeStyle = 'rgba(255,190,120,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 4, py - 2); c.lineTo(px + 2, py + 3); c.stroke(); }
+        } else if (name === 'mycelium') {
+          if (r3 < 0.3) { c.fillStyle = r1 < 0.5 ? 'rgba(140,235,255,0.62)' : 'rgba(255,150,235,0.55)'; c.fillRect(px - 1, py - 1, 2.2, 2.2); c.fillStyle = 'rgba(190,255,255,0.28)'; c.fillRect(px - 4, py - 2, 8, 1); }
+          else if (r3 > 0.9) { c.strokeStyle = 'rgba(150,255,240,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 4, py); c.lineTo(px, py - 3); c.lineTo(px + 4, py + 1); c.stroke(); }
+        } else if (name === 'spore') {
+          if (r3 < 0.42) { c.fillStyle = 'rgba(190,255,250,0.7)'; c.fillRect(px - 1.5, py - 2.5, 3, 2); c.fillStyle = 'rgba(120,235,225,0.5)'; c.fillRect(px - 0.5, py - 0.5, 1.4, 3); c.fillStyle = r1 < 0.4 ? 'rgba(255,170,240,0.7)' : 'rgba(235,255,255,0.75)'; c.fillRect(px - 3, py - 1, 1.6, 1.6); }
+        } else if (name === 'shore') {
+          if (r3 < 0.3) { c.fillStyle = 'rgba(255,255,255,0.72)'; c.fillRect(px - 1.5, py - 1.5, 3, 3); c.fillStyle = 'rgba(110,200,230,0.35)'; c.fillRect(px - 5, py + 1, 10, 1); }
+          else if (r3 > 0.88) { c.fillStyle = r1 < 0.5 ? 'rgba(255,225,170,0.7)' : 'rgba(255,170,215,0.65)'; c.beginPath(); c.arc(px, py, 1.8, 0, 6.29); c.fill(); }
+        } else if (name === 'reef') {
+          if (r3 < 0.42) { c.strokeStyle = 'rgba(220,255,255,0.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 6, py); c.quadraticCurveTo(px, py - 3, px + 6, py); c.stroke(); }
+          else if (r3 > 0.9) { c.fillStyle = r1 < 0.5 ? 'rgba(255,170,225,0.6)' : 'rgba(255,235,170,0.6)'; c.fillRect(px - 1.5, py - 1.5, 3, 3); }
         } else if (name === 'water' || name === 'lava') {
           const isW = name === 'water';
           const landNeighbor = (di, dj) => { const nx = i + di, ny = j + dj; if (nx < 0 || ny < 0 || nx >= N || ny >= N) return false; return G.TILE_ORDER[G.MAP.tiles[ny * N + nx]] !== name; };
@@ -205,7 +219,8 @@ export class Renderer {
       for (let i = 0; i < N; i++) {
         const k = j * N + i; const name = G.TILE_ORDER[G.MAP.tiles[k]];
         if (name === 'lava' || name === 'rune' || (name === 'water' && G.hash2(i, j, 19) < 0.085)
-          || ((name === 'ice' || name === 'glacier') && G.hash2(i, j, 23) < 0.09)) {
+          || ((name === 'ice' || name === 'glacier') && G.hash2(i, j, 23) < 0.09)
+          || (name === 'spore' && G.hash2(i, j, 27) < 0.1) || (name === 'reef' && G.hash2(i, j, 29) < 0.07)) {
           const g = this.groundOf(i + 0.5, j + 0.5);
           glows.push({ x: g.x, y: g.y, kind: name, phase: G.hash2(i, j, 7) * 6.28 });
         }
@@ -230,6 +245,7 @@ export class Renderer {
       lamp: ['#ffd48a', 2.3, 0.5], waystone: ['#7fe0ff', 2.9, 0.62], portal: ['#b285ff', 3.4, 0.75], spire: ['#8be6ff', 2.6, 0.7],
       vent: ['#ff8a4a', 2.1, 0.34], sun_obelisk: ['#ffcf7a', 2.5, 0.66], tree_glow: ['#7dffc4', 1.9, 0.55], ice_spire: ['#a9e4ff', 1.9, 0.5],
       crystal: ['#8fd8ff', 1.5, 0.3], crystal_dark: ['#b58cff', 1.5, 0.32], runestone: ['#c8a6ff', 1.6, 0.32], frost_pine: ['#9fd8ff', 1.2, 0.3],
+      mushroom: ['#c58cff', 2.7, 0.66], coral: ['#ff9bd9', 2.0, 0.44],
     };
     this.lights = G.MAP.props.filter((p) => LIGHT_DEF[p.key]).map((p) => {
       const g = this.groundOf(p.x, p.y); const d = LIGHT_DEF[p.key];
@@ -254,7 +270,10 @@ export class Renderer {
     for (let i = 0; i < 7; i++) mist.push({ nx: r(), ny: 0.25 + r() * 0.55, vx: 8 + r() * 16, ph: r() * 6.28, a: 0.05 + r() * 0.06, h: 40 + r() * 60 });
     for (let i = 0; i < 46; i++) dustVoid.push({ nx: r(), ny: r(), vy: -(5 + r() * 14), vx: (r() - 0.5) * 16, amp: 8 + r() * 16, ph: r() * 6.28, sp: 0.6 + r() * 1.6, s: 1.2 + r() * 2, a: 0.3 + r() * 0.5, big: r() < 0.3, c: r() < 0.35 ? '#e0c8ff' : r() < 0.7 ? '#b88cff' : '#ff9be6' });
     for (let i = 0; i < 8; i++) heat.push({ nx: r(), ny: 0.3 + r() * 0.5, vx: 10 + r() * 22, ph: r() * 6.28, a: 0.04 + r() * 0.045, h: 10 + r() * 14 });
-    return { flakes, dust, pollen, embers, spores, wisps, mist, dustVoid, heat };
+    const gloamMotes = [], spray = [];
+    for (let i = 0; i < 52; i++) gloamMotes.push({ nx: r(), ny: r(), vy: -(5 + r() * 14), vx: (r() - 0.5) * 12, amp: 8 + r() * 16, ph: r() * 6.28, sp: 0.6 + r() * 1.5, s: 1.2 + r() * 2.2, a: 0.3 + r() * 0.5, c: r() < 0.4 ? '#d8b4ff' : r() < 0.75 ? '#8ff5e8' : '#ff9be6' });
+    for (let i = 0; i < 44; i++) spray.push({ nx: r(), ny: r(), vy: 6 + r() * 16, vx: 8 + (r() - 0.5) * 18, amp: 5 + r() * 12, ph: r() * 6.28, s: 1.0 + r() * 2.0, a: 0.28 + r() * 0.42, c: r() < 0.5 ? '#eafcff' : '#9fe8ff' });
+    return { flakes, dust, pollen, embers, spores, wisps, mist, dustVoid, heat, gloamMotes, spray };
   }
 
   buildStars() {
@@ -505,6 +524,7 @@ export class Renderer {
       if (state.events) for (const ev of state.events) {
         if (ev.t === 'prop') { const sp = this.worldToScreen(ev.x, ev.y); items.push({ d: ev.x + ev.y + 0.05, kind: 'evprop', ev, sp }); }
         else if (ev.t === 'spirit') { const sp = this.worldToScreen(ev.x, ev.y); items.push({ d: ev.x + ev.y + 0.02, kind: 'evspirit', ev, sp }); }
+        else if (ev.t === 'spot') { const sp = this.worldToScreen(ev.x, ev.y); items.push({ d: ev.x + ev.y - 0.02, kind: 'spot', ev, sp }); }
       }
     }
     items.sort((a, b) => a.d - b.d);
@@ -515,6 +535,7 @@ export class Renderer {
       else if (it.kind === 'monster') this.drawMonster(ctx, it.m, it.sp, t, state);
       else if (it.kind === 'evprop') this.drawEventProp(ctx, it.ev, it.sp, t, state);
       else if (it.kind === 'evspirit') this.drawEventSpirit(ctx, it.ev, it.sp, t, state);
+      else if (it.kind === 'spot') this.drawSpot(ctx, it.ev, it.sp, t, state);
       else this.drawPlayer(ctx, it.p, it.sp, t, state);
     }
 
@@ -551,6 +572,11 @@ export class Renderer {
         const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 32 * z);
         gr.addColorStop(0, `rgba(255,214,120,${a})`); gr.addColorStop(0.55, `rgba(170,120,255,${a * 0.6})`); gr.addColorStop(1, 'rgba(120,80,255,0)');
         ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sx, sy, 32 * z, 16 * z, 0, 0, 6.29); ctx.fill();
+      } else if (g.kind === 'spore') {
+        const a = 0.2 + 0.14 * Math.sin(t * 2.0 + g.phase);
+        const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 30 * z);
+        gr.addColorStop(0, `rgba(200,150,255,${a})`); gr.addColorStop(0.55, `rgba(120,240,230,${a * 0.55})`); gr.addColorStop(1, 'rgba(90,60,200,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sx, sy, 30 * z, 15 * z, 0, 0, 6.29); ctx.fill();
       } else {
         const a = 0.16 + 0.14 * Math.sin(t * 2.4 + g.phase);
         ctx.fillStyle = `rgba(140,225,255,${a})`;
@@ -703,6 +729,32 @@ export class Renderer {
         gr.addColorStop(0, 'rgba(255,210,140,0)'); gr.addColorStop(0.5, `rgba(255,220,160,${h2.a})`); gr.addColorStop(1, 'rgba(255,210,140,0)');
         ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(x - 120, y, 240, h2.h);
       }
+    } else if (zid === 'gloam') {
+      const dusk = ctx.createRadialGradient(W * 0.5, H * 0.45, 60, W * 0.5, H * 0.45, Math.max(W, H) * 0.72);
+      dusk.addColorStop(0, 'rgba(120,90,220,0.08)'); dusk.addColorStop(1, 'rgba(20,10,60,0.16)');
+      ctx.fillStyle = dusk; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of w.gloamMotes || []) {
+        const y = (((p.ny * H + t * p.vy) % (H + 24)) + H + 24) % (H + 24) - 12;
+        const x = ((p.nx * W + Math.sin(t * 0.6 + p.ph) * p.amp + t * p.vx) % (W + 20) + W + 20) % (W + 20) - 10;
+        const a = p.a * (0.4 + 0.6 * Math.abs(Math.sin(t * p.sp + p.ph)));
+        const R = 7 + p.s * 3.4; const gr = ctx.createRadialGradient(x, y, 0, x, y, R);
+        gr.addColorStop(0, rgba(p.c, 0.5 * a)); gr.addColorStop(1, rgba(p.c, 0));
+        ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.29); ctx.fill();
+        ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(x - p.s / 2, y - p.s / 2, p.s, p.s);
+      }
+    } else if (zid === 'shore') {
+      const sea = ctx.createLinearGradient(0, 0, 0, H);
+      sea.addColorStop(0, 'rgba(140,235,255,0.07)'); sea.addColorStop(1, 'rgba(80,170,220,0.03)');
+      ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of w.spray || []) {
+        const y = (((p.ny * H + t * p.vy) % (H + 24)) + H + 24) % (H + 24) - 12;
+        const x = ((p.nx * W + t * p.vx + Math.sin(t * 0.8 + p.ph) * p.amp) % (W + 20) + W + 20) % (W + 20) - 10;
+        ctx.globalAlpha = p.a * (0.45 + 0.55 * Math.sin(t * 1.4 + p.ph));
+        ctx.fillStyle = p.c; const s = p.s; ctx.fillRect(x, y, s, s);
+        ctx.globalAlpha *= 0.35; ctx.fillRect(x - s, y + s * 0.3, s * 3, s * 0.5);
+      }
     }
     ctx.restore();
   }
@@ -827,6 +879,81 @@ export class Renderer {
       ctx.restore();
     }
     this.screenPos.set('ev|' + (ev.o || '') + '|' + ev.q + '|' + (ev.r || '') + '|spirit', { sx: sp.x, sy: sp.y, top: topY - 30 * z, w: 34 * z, h: 86 * z, ev });
+  }
+
+  // Side activity spots: fishing ripples, glowing forage patches and tide chests.
+  drawSpot(ctx, ev, sp, t, state) {
+    const z = this.zoom, x = sp.x, y = sp.y;
+    const meP = state.joined && state.me && state.players ? state.players.get(state.me.id) : null;
+    const near = !!meP && Math.hypot(meP.rx - ev.x, meP.ry - ev.y) < 5.5;
+    const hover = state.hoverEv === ev;
+    const col = ev.c || '#8fe6ff';
+    let topY = y - 40 * z;
+    if (ev.k === 'fish') {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 2; i++) {
+        const ph = (t * 0.42 + i * 0.5 + ev.x * 0.07) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.55; ctx.strokeStyle = '#c8f0ff'; ctx.lineWidth = 1.6 * z;
+        ctx.beginPath(); ctx.ellipse(x, y, (9 + ph * 26) * z, (4.5 + ph * 13) * z, 0, 0, 6.29); ctx.stroke();
+      }
+      const gr = ctx.createRadialGradient(x, y - 2 * z, 1, x, y - 2 * z, 28 * z);
+      gr.addColorStop(0, 'rgba(130,225,255,0.34)'); gr.addColorStop(1, 'rgba(60,160,255,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y - 2 * z, 28 * z, 13 * z, 0, 0, 6.29); ctx.fill();
+      const gl = 0.55 + 0.4 * Math.sin(t * 2.6 + ev.x * 0.7);
+      ctx.globalAlpha = gl; ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 2.2 * z, y - 8 * z, 4.4 * z, 2 * z); ctx.fillRect(x - 1.2 * z, y - 10 * z, 2.4 * z, 6 * z);
+      ctx.restore();
+      topY = y - 30 * z;
+    } else if (ev.k === 'forage') {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const a = 0.24 + 0.12 * Math.sin(t * 2.4 + ev.x);
+      const gr = ctx.createRadialGradient(x, y, 2 * z, x, y, 34 * z);
+      gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, 34 * z, 16 * z, 0, 0, 6.29); ctx.fill();
+      ctx.restore();
+      this.drawShadowEllipse(ctx, x, y + 1 * z, 12 * z, 4.5 * z, 0.26);
+      ctx.save();
+      ctx.strokeStyle = '#c9f7ff'; ctx.lineWidth = 2.2 * z; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 2 * z, y - 16 * z); ctx.moveTo(x, y); ctx.lineTo(x + 3 * z, y - 12 * z); ctx.stroke();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x - 2 * z, y - 19 * z, 8 * z, 5 * z, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.ellipse(x - 4 * z, y - 21 * z, 3 * z, 1.6 * z, 0, 0, 6.29); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x + 4 * z, y - 14 * z, 5.5 * z, 3.6 * z, 0.3, 0, 6.29); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.7 + i * 0.25 + ev.x * 0.1) % 1;
+        ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.8; ctx.fillStyle = '#ffffff';
+        const s = 2 * z; ctx.fillRect(x + Math.sin(i * 2.1 + t) * 13 * z, y - 8 * z - (1 - ph) * 30 * z, s, s);
+      }
+      ctx.restore();
+      topY = y - 42 * z;
+    } else {
+      // tide chest
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const a = 0.26 + 0.12 * Math.sin(t * 2.2 + ev.x);
+      const gr = ctx.createRadialGradient(x, y - 4 * z, 2 * z, x, y - 4 * z, 36 * z);
+      gr.addColorStop(0, rgba('#ffd36e', a)); gr.addColorStop(1, rgba('#ffd36e', 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, 36 * z, 16 * z, 0, 0, 6.29); ctx.fill();
+      ctx.restore();
+      this.drawShadowEllipse(ctx, x, y + 1 * z, 17 * z, 6 * z, 0.3);
+      ctx.save();
+      const w = 26 * z, h = 16 * z, lid = 8 * z;
+      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - w / 2, y - h, w, h);
+      ctx.fillStyle = '#7a5028'; ctx.fillRect(x - w / 2, y - h - lid, w, lid + 2 * z);
+      ctx.fillStyle = '#ffd36e'; ctx.fillRect(x - w / 2, y - h - 1.5 * z, w, 2.6 * z); ctx.fillRect(x - 2.4 * z, y - h - lid, 4.8 * z, lid + h * 0.6);
+      ctx.fillStyle = '#8fe6ff'; ctx.fillRect(x - 3.2 * z, y - h + lid * 0.2, 6.4 * z, 5 * z);
+      ctx.strokeStyle = 'rgba(12,8,20,0.75)'; ctx.lineWidth = 1.4 * z; ctx.strokeRect(x - w / 2, y - h - lid, w, h + lid);
+      ctx.globalCompositeOperation = 'lighter';
+      const tw = 0.5 + 0.5 * Math.sin(t * 3.4 + ev.x * 1.7);
+      ctx.globalAlpha = tw; ctx.fillStyle = '#fff3c4';
+      ctx.fillRect(x + 12 * z, y - h - lid - 8 * z, 2.4 * z, 2.4 * z);
+      ctx.restore();
+      topY = y - 44 * z;
+    }
+    if (near || hover) {
+      const label = ev.k === 'fish' ? 'Fishing spot' : (ev.k === 'chest' ? 'Tide Chest' : (ev.n || 'Gather'));
+      this.drawLabel(ctx, label, x, topY, (near || hover) ? '#fff2cf' : '#dcebff', 11.5, 700);
+    }
+    this.screenPos.set('ev||spot|' + ev.r + '|' + ev.x + ',' + ev.y, { sx: x, sy: y, top: topY - 10 * z, w: 30 * z, h: 50 * z, ev });
   }
 
   drawRing(ctx, sx, sy, rPx, color, alpha, width = 3, ratio = 0.5) {
@@ -1676,8 +1803,20 @@ export class Renderer {
         ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6 * k; ctx.beginPath(); ctx.arc(p.x, p.y, (6 + Math.sin(t * 3) * 1.2) * k, 0, 6.29); ctx.stroke();
       }
     }
-    // live event interactables
+    // live event interactables and side activity spots
     if (state.events) for (const ev of state.events) {
+      if (ev.t === 'spot') {
+        const p = P(ev.x, ev.y);
+        if (ev.k === 'chest') {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#ffd24a'; ctx.strokeStyle = 'rgba(10,8,4,0.92)'; ctx.lineWidth = 1.3 * k;
+          const s = 4.2 * k; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.strokeRect(-s / 2, -s / 2, s, s); ctx.restore();
+        } else {
+          ctx.fillStyle = ev.k === 'fish' ? '#6fe0ff' : '#9dffb0';
+          ctx.beginPath(); ctx.arc(p.x, p.y, 1.6 * k, 0, 6.29); ctx.fill();
+        }
+        continue;
+      }
       if (!ev.i && !(ev.t === 'spirit')) continue;
       const p = P(ev.x, ev.y);
       ctx.fillStyle = ev.t === 'spirit' ? (ev.c || '#9fe8ff') : '#7ff0d0';

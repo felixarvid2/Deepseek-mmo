@@ -1,6 +1,7 @@
 // AETHERFALL Online - client entry: connection, state, input, game loop
 import * as G from '/shared/game-data.js';
 import * as Q from '/shared/quests.js';
+import * as A from '/shared/activities.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { AudioFx } from './audio.js';
@@ -257,6 +258,21 @@ function onFx(e) {
       }
       break;
     }
+    case 'splash': {
+      renderer.addPing(e.x, e.y, e.color || '#8fe6ff');
+      if (e.phase === 'bite') {
+        renderer.addFloater(e.x, e.y, 'Bite!', '#ffe08a', 18, 1200, 0.4);
+        audio.tone(980, 0.12, 'triangle', 0.16, 1320); audio.tone(1320, 0.14, 'triangle', 0.12, 1560, 0.09);
+        if (state.me && Math.hypot((localEntity() || e).x - e.x, (localEntity() || e).y - e.y) < 8) ui.flash('rgba(255,236,170,0.22)');
+      } else if (e.phase === 'catch') {
+        audio.quest();
+      } else if (e.phase === 'miss') {
+        audio.uiError();
+      } else {
+        audio.noise(0.22, 0.08, 900, 0, 1);
+      }
+      break;
+    }
     case 'bossSpawn': {
       renderer.addBossSpawn(e);
       audio.tone(82, 0.9, 'sawtooth', 0.2, 140); audio.noise(0.8, 0.16, 360, 0, 0.5);
@@ -449,6 +465,7 @@ function interactEvent(ev) {
     return;
   }
   audio.uiClick(); state.pendingInteract = null;
+  if (ev.act === 'collect') { clearKeys(); state.autoAttack = false; state.targetId = null; send({ t: 'collect', id: ev.r }); return; }
   send({ t: 'q', action: 'interact', id: ev.q, role: ev.r || undefined, target: ev.t });
 }
 function talkNpc(npc, speakIfIdle) {
@@ -496,7 +513,8 @@ function processPending() {
     if (!ev || !ev.act) state.pendingInteract = null;
     else if (Math.hypot(local.x - ev.x, local.y - ev.y) <= 2.9) {
       state.pendingInteract = null; audio.uiClick();
-      send({ t: 'q', action: 'interact', id: ev.q, role: ev.r || undefined, target: ev.t });
+      if (ev.act === 'collect') { clearKeys(); state.autoAttack = false; state.targetId = null; send({ t: 'collect', id: ev.r }); }
+      else send({ t: 'q', action: 'interact', id: ev.q, role: ev.r || undefined, target: ev.t });
     }
   }
   const pn = state.pendingNpc;
@@ -543,6 +561,11 @@ function setupInput() {
       else if (e.code === 'KeyH' && state.modal === 'help') ui.closeModals();
       else if (e.code === 'KeyJ' && state.modal === 'journal') ui.closeModals();
       return;
+    }
+    // while a line is in the water, F or Space reels it in
+    if (state.me && state.me.fishing) {
+      if (e.code === 'KeyF' || e.code === 'Space') { e.preventDefault(); send({ t: 'fish', action: 'reel' }); audio.uiClick(); return; }
+      if (e.code === 'Escape') { send({ t: 'fish', action: 'cancel' }); return; }
     }
     switch (e.code) {
       case 'Escape':
@@ -704,7 +727,7 @@ async function boot() {
   }
   setBootProgress(0.97, 'Painting the map of Aetheria…');
   ui = new UI(state, audio, renderer);
-  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q };
+  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q, A };
   wireUI();
   setupInput();
   renderer.snapCamera(43.5, 42, 'attract');

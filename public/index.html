@@ -101,7 +101,7 @@
         <section class="class-grid" id="class-grid" aria-label="Choose a class"></section>
       </main>
       <footer class="create-foot">
-        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact</span><span><b>J</b> journal</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
+        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact / fish</span><span><b>J</b> journal</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
       </footer>
     </div>
 
@@ -193,6 +193,7 @@
       </div>
 
       <div class="hud-bottom">
+        <div id="fishing-bar" class="fishing-bar hidden"></div>
         <div id="context-hint" class="context-hint hidden"></div>
         <div class="panel hotbar" id="hotbar">
           <button class="slot basic-slot" id="slot-basic" title="Basic attack (Space / Left click a foe)">
@@ -303,9 +304,21 @@
               <li><b>Umbral Chasm</b> (left/down-left road) — monsters Lv 21–30 and the world boss.</li>
               <li><b>Frostspire Reach</b> (north along the east road) — snow, ice and monsters Lv 26–33.</li>
               <li><b>Solstice Wastes</b> (west along the south road) — burning dunes and monsters Lv 34–40.</li>
+              <li><b>Gloamcap Hollow</b> (north along the west road) — glowing fungal groves and monsters Lv 8–15.</li>
+              <li><b>Tideglass Shore</b> (south along the east road) — pearl-sand lagoons and monsters Lv 16–24.</li>
               <li>Each wild zone has one <b>Alpha</b> elite monster: bigger, tougher, with a gold aura and 2.6× rewards. Look for the gold dot on the minimap.</li>
               <li><b>Aether Leviathan</b>, the world boss, rises in the Umbral Chasm. It stamps a wide shockwave — step out or ward yourself.</li>
               <li>Click the minimap to travel. <b>Enter</b> opens world chat. <b>M</b> mutes sound and music.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>Fishing &amp; gathering</h3>
+            <ul>
+              <li><b>Fishing:</b> shimmering ripples mark a fishing spot on the water. Stand on the bank, press <kbd>F</kbd> to cast, and press <kbd>F</kbd> or <kbd>Space</kbd> the moment you see <b>Bite!</b></li>
+              <li>Each zone has its own fish. Rarer fish pay more, and the first catch of a species pays a big bonus.</li>
+              <li><b>Gathering:</b> glowing patches give herbs. Press <kbd>F</kbd> next to one to pick it up. Patches regrow after a short time.</li>
+              <li><b>Tide Chests:</b> one golden chest hides in every wild zone. Open it for credits, XP and maybe a flask. It washes back in after a few minutes.</li>
+              <li><kbd>J</kbd> opens your journal: the <b>Field notes</b> section lists your catch log and satchel.</li>
             </ul>
           </div>
           <div class="help-block">

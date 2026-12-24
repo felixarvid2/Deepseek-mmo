@@ -55,6 +55,20 @@ export const THEMES = {
     arp: [0, 2, 4, 2, 5, 4, 2, 4, 7, 5, 4, 2, 4, 5, 6, null],
     kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
   },
+  gloam: {
+    name: 'Gloamcap Hollow', bpm: 80, root: 51, scale: 'dorian', arpKind: 'bell', drums: true,
+    chords: [[0, 2, 4, 6], [5, 7, 9, 11], [2, 4, 6, 8], [4, 6, 8, 10]],
+    bass: [0, null, null, null, null, null, 2, null, 0, null, null, null, 4, null, null, null],
+    arp: [4, null, 6, null, 7, 6, 4, null, 2, null, 4, null, 5, 4, 2, null],
+    kick: 'x.......x.......', snare: '....x.......x...', hat: '..x...x...x...x.',
+  },
+  shore: {
+    name: 'Tideglass Shore', bpm: 96, root: 53, scale: 'lydian', arpKind: 'pluck', drums: true,
+    chords: [[0, 2, 4, 6], [4, 6, 8, 10], [5, 7, 9, 11], [3, 5, 7, 9]],
+    bass: [0, null, null, 4, null, null, 2, null, 0, null, null, 4, null, null, 5, null],
+    arp: [4, 6, 7, 6, 9, 7, 6, 4, 2, 4, 6, 7, 6, 4, 2, null],
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+  },
 };
 
 // Scale table (semitones above the root).

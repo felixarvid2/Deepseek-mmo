@@ -1,6 +1,6 @@
 """Forge fifteen regular monsters and the Aether Leviathan world boss with pixelforge.sculpt.
 
-Output: public/assets/monsters.png (15 columns x 3 frames, 100 px cells)
+Output: public/assets/monsters.png (21 columns x 3 frames, 100 px cells)
         public/assets/boss.png     (3 frames, 176 px cells)
 """
 from __future__ import annotations
@@ -16,7 +16,8 @@ from art_common import (ASSETS, PREVIEW, V, cap, ell, frame_from, halo, nrm, ren
 
 ORDER = ["mossbot", "glitch_slime", "crystal_wisp", "thorn_drone", "rune_hound",
          "thicket_golem", "ember_mech", "void_sentinel", "aether_wyrm",
-         "frost_wolf", "aurora_wisp", "glacier_golem", "dune_stalker", "mirage_djinn", "obsidian_colossus"]
+         "frost_wolf", "aurora_wisp", "glacier_golem", "dune_stalker", "mirage_djinn", "obsidian_colossus",
+         "sporeling", "gloom_moth", "cap_brute", "tide_crab", "reef_serpent", "brine_wraith"]
 CAMS = {
     "mossbot": (0.72, 1.18),
     "glitch_slime": (0.68, 1.15),
@@ -33,6 +34,12 @@ CAMS = {
     "dune_stalker": (1.0, 1.62),
     "mirage_djinn": (1.28, 1.72),
     "obsidian_colossus": (1.4, 1.88),
+    "sporeling": (0.72, 1.28),
+    "gloom_moth": (1.16, 1.66),
+    "cap_brute": (1.3, 1.86),
+    "tide_crab": (0.82, 1.5),
+    "reef_serpent": (1.1, 1.62),
+    "brine_wraith": (1.28, 1.82),
 }
 SIZE = 100
 BOSS_SIZE = 176
@@ -505,12 +512,213 @@ def build_obsidian_colossus(fr):
     return m
 
 
+def build_sporeling(fr):
+    b = [0, 0.06, -0.04][fr]
+    step = [0, 0.08, -0.05][fr]
+    m = Model()
+    for s in (-1, 1):
+        cap(m, (0.0, 0.34 + b, 0.16 * s), (0.06 + step * s, 0.1, 0.2 * s), 0.09, 0.07, "leather", 0.02)
+        ell(m, (0.12 + step * s, 0.06, 0.2 * s), (0.15, 0.06, 0.11), "ink", 0.0)
+    ell(m, (0.0, 0.56 + b, 0), (0.26, 0.33, 0.25), "white", 0.04)
+    ell(m, (0.02, 0.5 + b, 0), (0.22, 0.22, 0.22), "leather", 0.03)
+    ell(m, (0.0, 0.94 + b, 0), (0.5, 0.26, 0.46), "magenta", 0.05)
+    ell(m, (-0.04, 1.0 + b, 0), (0.42, 0.2, 0.38), "violet", 0.04)
+    ell(m, (0.06, 1.14 + b, 0), (0.28, 0.12, 0.26), "magenta", 0.03)
+    for (x, y, z, r) in ((0.2, 1.04 + b, 0.2, 0.085), (-0.14, 1.12 + b, -0.12, 0.075), (0.04, 1.02 + b, -0.3, 0.06),
+                         (0.34, 0.94 + b, -0.1, 0.055)):
+        sph(m, (x, y, z), r, "cyan_g" if r > 0.07 else "white_g")
+    for z in (-0.1, 0.1):
+        sph(m, (0.22, 0.62 + b, z), 0.06, "ink")
+        sph(m, (0.27, 0.63 + b, z), 0.035, "white_g" if fr == 2 else "cyan_g")
+    cap(m, (0.24, 0.52 + b, 0), (0.3, 0.46 + b, 0), 0.03, 0.012, "magenta", 0.0)
+    for s in (-1, 1):
+        cap(m, (0.06, 0.62 + b, 0.26 * s), (0.2, 0.5 + b + step * 0.4, 0.42 * s), 0.055, 0.045, "white", 0.01)
+        sph(m, (0.22, 0.48 + b, 0.44 * s), 0.06, "magenta", 0.01)
+    for i, (x, y, z) in enumerate(((0.5, 1.28, 0.18), (-0.42, 1.18, -0.12), (0.18, 0.34, 0.38))):
+        sph(m, (x, y + b + [0, 0.06, -0.04][fr] * (1 if i % 2 else -1), z), 0.035, "white_g")
+    return m
+
+
+def build_gloom_moth(fr):
+    b = [0, 0.08, -0.05][fr]
+    flap = [0.0, 0.3, -0.24][fr]
+    m = Model()
+    ell(m, (-0.08, 1.0 + b, 0), (0.4, 0.2, 0.18), "steel_dark", 0.03)
+    ell(m, (-0.14, 1.04 + b, 0), (0.3, 0.1, 0.14), "void", 0.03)
+    for i, x in enumerate((-0.32, -0.16, 0.0)):
+        sph(m, (x, 1.12 + b, 0), 0.05, "cyan_g" if i % 2 else "magenta_g")
+    sph(m, (0.3, 1.02 + b, 0), 0.19, "void", 0.03)
+    for z in (-0.1, 0.1):
+        sph(m, (0.44, 1.06 + b, z), 0.06, "cyan_g" if fr != 2 else "white_g")
+    for s in (-1, 1):
+        cap(m, (0.34, 1.18 + b, 0.1 * s), (0.56, 1.44 + b, 0.26 * s), 0.03, 0.012, "violet", 0.0)
+        for k in range(3):
+            cap(m, (0.42 + k * 0.05, 1.28 + b + k * 0.05, (0.16 + k * 0.04) * s),
+                (0.36 + k * 0.06, 1.34 + b + k * 0.06, (0.24 + k * 0.05) * s), 0.018, 0.008, "cyan_g", 0.0)
+        up_d = nrm(V(0.2, 0.86 + flap, s * 0.9))
+        up_p = V(-0.16, 1.36 + b + flap * 0.3, 0.36 * s)
+        ell(m, tuple(up_p), (0.5, 0.05, 0.36), "violet", 0.03, R=frame_from(up_d))
+        ell(m, tuple(up_p + V(0.04, 0.0, 0.04 * s)), (0.34, 0.04, 0.24), "magenta", 0.02, R=frame_from(up_d))
+        for k, (dx, dz) in enumerate(((0.16, 0.12), (-0.12, 0.1), (0.02, 0.2))):
+            sph(m, tuple(up_p + V(0.02 + dx, 0.06, (dz + 0.06) * s)), 0.055, "cyan_g" if k == 1 else "gold_g")
+        lo_d = nrm(V(-0.25, 0.35 + flap, s * 0.9))
+        lo_p = V(-0.3, 0.92 + b + flap * 0.4, 0.3 * s)
+        ell(m, tuple(lo_p), (0.36, 0.045, 0.24), "teal", 0.03, R=frame_from(lo_d))
+        ell(m, tuple(lo_p + V(0.02, 0.0, 0.03 * s)), (0.22, 0.035, 0.15), "cyan", 0.02, R=frame_from(lo_d))
+        sph(m, tuple(lo_p + V(-0.1, 0.04, 0.1 * s)), 0.045, "white_g")
+    for s in (-1, 1):
+        cap(m, (0.12, 0.84 + b, 0.12 * s), (0.18, 0.56 + b + 0.04 * fr, 0.2 * s), 0.035, 0.018, "violet", 0.0)
+    cap(m, (-0.44, 0.96 + b, 0), (-0.62, 0.78 + b + 0.05 * fr, 0), 0.06, 0.02, "magenta", 0.0)
+    for (x, y, z) in ((0.4, 1.4, 0.3), (-0.36, 1.5, -0.36), (0.2, 0.5, -0.3)):
+        sph(m, (x, y + b, z), 0.04, "gold_g")
+    return m
+
+
+def build_cap_brute(fr):
+    b = [0, 0.06, -0.03][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    for s in (-1, 1):
+        cap(m, (0.0, 0.86 + b, 0.26 * s), (0.04, 0.44, 0.3 * s), 0.2, 0.17, "white", 0.03)
+        ell(m, (0.1, 0.09, 0.3 * s), (0.27, 0.1, 0.2), "leather", 0.02)
+        cap(m, (0.06, 0.6, 0.3 * s), (0.12, 0.3, 0.3 * s), 0.18, 0.16, "leather", 0.02)
+    ell(m, (0, b + 1.12, 0), (0.5, 0.46, 0.46), "white", 0.04)
+    ell(m, (0.04, b + 1.16, 0), (0.42, 0.36, 0.38), "leather", 0.04)
+    ell(m, (-0.06, b + 1.7, 0), (0.72, 0.34, 0.66), "violet", 0.05)
+    ell(m, (-0.04, b + 1.78, 0), (0.58, 0.26, 0.52), "magenta", 0.04)
+    ell(m, (0.1, b + 1.98, 0), (0.36, 0.16, 0.34), "violet", 0.03)
+    for (x, y, z, r, mat) in ((0.3, 1.72, 0.24, 0.11, "cyan_g"), (-0.2, 1.9, -0.16, 0.1, "white_g"),
+                              (0.06, 1.82, -0.4, 0.085, "cyan_g"), (0.42, 1.58, -0.14, 0.075, "white_g"),
+                              (-0.44, 1.64, 0.2, 0.085, "magenta_g")):
+        sph(m, (x, y + b, z), r, mat)
+    ell(m, (0.6, b + 1.16, 0), (0.12, 0.16, 0.2), "ink", 0.0)
+    for z in (-0.12, 0.12):
+        sph(m, (0.68, b + 1.2, z), 0.065, "cyan_g" if fr != 2 else "white_g")
+    for z in (-0.08, 0.08):
+        cap(m, (0.62, b + 0.94, z), (0.7, b + 0.78, z * 1.3), 0.04, 0.012, "white_g", 0.0)
+    for s in (-1, 1):
+        cap(m, (0.04, b + 1.36, 0.54 * s), (0.2 + sw * 0.5, b + 0.88, 0.66 * s), 0.19, 0.16, "white", 0.03)
+        ell(m, (0.28 + sw, b + 0.72, 0.68 * s), (0.24, 0.22, 0.22), "magenta", 0.03)
+        for k in (-1, 0, 1):
+            sph(m, (0.44 + sw, b + 0.64, 0.68 * s + 0.1 * k), 0.065, "white_g" if k == 0 else "cyan_g")
+        ell(m, (0.0, b + 1.66, 0.5 * s), (0.24, 0.12, 0.22), "magenta", 0.03)
+        sph(m, (0.06, b + 1.78, 0.52 * s), 0.06, "white_g")
+    for (x, y, z) in ((0.5, 2.12, 0.2), (-0.4, 2.0, -0.3), (0.2, 0.9, 0.44)):
+        sph(m, (x, y + b + 0.05 * fr * (1 if int(x * 10) % 2 else -1), z), 0.04, "cyan_g")
+    return m
+
+
+def build_tide_crab(fr):
+    b = [0, 0.05, -0.03][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    for s in (-1, 1):
+        for i, x in enumerate((-0.34, -0.04, 0.26)):
+            k = sw * (i - 1) * 0.5
+            cap(m, (x, 0.42 + b, 0.34 * s), (x + 0.06 + k, 0.36 + b, 0.62 * s), 0.075, 0.06, "orange", 0.02)
+            cap(m, (x + 0.06 + k, 0.36 + b, 0.62 * s), (x + 0.14 + k, 0.08, 0.78 * s), 0.06, 0.03, "red", 0.02)
+            sph(m, (x + 0.14 + k, 0.05, 0.8 * s), 0.035, "gold_g")
+    ell(m, (0, 0.66 + b, 0), (0.56, 0.34, 0.5), "red", 0.04)
+    ell(m, (0.02, 0.72 + b, 0), (0.5, 0.3, 0.44), "orange", 0.04)
+    ell(m, (-0.04, 0.86 + b, 0), (0.42, 0.16, 0.36), "brass", 0.03)
+    for z in (-0.24, -0.08, 0.08, 0.24):
+        cap(m, (-0.2, 0.94 + b, z * 0.8), (0.3, 0.9 + b, z * 1.15), 0.05, 0.035, "gold", 0.02)
+    for (x, y, z) in ((-0.24, 1.0, 0.14), (0.02, 1.04, -0.2), (0.2, 0.96, 0.3)):
+        sph(m, (x, y + b, z), 0.075, "cyan_g")
+    for z in (-0.14, 0.14):
+        cap(m, (0.36, 0.82 + b, z), (0.56, 1.06 + b, z * 1.5), 0.04, 0.035, "orange", 0.0)
+        sph(m, (0.6, 1.1 + b, z * 1.5), 0.075, "white_g" if fr == 2 else "ink", 0.0)
+        if fr != 2:
+            sph(m, (0.66, 1.11 + b, z * 1.5), 0.035, "cyan_g")
+    for s in (-1, 1):
+        cap(m, (0.34, 0.66 + b, 0.42 * s), (0.6, 0.6 + b, 0.58 * s), 0.12, 0.1, "orange", 0.02)
+        ell(m, (0.76 + sw * 0.4, 0.64 + b, 0.64 * s), (0.24, 0.16, 0.13), "red", 0.03, R=frame_from(V(0.6, 0.1, 0.5 * s)))
+        ell(m, (0.86 + sw * 0.4, 0.78 + b, 0.68 * s), (0.2, 0.075, 0.07), "orange", 0.02, R=frame_from(V(0.75, 0.35, 0.45 * s)))
+        sph(m, (0.94 + sw * 0.4, 0.72 + b, 0.7 * s), 0.05, "gold_g")
+    for (x, y, z) in ((0.6, 0.5, 0.1), (0.66, 0.58, -0.08), (0.52, 0.42, -0.14)):
+        sph(m, (x, y + b + 0.04 * fr, z), 0.035, "white_g")
+    return m
+
+
+def build_reef_serpent(fr):
+    b = [0, 0.07, -0.04][fr]
+    wig = [0, 0.16, -0.13][fr]
+    m = Model()
+    pts = [(-0.6, 0.3, 0.2), (-0.36, 0.32, -0.16), (-0.1, 0.46, 0.14), (0.06, 0.74, -0.08),
+           (0.02, 1.04, 0.08), (0.1, 1.32, -0.04), (0.3, 1.5, 0.04)]
+    for i in range(len(pts) - 1):
+        x0, y0, z0 = pts[i]
+        x1, y1, z1 = pts[i + 1]
+        wy = wig * (0.55 if i % 2 else -0.55)
+        rr = 0.19 - i * 0.017
+        cap(m, (x0 + b * 0.25, y0 + b + wy, z0), (x1 + b * 0.25, y1 + b - wy * 0.5, z1), rr, rr * 0.9,
+            "teal" if i % 2 == 0 else "cyan", 0.03)
+        if i in (1, 3, 5):
+            sph(m, ((x0 + x1) / 2 + b * 0.25, (y0 + y1) / 2 + b, z0), rr * 0.72, "ice", 0.01)
+            ell(m, ((x0 + x1) / 2, (y0 + y1) / 2 + rr + b, z0), (0.16, 0.06, 0.03), "magenta", 0.0,
+                R=frame_from(V(0.5, 0.85, 0.1)))
+    ell(m, (0.34, 1.62 + b, 0.04), (0.3, 0.24, 0.22), "cyan", 0.03)
+    ell(m, (0.6, 1.54 + b, 0.04), (0.2, 0.13, 0.17), "teal", 0.02)
+    ell(m, (0.56, 1.42 + b, 0.04), (0.17, 0.07, 0.13), "magenta", 0.02)
+    for k in range(4):
+        cap(m, (0.62 + k * 0.04, 1.46 + b, 0.04 + (k - 1.5) * 0.03), (0.68 + k * 0.04, 1.38 + b, 0.04 + (k - 1.5) * 0.04),
+            0.02, 0.006, "white_g", 0.0)
+    for z in (-0.12, 0.12):
+        sph(m, (0.5, 1.72 + b, z + 0.04), 0.055, "gold_g")
+    for s in (-1, 1):
+        ell(m, (0.12, 1.36 + b, 0.32 * s), (0.32, 0.05, 0.22), "magenta" if s > 0 else "violet", 0.02,
+            R=frame_from(V(-0.1, 0.6, s * 0.85)))
+        ell(m, (0.16, 1.32 + b, 0.36 * s), (0.2, 0.035, 0.13), "ice", 0.0, R=frame_from(V(-0.1, 0.55, s * 0.9)))
+    cap(m, (0.46, 1.84 + b, 0.04), (0.74, 2.04 + b, 0.08), 0.028, 0.012, "teal", 0.0)
+    sph(m, (0.76, 2.06 + b, 0.08), 0.075, "white_g" if fr == 1 else "gold_g", 0.0)
+    for (x, y, z) in ((0.9, 1.86, 0.1), (-0.5, 1.2, -0.3), (0.5, 0.9, 0.34)):
+        sph(m, (x, y + b + 0.05 * fr, z), 0.04, "white_g")
+    return m
+
+
+def build_brine_wraith(fr):
+    b = [0, 0.08, -0.05][fr]
+    sw = [0, 0.09, -0.07][fr]
+    m = Model()
+    for i, (x, y, r, mat) in enumerate(((-0.16, 0.24, 0.17, "teal"), (-0.1, 0.44, 0.23, "cyan"), (-0.04, 0.68, 0.28, "teal"),
+                                       (0.0, 0.92, 0.32, "steel_dark"))):
+        ell(m, (x - 0.06 * i + b * 0.2, y + b * 0.6, 0.03 * i), (r, r * 0.9, r * 0.86), mat, 0.03)
+    ell(m, (0.0, 1.2 + b, 0), (0.36, 0.4, 0.32), "steel_dark", 0.03)
+    ell(m, (0.08, 1.24 + b, 0), (0.26, 0.3, 0.24), "teal", 0.03)
+    ell(m, (0.0, 1.02 + b, 0), (0.38, 0.09, 0.31), "cyan_g", 0.0)
+    for s in (-1, 1):
+        ell(m, (0.0, 1.5 + b, 0.44 * s), (0.26, 0.2, 0.22), "steel", 0.03)
+        ell(m, (-0.03, 1.6 + b, 0.46 * s), (0.18, 0.08, 0.18), "teal", 0.02)
+        for k in range(3):
+            cap(m, (-0.08, 1.68 + b, 0.42 * s + 0.08 * k * s), (-0.16, 1.9 + b + 0.06 * (k % 2), 0.46 * s + 0.1 * k * s),
+                0.05, 0.014, "ice", 0.0)
+        cap(m, (0.04, 1.34 + b, 0.44 * s), (0.22 + sw * 0.4, 1.0 + b, 0.58 * s), 0.11, 0.09, "steel_dark", 0.02)
+        cap(m, (0.22 + sw * 0.4, 1.0 + b, 0.58 * s), (0.42 + sw, 0.92 + b, 0.46 * s), 0.09, 0.07, "teal", 0.02)
+        for k in (-1, 0, 1):
+            cap(m, (0.46 + sw, 0.92 + b, 0.46 * s + 0.05 * k), (0.58 + sw, 0.84 + b, 0.46 * s + 0.07 * k), 0.03, 0.012, "ice", 0.0)
+    ell(m, (0.06, 1.72 + b, 0), (0.25, 0.24, 0.22), "teal", 0.03)
+    ell(m, (0.16, 1.68 + b, 0), (0.2, 0.18, 0.17), "ink", 0.0)
+    for z in (-0.08, 0.08):
+        sph(m, (0.32, 1.72 + b, z), 0.05, "cyan_g" if fr != 2 else "white_g")
+    cap(m, (0.04, 1.92 + b, 0), (0.0, 2.12 + b, 0), 0.09, 0.03, "steel_dark", 0.02)
+    for (z, hgt) in ((-0.16, 0.26), (0.0, 0.36), (0.16, 0.26)):
+        cap(m, (0.02, 1.9 + b, z), (0.06, 1.9 + b + hgt, z * 1.7), 0.05, 0.014, "magenta", 0.0)
+        sph(m, (0.06, 1.9 + b + hgt, z * 1.7), 0.04, "white_g")
+    cap(m, (0.2, 0.8 + b, -0.34), (0.36, 1.12 + b, -0.4), 0.04, 0.03, "brass", 0.0)
+    sph(m, (0.38, 1.18 + b, -0.4), 0.09, "cyan_g")
+    for (x, y, z) in ((0.3, 2.2, 0.3), (-0.4, 1.6, -0.36), (0.2, 0.5, 0.32)):
+        sph(m, (x, y + b + 0.06 * fr * (1 if int(x * 10) % 2 else -1), z), 0.04, "cyan_g")
+    return m
+
+
 BUILDERS = {
     "mossbot": build_mossbot, "glitch_slime": build_glitch_slime, "crystal_wisp": build_crystal_wisp,
     "thorn_drone": build_thorn_drone, "rune_hound": build_rune_hound, "thicket_golem": build_thicket_golem,
     "ember_mech": build_ember_mech, "void_sentinel": build_void_sentinel, "aether_wyrm": build_aether_wyrm,
     "frost_wolf": build_frost_wolf, "aurora_wisp": build_aurora_wisp, "glacier_golem": build_glacier_golem,
     "dune_stalker": build_dune_stalker, "mirage_djinn": build_mirage_djinn, "obsidian_colossus": build_obsidian_colossus,
+    "sporeling": build_sporeling, "gloom_moth": build_gloom_moth, "cap_brute": build_cap_brute,
+    "tide_crab": build_tide_crab, "reef_serpent": build_reef_serpent, "brine_wraith": build_brine_wraith,
 }
 
 
