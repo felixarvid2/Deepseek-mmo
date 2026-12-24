@@ -3,6 +3,7 @@ import * as G from '/shared/game-data.js';
 import * as Q from '/shared/quests.js';
 import * as A from '/shared/activities.js';
 import { Renderer } from './render.js';
+import { EffectsLayer } from './effects.js';
 import { UI } from './ui.js';
 import { AudioFx } from './audio.js';
 import { Soundtrack } from './music.js';
@@ -11,7 +12,9 @@ const canvas = document.getElementById('game-canvas');
 const audio = new AudioFx();
 const soundtrack = new Soundtrack();
 const renderer = new Renderer(canvas, audio);
+const fxLayer = new EffectsLayer(renderer);
 let ui = null;
+function playFx(name, x, y, opts) { try { fxLayer.play(name, x, y, opts); } catch (err) {} }
 
 const state = {
   ws: null, phase: 'loading', joined: false,
@@ -203,16 +206,46 @@ function onSnap(m) {
   }
 }
 
+// Effekseer effects that match each cast style (projectile, slash, nova, ward, heal).
+function castParticles(e) {
+  const tx = e.tx !== undefined ? e.tx : e.x, ty = e.ty !== undefined ? e.ty : e.y;
+  const st = e.style;
+  if (st === 'heal' || st === 'ward' || st === 'protocol' || st === 'flask') {
+    playFx('ward', tx, ty, { scale: st === 'protocol' ? 1.45 : st === 'heal' ? 1.15 : 0.95, ttl: 950 });
+    if (st === 'protocol') playFx('ring', tx, ty, { scale: 0.8, ttl: 1400 });
+  } else if (st === 'nova' || st === 'rain' || st === 'supernova' || st === 'singularity' || st === 'judgement' || st === 'bossSlam') {
+    const fxX = st === 'bossSlam' ? e.x : tx, fxY = st === 'bossSlam' ? e.y : ty;
+    const big = st === 'supernova' || st === 'judgement' || st === 'singularity';
+    playFx('tornado', fxX, fxY, { scale: big ? 1.25 : 0.95, ttl: 1700 });
+    if (big) playFx('fireworks', fxX, fxY, { scale: 1.2, ttl: 1300 });
+    if (st === 'rain' || big || st === 'bossSlam') playFx('ring', fxX, fxY, { scale: big ? 1.2 : st === 'bossSlam' ? 1.5 : 0.95, ttl: 1500 });
+  } else if (st === 'dash') {
+    playFx('ring', e.x, e.y, { scale: 0.55, ttl: 1000 });
+  } else if (st === 'slash' || st === 'twin' || st === 'cuts' || st === 'cleave' || st === 'bolt' || st === 'barrage' || st === 'arrow' || st === 'volley' || st === 'mark') {
+    playFx('burst', tx, ty, { scale: st === 'cleave' || st === 'barrage' ? 1.0 : 0.8, ttl: 850 });
+  } else if (st === 'mhit' || st === 'bossBite') {
+    playFx('ring', e.x, e.y, { scale: 0.42, ttl: 900 });
+  }
+}
+
 function onFx(e) {
   if (!e || !ui) return;
   switch (e.type) {
+    case 'ping': {
+      renderer.addPing(e.x, e.y, e.color || '#8fe6ff');
+      playFx('ring', e.x, e.y, { scale: 0.42, ttl: 1100, fade: 450 });
+      break;
+    }
     case 'cast': {
       renderer.addCastFx(e, state);
+      castParticles(e);
       audio.cast(e.style);
       break;
     }
     case 'hit': {
       renderer.addHit(e, state);
+      playFx('burst', e.x, e.y, { scale: e.crit ? 1.3 : 0.8, ttl: e.crit ? 950 : 750 });
+      if (e.crit) playFx('fireworks', e.x, e.y, { scale: 0.75, ttl: 950 });
       if (e.kind === 'player') audio.hit(!!e.crit);
       else if (state.me && e.pid === state.me.id) {
         const total = (e.amt || 0) + (e.absorbed || 0);
@@ -222,6 +255,12 @@ function onFx(e) {
     }
     case 'mdeath': {
       renderer.addDeathFx(e); audio.death(!!e.boss);
+      playFx('burst', e.x, e.y, { scale: e.boss ? 2.4 : e.elite ? 1.6 : 1.0, ttl: e.boss ? 1500 : 1000 });
+      if (e.boss || e.elite) {
+        playFx('ring', e.x, e.y, { scale: e.boss ? 1.8 : 1.1, ttl: 1700 });
+        playFx('fireworks', e.x, e.y, { scale: e.boss ? 2.0 : 1.2 });
+      }
+      if (e.boss) playFx('tornado', e.x, e.y, { scale: 1.8, ttl: 1800 });
       if (e.boss && !e.quest) setTimeout(() => { if (state.joined) ui.toast('The Aether Leviathan falls! The rifts calm for a while.', 'levelup', 5200); }, 350);
       break;
     }
@@ -229,11 +268,15 @@ function onFx(e) {
     case 'whiteout': renderer.addWhiteoutFx(e); break;
     case 'questdone': {
       renderer.addQuestDoneFx(e); audio.quest();
+      playFx('ring', e.x, e.y, { scale: 1.25, ttl: 1700 });
+      playFx('fireworks', e.x, e.y, { scale: 1.5 });
       if (state.me && e.pid === state.me.id) ui.flash('rgba(255,236,170,0.5)');
       break;
     }
     case 'death': {
       renderer.addPlayerDeathFx(e);
+      playFx('burst', e.x, e.y, { scale: 1.5, ttl: 1200 });
+      playFx('ring', e.x, e.y, { scale: 0.9, ttl: 1400 });
       if (state.me && e.pid === state.me.id) {
         audio.playerFall(); if (state.modal) ui.closeModals();
         state.keys.clear(); state.pendingSkill = null; state.autoAttack = false;
@@ -241,14 +284,23 @@ function onFx(e) {
       }
       break;
     }
-    case 'respawn': renderer.addRespawn(e); break;
+    case 'respawn':
+      renderer.addRespawn(e);
+      playFx('ring', e.x, e.y, { scale: 0.9, ttl: 1500 });
+      playFx('ward', e.x, e.y, { scale: 1.0 });
+      break;
     case 'levelup': {
       renderer.addLevelUp(e);
+      playFx('ring', e.x, e.y, { scale: 0.95, ttl: 1600 });
+      playFx('fireworks', e.x, e.y, { scale: 1.15 });
       if (state.me && e.pid === state.me.id) { audio.levelUp(); ui.flash('rgba(255,236,170,0.5)'); }
       break;
     }
     case 'evolve': {
       renderer.addEvolve(e); audio.evolve();
+      playFx('ring', e.x, e.y, { scale: 1.5, ttl: 1800 });
+      playFx('tornado', e.x, e.y, { scale: 1.35, ttl: 1900 });
+      playFx('fireworks', e.x, e.y, { scale: 1.65, ttl: 1500 });
       if (state.me && e.pid === state.me.id) {
         ui.flash('rgba(255,240,200,0.6)'); ui.closeModals(); state.pendingSkill = null;
         const cls = G.CLASS_BY_ID[e.cls] || clsOfMe();
@@ -260,6 +312,9 @@ function onFx(e) {
     }
     case 'splash': {
       renderer.addPing(e.x, e.y, e.color || '#8fe6ff');
+      if (e.phase === 'cast') playFx('ring', e.x, e.y, { scale: 0.36, ttl: 1000 });
+      else if (e.phase === 'bite') { playFx('ring', e.x, e.y, { scale: 0.55, ttl: 1300 }); playFx('fireworks', e.x, e.y, { scale: 0.7, ttl: 1100 }); }
+      else if (e.phase === 'catch') { playFx('fireworks', e.x, e.y, { scale: 0.95, ttl: 1300 }); playFx('ring', e.x, e.y, { scale: 0.6, ttl: 1400 }); }
       if (e.phase === 'bite') {
         renderer.addFloater(e.x, e.y, 'Bite!', '#ffe08a', 18, 1200, 0.4);
         audio.tone(980, 0.12, 'triangle', 0.16, 1320); audio.tone(1320, 0.14, 'triangle', 0.12, 1560, 0.09);
@@ -275,6 +330,9 @@ function onFx(e) {
     }
     case 'bossSpawn': {
       renderer.addBossSpawn(e);
+      playFx('tornado', e.x, e.y, { scale: 2.0, ttl: 1900 });
+      playFx('ring', e.x, e.y, { scale: 1.7, ttl: 1800 });
+      playFx('fireworks', e.x, e.y, { scale: 1.6, ttl: 1400 });
       audio.tone(82, 0.9, 'sawtooth', 0.2, 140); audio.noise(0.8, 0.16, 360, 0, 0.5);
       ui.toast('The Aether Leviathan rises again in the Umbral Chasm!', 'danger', 5600);
       break;
@@ -701,6 +759,7 @@ function frame(nowMs) {
   try {
     processPending();
     renderer.render(dt, state);
+    fxLayer.update(dt);
     if (ui) ui.tick(nowMs, renderer);
   } catch (err) {
     if (!frame._warned) { frame._warned = true; console.error('[frame]', err); }
@@ -727,7 +786,7 @@ async function boot() {
   }
   setBootProgress(0.97, 'Painting the map of Aetheria…');
   ui = new UI(state, audio, renderer);
-  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q, A };
+  window.__aether = { state, renderer, ui, audio, soundtrack, G, Q, A, fx: fxLayer };
   wireUI();
   setupInput();
   renderer.snapCamera(43.5, 42, 'attract');

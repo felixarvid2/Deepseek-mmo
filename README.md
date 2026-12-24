@@ -31,6 +31,7 @@ All pixel art is generated with [Pixelforge](https://github.com/saldestechnology
 - **Nine scripted event quests.** Not kill-count tasks: wake singing stones in the right order, hold a ring against waves, break boss wards, chase a Rift Echo, escort a sprite through a whiteout, and decide each story's ending. See [Event quests](#event-quests).
 - **Fishing, gathering and Tide Chests.** Cast a line at shimmering pools in four zones, pick glowing herb patches, and open one hidden Tide Chest in every wild zone. New fish species pay a big first-catch bonus. Your journal keeps a catch log and satchel. See [Field activities](#field-activities).
 - **Richer world graphics.** Pre-painted ground detail, soft prop light pools, layered shadows, bobbing characters, zone weather in every wild zone (fireflies and pollen, marsh mist and spores, foundry embers, void dust, snow and whiteouts, heat haze, violet spore motes and sea spray), animated event props, rings and activity spots, and quest markers on NPCs and the minimap.
+- **Effekseer particle effects.** A transparent WebGL layer draws Effekseer effects over the world: golden ground rings for pings, quest completions, level-ups, respawns and elite kills; a dome ward for heals, wards, flasks and shields; rising firework sparks for level-ups, evolutions, quest completions, big skills and boss spawns; spark trails for hits and deaths; and a rising vortex for novas, boss slams, evolutions and boss spawns.
 - **Living weather.** Snow falls in Frostspire Reach; warm sun dust drifts through Solstice Wastes.
 - **Adaptive soundtrack (Tone.js).** Every zone has its own theme with its own tempo, key, chords, melody and instruments: a calm hub chime, a plucked forest tune, a bell-led marsh, a driving foundry, a deep chasm drone, icy Frostspire bells, warm Solstice strings, a dark Gloamcap bell tune and a bright Tideglass pluck. The music reacts to play: exploring is pad, bass and melody; a fight adds drums; a scripted event or the world boss adds a snare and a saw lead. Zone changes wait for the next bar line, so they never click.
 - **Smarter wild monsters (Yuka).** Wild monsters steer with a seek force toward their target and a separation force from close neighbours. Packs curve toward you and spread around you instead of stacking on one line. Quest monsters and the boss keep their scripted movement.
@@ -185,7 +186,10 @@ public/
   js/audio.js         Web Audio sound effects and ambient loop
   js/music.js         Tone.js adaptive soundtrack: zone themes and combat layers
   js/themes.js        Music theme data: tempo, scales, chords, melodies, drums
+  js/effects.js       Effekseer particle layer on an overlay WebGL canvas
+  fx/                 Effekseer effect files and textures (samples from effekseer/ResourceData)
   vendor/Tone.js      Tone.js 15.1.22 (vendored, MIT) for the soundtrack
+  vendor/effekseer/   EffekseerForWebGL 1.70e runtime (vendored, MIT) for the particle layer
   assets/             Pixelforge-generated sprites and tiles
   fonts/              Cinzel, Chakra Petch and Outfit web fonts
 shared/vendor/yuka.module.js  Yuka 0.7.8 (vendored, MIT) for monster steering
@@ -200,6 +204,7 @@ data/                 Runtime save file (git-ignored)
 - The server owns all game state: movement and pathfinding, cooldowns, damage, monster AI, respawns, XP and saves, so a modified client cannot cheat the rules.
 - Both libraries are vendored in the repository and run offline: the server imports Yuka (`shared/vendor/yuka.module.js`), and the browser loads Tone.js (`public/vendor/Tone.js`) before the game module. If Tone.js does not start, the old synth drone plays instead.
 - Snapshots go out every 150 ms. Inputs from the client are movement keys, move-to points, target commands and skill requests.
+- Effect layers: the Effekseer web runtime (`public/vendor/effekseer/effekseer.min.js` and `effekseer.wasm`) loads five sample effects from `/fx/*.efkefc` and draws them on `#fx-canvas` (above the 2D world canvas, below the HUD). Effect positions come from `renderer.worldToScreen`, so they follow the camera and zoom. Each effect has a time limit and fades out. If WebGL or the runtime is not available, the layer stays off and the game plays as before.
 - Party XP: players who damaged the same monster within the last 25 seconds share its XP, job XP and credits, with a 20% bonus when more than one player helped.
 - Chat is rate-limited, cut to 160 characters and cleaned of control characters before broadcast. Names must be 2–14 letters, numbers or underscores, and hero names are unique.
 
@@ -222,10 +227,12 @@ The game was developed and checked in Chromium at 1024 × 693, plus one layout c
 - Tone.js soundtrack (after the change): Tone.js 15.1.22 loaded from `/vendor/Tone.js`; a real click started the audio context and the transport; the hub theme played on the title screen and after joining. Minimap travel into Verdant Circuit switched the theme to Verdant Circuit at 92 BPM on the next bar line, and combat raised the music layer to 1. Layer 2 ran without errors. `M` set the music gain to 0 and back to 0.9, and the old drone did not start. The console showed no errors.
 - Yuka steering (after the change): a scripted WebSocket hero walked into Verdant Circuit, a Mossbot chased and hit the hero 3 times, and the hero killed it in 4.3 s. Quest 1 (The Singing Stones) passed its full WebSocket test again after the change; quests 2–6 were not rerun.
 - Sound was not auditioned by ear; audio state, note scheduling and mute values were checked through the browser, not listening. The mobile layout fits, but the game has no touch controls.
+- Effekseer layer (after the change): all five effects (`ring`, `burst`, `fireworks`, `tornado`, `ward`) loaded in the browser with the 1.70e runtime and the console showed no errors. A real `cast:nova` event from the server produced the tornado effect and a real `cast:flask` event produced the ward dome; the effects drew over the world and under the HUD. Effect sizes and fade times were measured from canvas pixels at 1024 × 693. Hit, death, level-up, quest-done, evolve, boss-spawn, respawn, splash and ping effects were wired to their events but were not all seen in live play; the larger quest scenes and boss fight were not replayed.
 
 ## Credits
 
 - [Pixelforge](https://github.com/saldestechnology/pixelforge) by saldestechnology — sprite, tile and prop generation.
 - [Tone.js](https://tonejs.github.io/) 15.1.22 (MIT License) — adaptive soundtrack, vendored at `public/vendor/Tone.js`.
 - [Yuka](https://github.com/Mugen87/yuka) 0.7.8 (MIT License) — monster steering on the server, vendored at `shared/vendor/yuka.module.js`.
+- [Effekseer](https://github.com/effekseer/Effekseer) — particle effects. The browser runtime is EffekseerForWebGL 1.70e (MIT License), vendored at `public/vendor/effekseer/`. The effect files in `public/fx/` are samples from [effekseer/ResourceData](https://github.com/effekseer/ResourceData) (MIT License): `ring` is Simple_Ring_Shape1, `burst` is Simple_Turbulence_Particles, `fireworks` is Simple_Turbulence_Fireworks, `tornado` is ForceFieldTornado and `ward` is Barrior03.
 - Fonts: Cinzel, Chakra Petch and Outfit (SIL Open Font License).
