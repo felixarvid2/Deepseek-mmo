@@ -676,12 +676,196 @@ export const QUESTS = [
       { type: 'talk', npc: 'gate', text: 'Tell Gatekeeper Orin about the Reed Nest.' },
     ],
   },
+
+  // ------------------------------------------------------------------ Q16: Prism Basin
+  {
+    id: 'crystal_lullaby', name: 'The Crystal Lullaby', chapter: 'Prism Basin',
+    giver: 'prismwarden', minLevel: 10, requires: [], zone: 'prism', icon: '💎',
+    summary: 'Gather three tuning shards in Prism Basin, catch the Shard Thief, then decide what to do with the Heart Shard.',
+    intro: 'The quartz of Prism Basin rings like glass when the wind crosses it, but today the whole basin is quiet. A shardling thief has stolen our Heart Shard. Gather the three tuning shards from the flats so they ring again, catch the thief, and decide what to do with what it dropped.',
+    progressLine: 'The tuning shards lie scattered across the Prism Basin, east of Nexus Haven. I will wait for you here by the east road.',
+    turnInLine: 'Listen! The flats are singing again. That is a sweet sound to end the day on. Thank you, wayfarer.',
+    rewards: { xp: 440, jobXp: 210, credits: 150 },
+    steps: [
+      {
+        type: 'gather', doneWord: 'gathered', floatText: 'Gathered!',
+        text: 'Gather the three tuning shards in Prism Basin.',
+        objects: [
+          { role: 'shard1', short: 'North Shard', label: 'Tuning Shard', x: 63.5, y: 41.5, prop: 'prism', color: '#ff9be6', scale: 0.85 },
+          { role: 'shard2', short: 'West Shard', label: 'Tuning Shard', x: 60.5, y: 53.5, prop: 'prism', color: '#8fe6ff', scale: 0.85 },
+          { role: 'shard3', short: 'East Shard', label: 'Tuning Shard', x: 75.0, y: 52.0, prop: 'prism', color: '#c49bff', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'shardling', n: 2, hpMult: 0.4, atkMult: 0.65 }], msg: 'Shardlings burst out of the quartz at the ringing note!' },
+        msg: 'The tuning shard rings once, sweet and clear. One more note joins the lullaby.',
+      },
+      {
+        type: 'chase',
+        text: 'Chase the Shard Thief and catch it!',
+        anchor: { x: 64.5, y: 53.0 },
+        arena: 6.5,
+        mon: 'shardling', name: 'Shard Thief', scale: 1.05, color: '#ff9be6',
+        startMsg: 'A glittering shardling darts out of the geode with the Heart Shard in its jaws! Run it down!',
+        caughtMsg: 'The Shard Thief drops the Heart Shard and scuttles away, chattering.',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the Heart Shard.',
+        prompt: 'The Heart Shard hums in your hands, bright as a struck bell. The whole basin seems to hold its breath.',
+        choices: [
+          { id: 'return', label: 'Set the Heart Shard back in the Prism Heart', result: 'You press the shard into the geode. Light runs across the flats, and the quartz sings again.', bonus: { jobXp: 70 } },
+          { id: 'keep', label: 'Keep the Heart Shard for yourself', result: 'You wrap the shard in cloth. It still hums against your pack, a note only you can hear.', bonus: { credits: 95 } },
+        ],
+      },
+      { type: 'talk', npc: 'prismwarden', text: 'Return to Prismkeeper Vela at the edge of the Prism Basin.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q17: Thornmoor
+  {
+    id: 'heather_crown', name: 'The Heather Crown', chapter: 'Thornmoor',
+    giver: 'thornwarden', minLevel: 17, requires: [], zone: 'thornmoor', icon: '🌿',
+    summary: 'Cut the three briar knots, hold the heath shrine against the swarm, then decide what to do with the heather crown.',
+    intro: 'Briars have choked the old heath shrine in Thornmoor, and the heather bells have gone quiet. Cut the three briar knots that bind the shrine, then hold the shrine while the moor creatures answer. When it is done, decide what to do with the heather crown.',
+    progressLine: 'The briar knots lie across the heather of Thornmoor, west of Nexus Haven. I will wait for you here by the west road.',
+    turnInLine: 'The heather bells are ringing over Thornmoor again. You have the thanks of the moor, wayfarer.',
+    rewards: { xp: 800, jobXp: 380, credits: 250 },
+    steps: [
+      {
+        type: 'gather', doneWord: 'cut', floatText: 'Cut!',
+        text: 'Cut the three briar knots around the heath shrine.',
+        objects: [
+          { role: 'knot1', short: 'West Knot', label: 'Briar Knot', x: 4.5, y: 51.0, prop: 'briar', color: '#ff8ad8', scale: 0.85 },
+          { role: 'knot2', short: 'Mid Knot', label: 'Briar Knot', x: 12.5, y: 56.0, prop: 'briar', color: '#ff8ad8', scale: 0.85 },
+          { role: 'knot3', short: 'South Knot', label: 'Briar Knot', x: 13.5, y: 64.0, prop: 'briar', color: '#ff8ad8', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'briarling', n: 2, hpMult: 0.45, atkMult: 0.65 }], msg: 'Briarlings burst out of the thorns to guard their knot!' },
+        msg: 'You cut the knot. The heather bells shiver and ring.',
+      },
+      {
+        type: 'defend', autoStart: true,
+        text: 'Hold the Heath Shrine while the heather bells ring.',
+        anchor: { x: 11.5, y: 62.5, r: 9.5, label: 'Heath Shrine', prop: 'runestone', color: '#ff8ad8', scale: 1.05 },
+        duration: 24,
+        startMsg: 'The heather bells ring across the moor! The briar swarm is coming — hold the shrine!',
+        doneMsg: 'The briars fall back into the heather. The shrine stands quiet and whole.',
+        leaveMsg: 'You strayed too far from the shrine. The heather bells fade.',
+        waves: [
+          { at: 0, monsters: [{ type: 'briarling', n: 2, hpMult: 0.45, atkMult: 0.65 }] },
+          { at: 7, monsters: [{ type: 'thorn_drone', n: 2, hpMult: 0.6, atkMult: 0.8 }, { type: 'gloom_moth', n: 1, hpMult: 0.5, atkMult: 0.75 }] },
+          { at: 14, monsters: [{ type: 'briarling', n: 2, hpMult: 0.5, atkMult: 0.7 }, { type: 'bog_lurker', n: 1, hpMult: 0.5, atkMult: 0.7 }] },
+          { at: 19, monsters: [{ type: 'briarling', n: 1, hpMult: 0.35, atkMult: 0.55 }, { type: 'bog_lurker', n: 1, hpMult: 0.4, atkMult: 0.6 }] },
+        ],
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the heather crown.',
+        prompt: 'A crown of heather bells hangs in the doorway of the shrine, still ringing softly in the wind.',
+        choices: [
+          { id: 'hang', label: 'Hang the heather crown on the shrine for every traveller', result: 'You hang the crown above the shrine door. Its bells ring once, clear and bright, and the heather glows.', bonus: { jobXp: 100 } },
+          { id: 'keep', label: 'Take the heather crown with you', result: 'You tuck the crown into your pack. Its bells chime softly with every step you take.', bonus: { credits: 150 } },
+        ],
+      },
+      { type: 'talk', npc: 'thornwarden', text: 'Return to Heathkeeper Brann at the edge of Thornmoor.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q18: The Bonereach
+  {
+    id: 'bone_regent', name: 'The Bone Regent', chapter: 'The Bonereach',
+    giver: 'bonereach', minLevel: 25, requires: [], zone: 'bonereach', icon: '💀',
+    summary: 'Wake the ossuary tablet, break the Rib Wardens to expose the Bone Regent, then decide what to do with the bone crown.',
+    intro: 'One of the old kings has woken restless in the Bonereach. His ossuary tablet lies under the ribs, and his hound pack guards it. Wake the tablet, break the Rib Wardens that shield the Bone Regent and put him to rest. Then decide what to do with his bone crown.',
+    progressLine: 'The ossuary tablet lies under the ribs in the middle of the Bonereach, south of Nexus Haven. I will wait for you here by the south road.',
+    turnInLine: 'The old king rests quiet now. That is all any of them want, in the end. Thank you, wayfarer.',
+    rewards: { xp: 1150, jobXp: 520, credits: 350 },
+    steps: [
+      {
+        type: 'interact',
+        text: 'Wake the Ossuary Tablet in The Bonereach.',
+        object: { role: 'tablet', label: 'Ossuary Tablet', x: 38.5, y: 66.5, prop: 'ribcage', color: '#e6dcb8', scale: 0.95 },
+        msg: 'You brush the bone dust from the tablet. Somewhere below, a heavy collar of bone rattles…',
+      },
+      {
+        type: 'boss',
+        text: 'Break the Rib Wardens, then defeat the Bone Regent.',
+        anchor: { x: 38.5, y: 66.5, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'bone_hound', name: 'The Bone Regent', x: 37.4, y: 65.2, hpMult: 1.1, atkMult: 0.85, scaleMult: 1.5, speedMult: 0.9, elite: true, warded: true, color: '#e6dcb8', aggro: 11 },
+          { role: 'ward', type: 'ash_revenant', name: 'Rib Warden', x: 41.5, y: 68.3, hpMult: 0.6, atkMult: 0.5, scaleMult: 0.85, speedMult: 0.8, color: '#cdb8ff', aggro: 6 },
+          { role: 'ward', type: 'ash_revenant', name: 'Rib Warden', x: 35.5, y: 68.5, hpMult: 0.6, atkMult: 0.5, scaleMult: 0.85, speedMult: 0.8, color: '#cdb8ff', aggro: 6 },
+        ],
+        startMsg: 'The ossuary floor splits! The Bone Regent rises behind its Rib Wardens — break the wardens first!',
+        wardsBrokenMsg: 'The Rib Wardens crumble — the Bone Regent is exposed!',
+        textWarded: 'Rib Wardens left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the bone crown.',
+        prompt: 'The Bone Regent sinks into the dust. A small crown of bone rolls free from its collar and waits at your feet.',
+        choices: [
+          { id: 'bury', label: 'Lay the bone crown in the ossuary dust', result: 'You dig a shallow hollow in the bone dust and lay the crown inside. The wind covers it without a sound.', bonus: { jobXp: 130 } },
+          { id: 'take', label: 'Take the bone crown with you', result: 'You tie the crown to your belt. It knocks against your flask with every step, like a soft reminder.', bonus: { credits: 190 } },
+        ],
+      },
+      { type: 'talk', npc: 'bonereach', text: 'Return to Ossuary Warden Morn at the edge of the Bonereach.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q19: Emberleaf Wilds
+  {
+    id: 'ember_monarch', name: 'The Ember Monarch', chapter: 'Emberleaf Wilds',
+    giver: 'emberwarden', minLevel: 32, requires: [], zone: 'emberleaf', icon: '🍁',
+    summary: 'Light the three autumn pyres in order, break the Cinder Wisps to expose the Ember Monarch, then decide what to do with the ember fire.',
+    intro: 'Every autumn the Emberleaf trees burn without turning to ash, and every autumn the three pyres must be lit again. Light them in the order of the falling leaves: Gold, then Red, then Ash. The Ember Monarch will wake to test you. Break its Cinder Wisps and bring it down, then decide what to do with the ember fire.',
+    progressLine: 'The three autumn pyres stand in the Emberleaf Wilds, far up the north road. The old rhyme reads: Gold, then Red, then Ash.',
+    turnInLine: 'The leaves are falling bright again. The wilds will sleep warm this winter. Thank you, wayfarer.',
+    rewards: { xp: 1750, jobXp: 760, credits: 540 },
+    steps: [
+      {
+        type: 'sequence',
+        text: 'Light the three autumn pyres in the order of the falling leaves.',
+        clue: 'Gold → Red → Ash',
+        order: ['gold', 'red', 'ash'],
+        objects: [
+          { role: 'gold', short: 'Gold', label: 'Pyre of Gold', x: 41.5, y: 7.5, prop: 'vent', color: '#ffcf6a' },
+          { role: 'red', short: 'Red', label: 'Pyre of Red', x: 36.5, y: 9.5, prop: 'vent', color: '#ff6b5c' },
+          { role: 'ash', short: 'Ash', label: 'Pyre of Ash', x: 27.0, y: 3.5, prop: 'vent', color: '#cdb8ff' },
+        ],
+        wrongMsg: 'The flames gutter and die. Light them in the order of the falling leaves: Gold, Red, Ash.',
+        ambushAfter: { when: 2, monsters: [{ type: 'emberfox', n: 2, hpMult: 0.5, atkMult: 0.75 }], msg: 'The sparks call Emberfoxes out of the undergrowth!' },
+      },
+      {
+        type: 'boss',
+        text: 'Break the Cinder Wisps, then defeat the Ember Monarch.',
+        anchor: { x: 32.5, y: 6.5, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'emberfox', name: 'Ember Monarch', x: 33.3, y: 5.5, hpMult: 1.15, atkMult: 0.85, scaleMult: 1.55, speedMult: 0.9, elite: true, warded: true, color: '#ffa25c', aggro: 11 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Cinder Wisp', x: 29.5, y: 8.5, hpMult: 5.5, atkMult: 0.7, scaleMult: 1.15, speedMult: 0.25, color: '#ffa25c', aggro: 6 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Cinder Wisp', x: 36.0, y: 5.8, hpMult: 5.5, atkMult: 0.7, scaleMult: 1.15, speedMult: 0.25, color: '#ffa25c', aggro: 6 },
+        ],
+        startMsg: 'The pyres flare! The Ember Monarch rises behind its Cinder Wisps — break the wisps first!',
+        wardsBrokenMsg: 'The Cinder Wisps go dark — the Ember Monarch is exposed!',
+        textWarded: 'Cinder Wisps left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the ember fire.',
+        prompt: 'The Ember Monarch settles into the leaves, burning low. A single ember seed glows in the ash where it lay.',
+        choices: [
+          { id: 'release', label: 'Let the ember fire fall as new leaves', result: 'You lift the ember seed and let it break apart. Sparks drift down over the wilds like new leaves, and the trees glow warm.', bonus: { jobXp: 180 } },
+          { id: 'keep', label: 'Keep the ember seed for your lantern', result: 'You tuck the ember seed into a brass cage. It stays warm and ticks softly, like a tiny heartbeat of fire.', bonus: { credits: 250 } },
+        ],
+      },
+      { type: 'talk', npc: 'emberwarden', text: 'Return to Emberkeeper Rhys at the edge of the Emberleaf Wilds.' },
+    ],
+  },
 ];
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 export const NPC_BY_ID = {
   gate: 'Gatekeeper Orin', fate: 'Fate Weaver Lyra', frostwarden: 'Frostwarden Sela', sunwarden: 'Sunwarden Kael',
   sporewarden: 'Sporekeeper Mael', tidewarden: 'Tidekeeper Neris',
+  prismwarden: 'Prismkeeper Vela', thornwarden: 'Heathkeeper Brann', bonereach: 'Ossuary Warden Morn', emberwarden: 'Emberkeeper Rhys',
 };
 
 export function emptyQuestLog() { return { active: {}, done: [] }; }
@@ -733,7 +917,7 @@ export function npcQuestState(npcId, me) {
 export function npcNearestQuestGiver(me) {
   // used by markers: returns npcId -> 'turnin' | 'available' | 'active'
   const out = {};
-  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden', 'sporewarden', 'tidewarden']) {
+  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden', 'sporewarden', 'tidewarden', 'prismwarden', 'thornwarden', 'bonereach', 'emberwarden']) {
     const st = npcQuestState(n, me);
     if (st) out[n] = st.kind;
   }
@@ -762,7 +946,7 @@ export function stepStatus(step, run) {
     case 'gather':
       return {
         text: step.text,
-        sub: `${lit.length} / ${step.objects.length} thawed · ${step.objects.filter((o) => !lit.includes(o.role)).map((o) => o.short).join(', ')}`,
+        sub: `${lit.length} / ${step.objects.length} ${step.doneWord || 'thawed'} · ${step.objects.filter((o) => !lit.includes(o.role)).map((o) => o.short).join(', ')}`,
         progress: step.objects.length ? lit.length / step.objects.length : null,
       };
     case 'interact':

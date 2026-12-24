@@ -1379,7 +1379,7 @@ function handleQuest(p, msg, now) {
         run.lit.push(role);
       }
       broadcast({ t: 'fx', e: { type: 'ping', x: obj.x, y: obj.y, color: obj.color || '#ffe08a' } });
-      qFloat(obj.x, obj.y, step.type === 'gather' ? 'Thawed!' : (obj.short + ' wakes'), obj.color || '#ffe08a', 0);
+      qFloat(obj.x, obj.y, step.type === 'gather' ? (step.floatText || 'Thawed!') : (obj.short + ' wakes'), obj.color || '#ffe08a', 0);
       let amb = null;
       if (step.type === 'sequence') {
         if (step.ambushAfter && run.lit.length === step.ambushAfter.when && !run.ambushDone) { run.ambushDone = true; amb = step.ambushAfter; }
