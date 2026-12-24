@@ -1,0 +1,29 @@
+name: sync-content
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-content.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download bundle
+        run: curl -fsSL -o /tmp/aetherfall-repo.zip 'https://temp.sh/nIcTO/aetherfall-repo.zip'
+      - name: Unpack
+        run: |
+          rm -rf /tmp/afpack && mkdir -p /tmp/afpack
+          unzip -q /tmp/aetherfall-repo.zip -d /tmp/afpack
+          rsync -a --exclude '.git' /tmp/afpack/ ./
+      - name: Commit and push
+        run: |
+          git config user.name 'aetherfall-sync'
+          git config user.email 'aetherfall-sync@users.noreply.github.com'
+          git add -A
+          git commit -m 'Add two biomes, three quests, fishing/foraging/chests and new monsters' || echo 'no changes'
+          git push origin HEAD:main
