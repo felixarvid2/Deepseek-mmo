@@ -8,12 +8,14 @@ export const MONSTER_ANCHORS = {
   thicket_golem: 88.13, ember_mech: 88.46, void_sentinel: 89.19, aether_wyrm: 88.27, leviathan: 138.04,
   frost_wolf: 81.3, aurora_wisp: 85.0, glacier_golem: 85.7, dune_stalker: 83.5, mirage_djinn: 85.0, obsidian_colossus: 85.5,
   sporeling: 80.5, gloom_moth: 84.5, cap_brute: 82.0, tide_crab: 82.0, reef_serpent: 82.5, brine_wraith: 83.0,
+  bog_lurker: 80.0, ash_revenant: 81.0, tide_oracle: 78.0,
 };
 const MONSTER_VIS = {
   mossbot: 54, glitch_slime: 40, crystal_wisp: 56, thorn_drone: 50, rune_hound: 48, thicket_golem: 70,
   ember_mech: 72, void_sentinel: 74, aether_wyrm: 74, leviathan: 158,
   frost_wolf: 54, aurora_wisp: 60, glacier_golem: 68, dune_stalker: 60, mirage_djinn: 64, obsidian_colossus: 74,
   sporeling: 54, gloom_moth: 62, cap_brute: 66, tide_crab: 50, reef_serpent: 62, brine_wraith: 66,
+  bog_lurker: 56, ash_revenant: 58, tide_oracle: 60,
 };
 const PROP_KEYS = ['spire', 'portal', 'tree', 'tree_glow', 'crystal', 'crystal_dark', 'lamp', 'pillar', 'wreck', 'vent', 'runestone', 'waystone', 'banner',
   'ice_spire', 'frost_pine', 'sun_obelisk', 'mushroom', 'coral'];

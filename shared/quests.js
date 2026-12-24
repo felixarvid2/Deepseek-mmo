@@ -545,6 +545,137 @@ export const QUESTS = [
       { type: 'talk', npc: 'frostwarden', text: 'Return to Frostwarden Sela at the Frostspire trailhead.' },
     ],
   },
+
+  // ------------------------------------------------------------------ Q13: Tideglass Shore (second chapter)
+  {
+    id: 'tide_prophecy', name: 'The Tide Oracle', chapter: 'Tideglass Shore',
+    giver: 'tidewarden', minLevel: 22, requires: ['moonfin_debt'], zone: 'shore', icon: '🔮',
+    summary: 'Gather the three sunken pearls from the north reef, break the Echo Pearls and defeat the Tide Oracle, then decide what to do with its last prophecy.',
+    intro: 'A Tide Oracle has drifted into the north reef, and the water goes still wherever it looks. Gather the three sunken pearls, break the Echo Pearls that guard it and bring the oracle down. Then decide what to do with its last prophecy.',
+    progressLine: 'The sunken pearls lie along the north reef of Tideglass Shore, above the lagoon. Follow the east road south, then walk north along the shore.',
+    turnInLine: 'The tide moves again. You did well, wayfarer — the reef will sing about this for a season.',
+    rewards: { xp: 900, jobXp: 420, credits: 280 },
+    steps: [
+      {
+        type: 'gather',
+        text: 'Gather the three sunken pearls from the north reef.',
+        objects: [
+          { role: 'pearl1', short: 'Shore Pearl', label: 'Sunken Pearl', x: 76.5, y: 68.5, prop: 'coral', color: '#d9b8ff', scale: 0.85 },
+          { role: 'pearl2', short: 'Reef Pearl', label: 'Sunken Pearl', x: 83.5, y: 64.5, prop: 'coral', color: '#d9b8ff', scale: 0.85 },
+          { role: 'pearl3', short: 'Tide Pearl', label: 'Sunken Pearl', x: 86.5, y: 69.5, prop: 'coral', color: '#d9b8ff', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'tide_oracle', n: 2, hpMult: 0.6, atkMult: 0.75 }], msg: 'Tide Oracles rise out of the reef to guard the pearls!' },
+        msg: 'The pearl hums against your palm. One more voice joins the tide.',
+      },
+      {
+        type: 'boss',
+        text: 'Break the Echo Pearls, then defeat the Tide Oracle.',
+        anchor: { x: 82.5, y: 67.5, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'tide_oracle', name: 'The Tide Oracle', x: 82.2, y: 67.0, hpMult: 1.3, atkMult: 0.85, scaleMult: 1.28, speedMult: 0.7, elite: true, warded: true, color: '#d9b8ff', aggro: 11 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Echo Pearl', x: 85.0, y: 64.0, hpMult: 4.2, atkMult: 0.8, scaleMult: 1.15, speedMult: 0.25, color: '#d9b8ff', aggro: 6 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Echo Pearl', x: 79.2, y: 69.0, hpMult: 4.2, atkMult: 0.8, scaleMult: 1.15, speedMult: 0.25, color: '#d9b8ff', aggro: 6 },
+        ],
+        startMsg: 'The water boils! The Tide Oracle unfolds above the reef behind its Echo Pearls — break the pearls first!',
+        wardsBrokenMsg: 'The Echo Pearls shatter — the Tide Oracle is exposed!',
+        textWarded: 'Echo Pearls left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the last prophecy.',
+        prompt: 'The Tide Oracle sinks to the shallows, its great eye dimming. One last prophecy ripples across the water.',
+        choices: [
+          { id: 'listen', label: 'Let the tide carry the prophecy away', result: 'You let the words fade with the tide. Some things are better left unheard.', bonus: { jobXp: 130 } },
+          { id: 'keep', label: 'Keep the pearl of the oracle', result: 'You lift the dimming pearl from the tide. It stays cool, and whispers of rain when you sleep.', bonus: { credits: 180 } },
+        ],
+      },
+      { type: 'talk', npc: 'tidewarden', text: 'Tell Tidekeeper Neris that the tide moves again.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q14: Cinder Foundry (third chapter)
+  {
+    id: 'ember_choir', name: 'The Ember Choir', chapter: 'Cinder Foundry',
+    giver: 'fate', minLevel: 17, requires: ['ashen_accord'], zone: 'foundry', icon: '🕯',
+    summary: 'Catch the Ash Revenant that marches out of the smoke, silence its Ember Voices and defeat the Choir Master, then decide what to do with the ember it carries.',
+    intro: 'With the Ash Crown quiet, the foundry smoke has begun to sing. Something charred and armored marches through it, gathering the voices of old fires. Catch the Ash Revenant, silence its Ember Voices and bring the Choir Master to rest. Then decide what to do with the ember it carries.',
+    progressLine: 'The Ash Revenant marches across the smoky south of the Cinder Foundry, west of the slag pits. Get close, then press F or click it.',
+    turnInLine: 'The foundry is quieter now, in the good way. You have done the smiths proud, wayfarer.',
+    rewards: { xp: 850, jobXp: 400, credits: 260 },
+    steps: [
+      {
+        type: 'chase',
+        text: 'Chase down the Ash Revenant and catch it!',
+        anchor: { x: 62.0, y: 75.0 },
+        arena: 6.5,
+        mon: 'ash_revenant', name: 'Ash Revenant', scale: 1.05, color: '#ff5c6b',
+        startMsg: 'A soot-black knight marches out of the smoke with an ember core! Run it down!',
+        caughtMsg: 'The Ash Revenant slows and kneels. Its ember core still pulses, warm as a coal.',
+      },
+      {
+        type: 'boss',
+        text: 'Silence the two Ember Voices, then defeat the Choir Master.',
+        anchor: { x: 60.5, y: 81.5, r: 11 },
+        spawns: [
+          { role: 'boss', type: 'ash_revenant', name: 'Choir Master', x: 60.0, y: 81.0, hpMult: 1.35, atkMult: 0.9, scaleMult: 1.3, speedMult: 0.85, elite: true, warded: true, color: '#ff5c6b', aggro: 11 },
+          { role: 'ward', type: 'ash_revenant', name: 'Ember Voice', x: 57.5, y: 83.5, hpMult: 0.75, atkMult: 0.5, scaleMult: 0.85, speedMult: 0.75, color: '#ffd36e', aggro: 6 },
+          { role: 'ward', type: 'ash_revenant', name: 'Ember Voice', x: 62.5, y: 78.5, hpMult: 0.75, atkMult: 0.5, scaleMult: 0.85, speedMult: 0.75, color: '#ffd36e', aggro: 6 },
+        ],
+        startMsg: 'The ash swirls into a ring of singers! The Choir Master rises behind its Ember Voices — silence them first!',
+        wardsBrokenMsg: 'The Ember Voices fall silent — the Choir Master is exposed!',
+        textWarded: 'Ember Voices left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the ember the Choir carries.',
+        prompt: 'The Choir Master crumbles into warm ash. One ember stays lit in the middle of it, waiting.',
+        choices: [
+          { id: 'release', label: 'Let the ember choir go dark at last', result: 'You scatter the ash over the cold anvils. The singing stops, and the smoke smells of rain.', bonus: { jobXp: 110 } },
+          { id: 'keep', label: 'Take the ember for your own lantern', result: 'You tuck the ember into a brass cage. It hums a low chord whenever the forge wind blows.', bonus: { credits: 160 } },
+        ],
+      },
+      { type: 'talk', npc: 'fate', text: 'Bring the story of the Ember Choir to Fate Weaver Lyra.' },
+    ],
+  },
+
+  // ------------------------------------------------------------------ Q15: Glasswater Marsh (third chapter)
+  {
+    id: 'reed_nest', name: 'The Reed Nest', chapter: 'Glasswater Marsh',
+    giver: 'gate', minLevel: 10, requires: ['lantern_thief'], zone: 'marsh', icon: '🥚',
+    summary: 'Wake the glowing Reed Nest in the south-east marsh, lead the Lurker Hatchling to the Reed Shallows while Bog Lurkers ambush, then choose what to do with the hatchling.',
+    intro: 'A glowing Reed Nest has appeared in the south-east of Glasswater Marsh, and the Bog Lurkers around it have stopped hiding. Wake the nest, lead the hatchling to the Reed Shallows, and decide what to do with it.',
+    progressLine: 'The Reed Nest glows in the south-east corner of Glasswater Marsh, past the beacon. Press F or click it to wake the hatchling.',
+    turnInLine: 'One more lurker in the shallows and one fewer in the reeds. Good trade, wayfarer.',
+    rewards: { xp: 520, jobXp: 240, credits: 170 },
+    steps: [
+      {
+        type: 'interact',
+        text: 'Wake the glowing Reed Nest in the south-east marsh.',
+        object: { role: 'nest', label: 'Reed Nest', x: 81.5, y: 42.5, prop: 'tree_glow', color: '#9fe07f', scale: 0.85 },
+        msg: 'The reeds part. A chubby Bog Lurker hatchling blinks up at you and follows at once.',
+      },
+      {
+        type: 'escort',
+        text: 'Lead the Lurker Hatchling to the Reed Shallows.',
+        start: { x: 81.5, y: 42.5 },
+        dest: { x: 85.5, y: 43.5, r: 2.4, label: 'Reed Shallows' },
+        sprite: { mon: 'bog_lurker', name: 'Lurker Hatchling', scale: 0.6, color: '#c9e06a' },
+        ambush: { at: 0.2, monsters: [{ type: 'bog_lurker', n: 2, hpMult: 0.6, atkMult: 0.75 }, { type: 'thorn_drone', n: 1, hpMult: 0.6, atkMult: 0.8 }], msg: 'The reeds hiss — Bog Lurkers and a Thorn Drone close in on the hatchling!' },
+        startMsg: 'The hatchling paddles after you. Lead it to the Reed Shallows!',
+        doneMsg: 'The hatchling dives into the Reed Shallows and bubbles happily. The marsh is safe for one more brood.',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the Lurker Hatchling.',
+        prompt: 'The hatchling sits in the shallows with its lantern lure blinking, waiting for your word.',
+        choices: [
+          { id: 'free', label: 'Let the hatchling go free in the shallows', result: 'The hatchling paddles off into the reeds. Its little lantern glows once, like a wave goodbye.', bonus: { jobXp: 90 } },
+          { id: 'keep', label: 'Take the hatchling to Orin as proof', result: 'The hatchling rides on your pack all the way home, croaking at every lantern on the road.', bonus: { credits: 130 } },
+        ],
+      },
+      { type: 'talk', npc: 'gate', text: 'Tell Gatekeeper Orin about the Reed Nest.' },
+    ],
+  },
 ];
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

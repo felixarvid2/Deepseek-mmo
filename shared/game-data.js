@@ -241,6 +241,7 @@ export const MONSTER_ORDER = [
   'thicket_golem', 'ember_mech', 'void_sentinel', 'aether_wyrm',
   'frost_wolf', 'aurora_wisp', 'glacier_golem', 'dune_stalker', 'mirage_djinn', 'obsidian_colossus',
   'sporeling', 'gloom_moth', 'cap_brute', 'tide_crab', 'reef_serpent', 'brine_wraith',
+  'bog_lurker', 'ash_revenant', 'tide_oracle',
 ];
 
 // Stronger, rarer versions of wild monsters: one per zone.
@@ -354,6 +355,21 @@ export const MONSTERS = {
     speed: 2.5, aggro: 8.0, range: 2.3, cd: 1.85, scale: 1.04, radius: 0.52, color: '#8fd0ff',
     desc: 'A drowned sailor bound to a coral crown and a cold lantern.',
   },
+  bog_lurker: {
+    name: 'Bog Lurker', level: 11, hp: 270, atk: 27, def: 6, xp: 200, jobXp: 90, credits: 42,
+    speed: 2.15, aggro: 6.0, range: 1.75, cd: 1.9, scale: 1.02, radius: 0.56, color: '#c9e06a',
+    desc: 'A mud-caked ambusher that waits under the reeds with a lantern lure.',
+  },
+  ash_revenant: {
+    name: 'Ash Revenant', level: 17, hp: 470, atk: 41, def: 10, xp: 350, jobXp: 150, credits: 72,
+    speed: 2.35, aggro: 7.2, range: 2.1, cd: 1.75, scale: 1.04, radius: 0.52, color: '#ff5c6b',
+    desc: 'A charred suit of armor that still marches through the smoke of the foundry.',
+  },
+  tide_oracle: {
+    name: 'Tide Oracle', level: 22, hp: 600, atk: 50, def: 12, xp: 460, jobXp: 195, credits: 92,
+    speed: 2.3, aggro: 8.0, range: 2.4, cd: 1.9, scale: 1.0, radius: 0.48, color: '#d9b8ff',
+    desc: 'A drifting oracle jelly that reads the tide in its single great eye.',
+  },
   leviathan: {
     name: 'Aether Leviathan', level: 35, hp: 12000, atk: 88, def: 20, xp: 5000, jobXp: 2000, credits: 1500,
     speed: 2.15, aggro: 10.5, range: 2.9, cd: 1.8, scale: 1.24, radius: 1.15, color: '#c882ff',
@@ -381,12 +397,12 @@ export const SPAWN_TABLE = {
   marsh: [
     { type: 'thorn_drone', count: 5 }, { type: 'rune_hound', count: 5 },
     { type: 'thicket_golem', count: 4 }, { type: 'crystal_wisp', count: 2 },
-    { type: 'thicket_golem', count: 1, elite: true },
+    { type: 'bog_lurker', count: 3 }, { type: 'thicket_golem', count: 1, elite: true },
   ],
   foundry: [
     { type: 'ember_mech', count: 6 }, { type: 'rune_hound', count: 3 },
     { type: 'thicket_golem', count: 2 }, { type: 'void_sentinel', count: 1 },
-    { type: 'ember_mech', count: 1, elite: true },
+    { type: 'ash_revenant', count: 3 }, { type: 'ember_mech', count: 1, elite: true },
   ],
   chasm: [
     { type: 'void_sentinel', count: 5 }, { type: 'aether_wyrm', count: 4 },
@@ -408,7 +424,7 @@ export const SPAWN_TABLE = {
   shore: [
     { type: 'tide_crab', count: 5 }, { type: 'reef_serpent', count: 5 },
     { type: 'brine_wraith', count: 3 }, { type: 'reef_serpent', count: 2 },
-    { type: 'brine_wraith', count: 1, elite: true },
+    { type: 'tide_oracle', count: 3 }, { type: 'brine_wraith', count: 1, elite: true },
   ],
 };
 
