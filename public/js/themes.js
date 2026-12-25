@@ -111,6 +111,13 @@ export const THEMES = {
     arp: [null, 4, null, 6, 7, null, 4, null, 2, null, 4, 5, 4, null, 2, null],
     kick: 'x.......x.......', snare: '............x...', hat: '..x...x...x...x.',
   },
+  rift: {
+    name: 'The Endless Rift', bpm: 126, root: 44, scale: 'phrygian', arpKind: 'bell', drums: true,
+    chords: [[0, 2, 4, 6], [0, 2, 4, 6], [5, 7, 9, 11], [1, 3, 5, 7]],
+    bass: [0, 0, 2, 0, 0, 0, 4, 0, 0, 0, 2, 0, 5, 0, 4, 0],
+    arp: [7, 9, 7, 6, 4, 6, 7, null, 9, 11, 9, 7, 6, 4, 2, null],
+    kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+  },
 };
 
 // Scale table (semitones above the root).

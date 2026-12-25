@@ -47,6 +47,9 @@
     <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l2 12H4zM9 8V6a3 3 0 016 0v2M8.5 12v4M12 12v5M15.5 12v4"/></symbol>
     <symbol id="i-shard" viewBox="0 0 24 24"><path d="M12 2l5 6-5 14-5-14zM7 8h10M12 2v20"/></symbol>
     <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2.5c-4.4 0-7.5 3-7.5 7 0 2.3 1 3.7 2.3 4.8V17h2.4v2.6h5.6V17h2.4v-2.7c1.3-1.1 2.3-2.5 2.3-4.8 0-4-3.1-7-7.5-7zM9.3 9.2a2 2 0 110 4 2 2 0 010-4zM14.7 9.2a2 2 0 110 4 2 2 0 010-4zM12 13l-1.2 2.4h2.4z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 11a3 3 0 100-6M18 14c2.4.4 4 2.4 4 5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.2"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-rift" viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9M12 7a5 5 0 105 5M12 11.5a1.5 1.5 0 101.5 1.5"/></symbol>
   </defs></svg>
 
   <div id="app">
@@ -103,7 +106,7 @@
         <section class="class-grid" id="class-grid" aria-label="Choose a class"></section>
       </main>
       <footer class="create-foot">
-        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact / fish</span>        <span><b>J</b> journal</span><span><b>G</b> gear</span><span><b>K</b> forge</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
+        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact / fish</span>        <span><b>J</b> journal</span><span><b>G</b> gear</span><span><b>K</b> forge</span><span><b>P</b> party</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
       </footer>
     </div>
 
@@ -132,6 +135,7 @@
             <span class="meta-chip" title="Credits"><svg class="ico"><use href="#i-crystal"/></svg><b id="me-credits">0</b></span>
             <span class="meta-chip" title="Aether Flasks"><svg class="ico"><use href="#i-flask"/></svg><b id="me-flasks">0</b></span>
             <span class="meta-chip" title="Aether Shards"><svg class="ico"><use href="#i-shard"/></svg><b id="me-shards">0</b></span>
+            <span class="meta-chip heroic-chip hidden" id="me-heroic" title="Heroic Mode: Alphas and the world boss are harder and pay more"><svg class="ico"><use href="#i-crown"/></svg><b>Heroic</b></span>
           </div>
         </section>
 
@@ -146,6 +150,11 @@
           <div class="quest-head"><span class="eyebrow">EVENT QUESTS</span><span class="quest-count" id="quest-count">0 active</span></div>
           <div class="quest-list" id="quest-list"></div>
         </section>
+
+        <section class="panel party-panel hidden" id="party-panel">
+          <div class="party-head"><span class="eyebrow">PARTY</span><span class="quest-count" id="party-count">1 / 6</span></div>
+          <div class="party-list" id="party-list"></div>
+        </section>
       </div>
 
       <div class="hud-top-center">
@@ -153,6 +162,15 @@
           <div class="boss-head"><span class="boss-tag">WORLD BOSS</span><span class="boss-name" id="boss-name">Aether Leviathan</span><span class="boss-sub" id="boss-sub">Umbral Chasm</span></div>
           <div class="boss-track"><div class="boss-fill" id="boss-fill"></div><div class="boss-label" id="boss-text">12000 / 12000</div></div>
         </section>
+        <section class="panel rift-bar hidden" id="rift-bar">
+          <div class="rb-head"><span class="rb-tag">ENDLESS RIFT</span><span id="rift-wave">Wave 1</span></div>
+          <div class="rb-sub" id="rift-sub"></div>
+        </section>
+        <div class="panel party-invite hidden" id="party-invite">
+          <span id="party-invite-text"></span>
+          <button type="button" class="btn gold tiny-btn" id="party-invite-accept">Accept</button>
+          <button type="button" class="btn ghost tiny-btn" id="party-invite-decline">Decline</button>
+        </div>
         <section class="panel target-frame hidden" id="target-frame">
           <div class="target-icon"><svg class="ico"><use href="#i-mark"/></svg></div>
           <div class="target-main">
@@ -180,7 +198,9 @@
           <button class="icon-btn" id="btn-chat" title="Toggle chat"><svg class="ico"><use href="#i-chat"/></svg></button>
           <button class="icon-btn" id="btn-gear" title="Weapons &amp; armor (G)"><svg class="ico"><use href="#i-bag"/></svg></button>
           <button class="icon-btn" id="btn-forge" title="Runeforge (K)"><svg class="ico"><use href="#i-hammer"/></svg></button>
+          <button class="icon-btn" id="btn-party" title="Party (P)"><svg class="ico"><use href="#i-users"/></svg></button>
           <button class="icon-btn" id="btn-journal" title="Quest journal (J)"><svg class="ico"><use href="#i-book"/></svg></button>
+          <button class="icon-btn" id="btn-touch" title="Touch controls"><svg class="ico"><use href="#i-phone"/></svg></button>
           <button class="icon-btn" id="btn-help" title="How to play (H)"><svg class="ico"><use href="#i-help"/></svg></button>
         </div>
       </div>
@@ -216,6 +236,18 @@
             <span class="slot-count" id="flask-count">5</span>
             <span class="slot-cd" id="flask-cd"></span>
           </button>
+        </div>
+      </div>
+
+      <!-- touch controls: shown on phones and tablets, or with the phone button -->
+      <div id="touch-ui" class="touch-ui" aria-label="Touch controls">
+        <div class="joy-zone">
+          <div id="joy-base" class="joy-base"><div id="joy-knob" class="joy-knob"></div></div>
+        </div>
+        <div class="touch-btns">
+          <button type="button" id="tbtn-use" class="touch-btn" title="Interact, fish or reel in"><svg class="ico"><use href="#i-quest"/></svg><span>Use</span></button>
+          <button type="button" id="tbtn-target" class="touch-btn" title="Target the next foe"><svg class="ico"><use href="#i-mark"/></svg><span>Target</span></button>
+          <button type="button" id="tbtn-attack" class="touch-btn primary" title="Attack"><svg class="ico"><use href="#i-blade"/></svg><span>Attack</span></button>
         </div>
       </div>
 
@@ -304,6 +336,28 @@
       </div>
     </div>
 
+    <!-- party modal -->
+    <div id="party-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Party">
+      <div class="modal-card quest-card">
+        <button class="modal-close icon-btn" data-close="party" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">ADVENTURING PARTY</div>
+        <h2 class="modal-title">Party</h2>
+        <div id="party-body"></div>
+        <div class="modal-actions"><span class="evo-note">Party members nearby share 50% XP and Job XP and 30% credits from each other's kills, even without a hit. Press <kbd>P</kbd> to open this window.</span><button class="btn gold" data-close="party">Close</button></div>
+      </div>
+    </div>
+
+    <!-- endless rift modal -->
+    <div id="rift-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="The Endless Rift">
+      <div class="modal-card quest-card">
+        <button class="modal-close icon-btn" data-close="rift" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">ENDGAME · LEVEL 40+</div>
+        <h2 class="modal-title">The Endless Rift</h2>
+        <div id="rift-body"></div>
+        <div class="modal-actions"><span class="evo-note">Rift Essence and your best wave save with your hero.</span><button class="btn gold" data-close="rift">Close</button></div>
+      </div>
+    </div>
+
     <!-- help modal -->
     <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play">
       <div class="modal-card help-card">
@@ -320,6 +374,7 @@
               <li><kbd>1</kbd>–<kbd>5</kbd> cast class skills. If the target is far, you step closer first.</li>
               <li><kbd>R</kbd> drinks an Aether Flask: +40% HP and +15% SP. It buys a refill for 30 credits when empty.</li>
               <li><kbd>Esc</kbd> clears your target or closes a window.</li>
+              <li><b>Touch screens:</b> use the stick at the bottom-left to move, and the <b>Use</b>, <b>Target</b> and <b>Attack</b> buttons at the bottom-right. Tap the world to walk there, or tap a monster, NPC or glowing spot. The phone button at the top-right turns the touch controls on or off.</li>
             </ul>
           </div>
           <div class="help-block">
@@ -399,6 +454,27 @@
               <li>Click a glowing object or press <kbd>F</kbd> next to it to interact.</li>
               <li>If you fall, the current stage resets. Your quest stays in your journal.</li>
               <li><kbd>J</kbd> opens your journal to review events, clues and rewards.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>Party</h3>
+            <ul>
+              <li>Press <kbd>P</kbd> or the people button at the top-right to open your party window.</li>
+              <li>Type a hero's name and press <b>Invite</b>. The other hero accepts in the invite prompt or the party window.</li>
+              <li>A party holds up to <b>6 heroes</b>. The leader can remove members. Members who log out leave the party.</li>
+              <li>Party members within 16 tiles share <b>50% XP and Job XP</b> and <b>30% credits</b> from each other's kills, even without a hit. Helpers who damage the same monster still share its full reward with a 20% bonus.</li>
+              <li>Party members show a green ring on your minimap. The party list on the left shows their health.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>Endgame: the Endless Rift &amp; Heroic Mode</h3>
+            <ul>
+              <li><b>Riftkeeper Sera</b> stands beside the Waygate plaza in Nexus Haven. Her Rift opens at <b>level 40</b>.</li>
+              <li><b>The Endless Rift</b> is a solo trial in a pocket arena far south-east. Each wave is stronger than the last, and the waves never end.</li>
+              <li>Clear a wave for XP, Job XP, credits and <b>Rift Essence</b>. Every fifth wave pays bonus Rift Essence and Aether Shards; every tenth wave sends the <b>Rift Devourer</b>.</li>
+              <li>Falling, leaving the arena or logging out ends the run. Your best wave saves with your hero.</li>
+              <li>Spend <b>20 Rift Essence</b> at Sera on a <b>Rift Cache</b>: credits, Aether Shards and a Rare-or-better weapon or armor piece.</li>
+              <li><b>Heroic Mode</b> (level 40, toggled at Sera): Alphas and the <b>Aether Leviathan</b> hit you 35% harder and take 25% less damage from you. In return they pay 80% more XP, Job XP and credits, extra Aether Shards and Rift Essence (Alpha +2, Leviathan +5).</li>
             </ul>
           </div>
         </div>

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check shared/game-data.js && node --check shared/activities.js && node --check shared/quests.js && node --check shared/gear.js && node --check shared/bounties.js && node --check public/js/main.js && node --check public/js/effects.js && node --check public/js/render.js && node --check public/js/ui.js && node --check public/js/audio.js && node --check public/js/themes.js && node --check public/js/music.js",
+    "check": "node --check server.js && node --check shared/endgame.js && node --check shared/game-data.js && node --check shared/activities.js && node --check shared/quests.js && node --check shared/gear.js && node --check shared/bounties.js && node --check public/js/main.js && node --check public/js/effects.js && node --check public/js/render.js && node --check public/js/ui.js && node --check public/js/audio.js && node --check public/js/themes.js && node --check public/js/music.js",
     "forge": ".venv/bin/python tools/forge_tiles.py && .venv/bin/python tools/forge_heroes.py && .venv/bin/python tools/forge_monsters.py && .venv/bin/python tools/forge_props.py && .venv/bin/python tools/forge_summons.py"
   },
   "dependencies": {

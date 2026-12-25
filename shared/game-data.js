@@ -1,5 +1,6 @@
 // AETHERFALL Online - shared game rules, classes, monsters and world map.
 // Imported by both the Node server (authoritative) and the browser client (UI/render).
+import { RIFT } from './endgame.js';
 
 export const GAME_NAME = 'Aetherfall Online';
 
@@ -618,6 +619,7 @@ export const ZONES = [
   { id: 'emberleaf', name: 'Emberleaf Wilds', subtitle: 'Autumn woods of falling fire', level: 'Lv 31-38', color: '#ffa25c', center: [30, 6] },
   { id: 'galewatch', name: 'Galewatch Heights', subtitle: 'Storm-swept highlands', level: 'Lv 25-32', color: '#8fd8ff', center: [105, 52] },
   { id: 'whisperfen', name: 'Whisperfen', subtitle: 'Mist-drowned lowlands', level: 'Lv 33-40', color: '#9fe0c8', center: [6, 102] },
+  { id: 'rift', name: 'The Endless Rift', subtitle: 'Trial of the riftborn', level: 'Lv 40+', color: '#c9a6ff', center: [RIFT.arena.x, RIFT.arena.y] },
 ];
 export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
@@ -636,6 +638,7 @@ export const NPCS = [
   { id: 'emberwarden', name: 'Emberkeeper Rhys', title: 'Keeper of the Emberleaf', x: 47.4, y: 8.6, form: 16, color: '#ffa25c', role: 'flavor', line: 'These leaves fall burning and grow back by morning. The Emberleaf Wilds start here along the north road. Each autumn the three pyres must be lit again — will you set them burning? Watch the Alpha Ember Fox: its tail throws sparks when it turns.' },
   { id: 'galewarden', name: 'Stormkeeper Isolde', title: 'Warden of Galewatch', x: 89.4, y: 42.4, form: 20, color: '#8fd8ff', role: 'flavor', line: 'Past this lamp the east road climbs into Galewatch Heights, where the storm never sleeps. Three storm vanes hold the gale heart caged — will you wake them? The Alpha Storm Ram guards the high ridge, and its horns throw lightning when it lowers its head.' },
   { id: 'fenwarden', name: 'Fenkeeper Wren', title: 'Warden of Whisperfen', x: 8.6, y: 93.4, form: 25, color: '#9fe0c8', role: 'flavor', line: 'Follow the south road past Solstice Wastes, then take the lamp road south into Whisperfen, a cold fen under a blanket of mist. Three drowned bells ring the deep awake — will you ring them? The Alpha Mire Brute guards the reeds, and its fists shake the whole bog.' },
+  { id: 'rift', name: 'Riftkeeper Sera', title: 'Keeper of the Endless Rift', x: 51.3, y: 47.0, form: 29, color: '#c9a6ff', role: 'rift', line: 'The Endless Rift opens only for heroes who have reached level 40. Each wave is stronger than the last, and the rewards grow with it. Bring your courage, and do not fall.' },
 ];
 export const EVOLVE_NPC = NPCS[0];
 
@@ -654,6 +657,7 @@ const WILD_CENTERS = [
 ];
 
 export function zoneAt(x, y) {
+  if (Math.hypot(x - RIFT.arena.x, y - RIFT.arena.y) <= RIFT.zoneRadius) return 'rift';
   const dx = x - WORLD.hub.x, dy = y - WORLD.hub.y;
   if (dx * dx + dy * dy <= WORLD.hub.r * WORLD.hub.r) return 'hub';
   let best = 'forest', bestD = Infinity;
@@ -682,8 +686,12 @@ function generateMap() {
       const cx = x + 0.5, cy = y + 0.5;
       const dHub = Math.hypot(cx - 45, cy - 45);
       let tile = 'grass', blk = 0;
+      const dRift = Math.hypot(cx - RIFT.arena.x, cy - RIFT.arena.y);
 
-      if (z === 'hub') {
+      if (dRift <= RIFT.arena.r) {
+        tile = dRift <= 1.9 ? 'rune' : dRift <= 3.6 ? 'void' : 'stone';
+        blk = 0;
+      } else if (z === 'hub') {
         if (dHub <= 2.75) tile = 'rune';
         else if (dHub <= 4.9) tile = 'plaza';
         else if (dHub <= 10.0) tile = hash2(x, y, 41) > 0.44 ? 'plaza' : 'deck';
@@ -937,6 +945,7 @@ function generateMap() {
       const cx = x + 0.5 + (hash2(x, y, 71) - 0.5) * 0.45;
       const cy = y + 0.5 + (hash2(x, y, 72) - 0.5) * 0.45;
       if (Math.hypot(cx - 45, cy - 45) < 14.6) continue;
+      if (Math.hypot(cx - RIFT.arena.x, cy - RIFT.arena.y) < RIFT.arena.r + 1.2) continue;
       if (Math.hypot(cx - WORLD.bossHome.x, cy - WORLD.bossHome.y) < 5.4) continue;
       if (NPCS.some((n) => Math.hypot(cx - n.x, cy - n.y) < 2.0)) continue;
       const r = hash2(x, y, 73);

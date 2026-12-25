@@ -27,9 +27,15 @@ const state = {
   keys: new Set(), lastInput: { x: 0, y: 0 }, modal: null, _modalPrev: null,
   serverOffset: 0, lastSnapAt: 0, _lastFollowSend: 0, _evoSig: '',
   soundOff: false, chatHistory: [],
+  joy: { active: false, x: 0, y: 0 }, touchOn: false,
 };
 state.now = () => Date.now() + state.serverOffset;
 try { state.token = localStorage.getItem('aetherfall.token'); } catch {}
+try {
+  const tv = localStorage.getItem('aetherfall.touch');
+  state.touchOn = tv === '1' ? true : tv === '0' ? false
+    : (('ontouchstart' in window) || navigator.maxTouchPoints > 0 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+} catch { state.touchOn = false; }
 const clsOfMe = () => (state.me ? G.CLASS_BY_ID[state.me.cls] || G.CLASSES[0] : G.CLASSES[0]);
 const ESC = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -171,7 +177,7 @@ function onSnap(m) {
     let e = state.monsters.get(d.i);
     if (!e) { e = { rx: d.x, ry: d.y }; state.monsters.set(d.i, e); }
     e.i = d.i; e.k = d.k; e.x = d.x; e.y = d.y; e.h = d.h; e.m = d.m; e.v = d.v; e.f = d.f; e.tid = d.t; e.e = d.e || 0;
-    e.n = d.n || null; e.sm = d.sm || 1; e.w = d.w || 0; e.q = d.q || 0;
+    e.n = d.n || null; e.sm = d.sm || 1; e.w = d.w || 0; e.q = d.q || 0; e.rf = d.rf || 0; e.rw = d.rw || 0; e.rl = d.rl || 0;
   }
   for (const id of [...state.monsters.keys()]) if (!seenM.has(id)) state.monsters.delete(id);
 
@@ -303,7 +309,7 @@ function onFx(e) {
       playFx('ring', e.x, e.y, { scale: 0.9, ttl: 1400 });
       if (state.me && e.pid === state.me.id) {
         audio.playerFall(); if (state.modal) ui.closeModals();
-        state.keys.clear(); state.pendingSkill = null; state.autoAttack = false;
+        state.keys.clear(); resetJoy(); state.pendingSkill = null; state.autoAttack = false;
         state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 });
       }
       break;
@@ -372,7 +378,7 @@ function sendInput(x, y) {
 }
 function clearKeys() { state.keys.clear(); }
 function stopAllMovement() {
-  clearKeys(); state.pendingSkill = null; state.autoAttack = false; state.pendingInteract = null; state.pendingNpc = null;
+  clearKeys(); resetJoy(); state.pendingSkill = null; state.autoAttack = false; state.pendingInteract = null; state.pendingNpc = null;
   state.lastInput = { x: 0, y: 0 }; send({ t: 'input', x: 0, y: 0 });
   const p = state.me ? state.players.get(state.me.id) : null;
   if (p && state.joined) send({ t: 'moveTo', x: p.x, y: p.y });
@@ -384,12 +390,32 @@ function refreshMoveInput() {
   const right = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
   const up = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
   let wx = right - up, wy = -right - up;
-  const len = Math.hypot(wx, wy); if (len > 0) { wx /= len; wy /= len; }
-  if (len > 0) {
+  // on-screen stick: screen vector (x right, y down) on the isometric ground
+  if (state.joy.active) { wx += state.joy.x + state.joy.y; wy += -state.joy.x + state.joy.y; }
+  const len = Math.hypot(wx, wy);
+  if (len > 1) { wx /= len; wy /= len; }
+  if (Math.hypot(wx, wy) < 0.05) { wx = 0; wy = 0; }
+  if (Math.abs(wx) > 0.001 || Math.abs(wy) > 0.001) {
     if (state.pendingSkill) state.pendingSkill = null;
     if (state.autoAttack) state.autoAttack = false;
   }
   state.lastInput = { x: wx, y: wy }; send({ t: 'input', x: wx, y: wy });
+}
+function resetJoy() {
+  state.joy = { active: false, x: 0, y: 0 };
+  const knob = document.getElementById('joy-knob');
+  if (knob) knob.style.transform = 'translate(0px, 0px)';
+}
+function applyTouchMode() {
+  document.body.classList.toggle('touch-on', !!state.touchOn);
+  if (ui) ui.setTouch(!!state.touchOn);
+}
+function toggleTouch() {
+  state.touchOn = !state.touchOn;
+  try { localStorage.setItem('aetherfall.touch', state.touchOn ? '1' : '0'); } catch {}
+  if (!state.touchOn) { resetJoy(); if (state.joined && state.me && !state.me.dead) refreshMoveInput(); }
+  applyTouchMode();
+  if (ui) ui.toast(state.touchOn ? 'Touch controls on. Use the stick at the bottom-left and the buttons at the bottom-right.' : 'Touch controls off.', 'info', 3000);
 }
 function localEntity() { return state.me ? state.players.get(state.me.id) : null; }
 function clearTarget() {
@@ -582,13 +608,29 @@ function talkNpc(npc, speakIfIdle) {
     state.pendingNpc = null; audio.uiClick(); ui.openBountyDialog(npc);
     return;
   }
+  if (npc.role === 'rift') {
+    if (!near) {
+      const spot = npcTalkSpot(npc); clearKeys(); state.pendingSkill = null; state.autoAttack = false; state.targetId = null;
+      send({ t: 'moveTo', x: spot.x, y: spot.y }); renderer.addPing(spot.x, spot.y, '#c9a6ff');
+      state.pendingNpc = { id: npc.id, until: performance.now() + 12000 };
+      ui.toast(`Walking to ${npc.name}…`, 'info', 2600); audio.uiClick();
+      return;
+    }
+    state.pendingNpc = null; audio.uiClick(); ui.openRiftDialog(npc);
+    return;
+  }
   if (speakIfIdle) { audio.uiClick(); ui.toast(`${npc.name}: “${npc.line}”`, 'info', 7200); }
+}
+function useTouchUse() {
+  if (!state.joined || !state.me || state.me.dead || state.modal) return;
+  if (state.me.fishing) { send({ t: 'fish', action: 'reel' }); audio.uiClick(); return; }
+  useInteract();
 }
 function useInteract() {
   if (!state.joined || !state.me || state.me.dead || state.modal) return;
   const local = localEntity(); if (!local) return;
   const npcs = G.NPCS.map((n) => ({ n, d: Math.hypot(local.x - n.x, local.y - n.y) })).filter((o) => o.d <= 6.2).sort((a, b) => a.d - b.d);
-  for (const { n } of npcs) { if (npcQuestAt(n) || n.role === 'evolve' || n.role === 'bounty') { talkNpc(n, true); return; } }
+  for (const { n } of npcs) { if (npcQuestAt(n) || n.role === 'evolve' || n.role === 'bounty' || n.role === 'rift') { talkNpc(n, true); return; } }
   const evs = state.events.filter((e) => e.act && e.i).map((e) => ({ e, d: Math.hypot(local.x - e.x, local.y - e.y) })).filter((o) => o.d <= 3.4).sort((a, b) => a.d - b.d);
   if (evs.length) { interactEvent(evs[0].e); return; }
   const far = state.events.filter((e) => e.act && e.i).map((e) => ({ e, d: Math.hypot(local.x - e.x, local.y - e.y) })).sort((a, b) => a.d - b.d)[0];
@@ -613,10 +655,11 @@ function processPending() {
   const pn = state.pendingNpc;
   if (pn) {
     const npc = nowP > pn.until ? null : G.NPCS.find((n) => n.id === pn.id);
-    if (!npc || !(npcQuestAt(npc) || npc.role === 'bounty' || npc.role === 'evolve')) state.pendingNpc = null;
+    if (!npc || !(npcQuestAt(npc) || npc.role === 'bounty' || npc.role === 'evolve' || npc.role === 'rift')) state.pendingNpc = null;
     else if (Math.hypot(local.x - npc.x, local.y - npc.y) <= 6.2) {
       state.pendingNpc = null; audio.uiClick();
       if (npc.role === 'bounty') ui.openBountyDialog(npc);
+      else if (npc.role === 'rift' && !npcQuestAt(npc)) ui.openRiftDialog(npc);
       else if (npc.role === 'evolve' && !npcQuestAt(npc)) ui.openEvolve();
       else ui.openQuestDialog(npc);
     }
@@ -660,6 +703,7 @@ function setupInput() {
       else if (e.code === 'KeyJ' && state.modal === 'journal') ui.closeModals();
       else if (e.code === 'KeyG' && state.modal === 'gear') ui.closeModals();
       else if (e.code === 'KeyK' && state.modal === 'forge') ui.closeModals();
+      else if (e.code === 'KeyP' && state.modal === 'party') ui.closeModals();
       return;
     }
     // while a line is in the water, F or Space reels it in
@@ -680,6 +724,7 @@ function setupInput() {
       case 'KeyJ': ui.toggleJournal(); break;
       case 'KeyG': ui.toggleGear(); break;
       case 'KeyK': ui.toggleForge(); break;
+      case 'KeyP': ui.togglePartyModal(); break;
       case 'KeyR': useFlask(); break;
       case 'Space': basicAttack(); break;
       case 'Tab': cycleTarget(); break;
@@ -761,6 +806,48 @@ function setupInput() {
     walkTo(w.x, w.y, '#ffd67e');
   });
 
+  // on-screen touch stick and action buttons
+  const joyBase = document.getElementById('joy-base');
+  const joyKnob = document.getElementById('joy-knob');
+  if (joyBase) {
+    const RAD = 40;
+    let joyPointer = null;
+    const setJoy = (e) => {
+      const r = joyBase.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const len = Math.hypot(dx, dy);
+      const mag = Math.min(1, len / RAD);
+      const nx = len > 0.001 ? dx / len : 0, ny = len > 0.001 ? dy / len : 0;
+      if (joyKnob) joyKnob.style.transform = `translate(${nx * mag * RAD}px, ${ny * mag * RAD}px)`;
+      if (mag < 0.16 || !state.joined || !state.me || state.me.dead) state.joy = { active: false, x: 0, y: 0 };
+      else state.joy = { active: true, x: nx * mag, y: ny * mag };
+      if (state.joined && state.me && !state.me.dead) refreshMoveInput();
+    };
+    joyBase.addEventListener('pointerdown', (e) => {
+      if (!state.joined || !state.me || state.me.dead || state.modal) return;
+      e.preventDefault();
+      joyPointer = e.pointerId;
+      try { joyBase.setPointerCapture(joyPointer); } catch {}
+      setJoy(e);
+    });
+    joyBase.addEventListener('pointermove', (e) => { if (joyPointer !== e.pointerId) return; e.preventDefault(); setJoy(e); });
+    const endJoyPointer = (e) => {
+      if (joyPointer !== e.pointerId) return;
+      joyPointer = null;
+      resetJoy();
+      if (state.joined && state.me && !state.me.dead) refreshMoveInput();
+    };
+    joyBase.addEventListener('pointerup', endJoyPointer);
+    joyBase.addEventListener('pointercancel', endJoyPointer);
+    joyBase.addEventListener('lostpointercapture', endJoyPointer);
+  }
+  const tUse = document.getElementById('tbtn-use');
+  if (tUse) tUse.addEventListener('click', () => { useTouchUse(); });
+  const tTarget = document.getElementById('tbtn-target');
+  if (tTarget) tTarget.addEventListener('click', () => cycleTarget());
+  const tAttack = document.getElementById('tbtn-attack');
+  if (tAttack) tAttack.addEventListener('click', () => basicAttack());
+
   const unlock = () => {
     audio.unlock();
     if (!state.soundOff) startSound();
@@ -795,6 +882,13 @@ function wireUI() {
     onGearSalvage: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'salvage', id }); },
     onForge: (slot) => { if (state.joined && state.me && !state.me.dead) send({ t: 'forge', slot }); },
     onBountyClaim: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'bounty', action: 'claim', id }); },
+    onToggleTouch: () => toggleTouch(),
+    onPartyInvite: (name) => { if (state.joined && state.me && !state.me.dead) send({ t: 'party', action: 'invite', name }); },
+    onPartyAccept: () => { if (state.joined && state.me && !state.me.dead) send({ t: 'party', action: 'accept' }); },
+    onPartyDecline: () => { if (state.joined && state.me && !state.me.dead) send({ t: 'party', action: 'decline' }); },
+    onPartyLeave: () => { if (state.joined && state.me && !state.me.dead) send({ t: 'party', action: 'leave' }); },
+    onPartyKick: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'party', action: 'kick', id }); },
+    onRift: (action) => { if (state.joined && state.me && !state.me.dead) send({ t: 'rift', action }); },
   };
   ui.setSound(true);
 }
@@ -838,6 +932,7 @@ async function boot() {
   ui = new UI(state, audio, renderer);
   window.__aether = { state, renderer, ui, audio, soundtrack, G, Q, A, Gear, fx: fxLayer };
   wireUI();
+  applyTouchMode();
   setupInput();
   renderer.snapCamera(43.5, 42, 'attract');
   requestAnimationFrame((t) => { lastFrame = t; requestAnimationFrame(frame); });

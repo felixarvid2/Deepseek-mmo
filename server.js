@@ -16,6 +16,7 @@ import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsVi
 import { FISH, FORAGE, SHRINES, SHRINE_MS, DIG, shrineCost, SPOTS, SPOT_BY_ID, rollFish, emptyField, resetSpots } from './shared/activities.js';
 import { ITEM_BY_ID, SCHOOL_BY_ID, INV_MAX, SLOTS, sanitizeGear, gearBonus, trinketMods, sumMods, emptyMods, rollTrinket, sellValue, rollDrop, PROC_STYLE, FORGE_SLOTS, forgeCost, forgeRoll } from './shared/gear.js';
 import { BOUNTY_NPC, ensureBounties, creditBounty, claimBounty, bountiesView } from './shared/bounties.js';
+import { RIFT, RIFT_NPC, RIFT_CACHE, HEROIC, PARTY, riftWaveSpec, riftWaveReward } from './shared/endgame.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Place side activity spots clear of every quest area.
@@ -42,6 +43,7 @@ function syncChar(p) {
     hp: Math.max(1, Math.round(p.hp)), sp: Math.max(0, Math.round(p.sp)),
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), lastSeen: Date.now(),
     quests: storeQuestLog(p.quests), field: p.field, bounties: p.bounties || [],
+    riftEssence: p.riftEssence || 0, riftBest: p.riftBest || 0, riftRuns: p.riftRuns || 0, heroic: !!p.heroic,
     gear: { equipped: { ...p.gear.equipped }, inventory: [...p.gear.inventory] },
     blessing: p.blessing ? { zone: p.blessing.zone, until: p.blessing.until } : null,
   });
@@ -65,6 +67,8 @@ const monsters = new Map();    // numeric id -> monster
 let nextMonsterId = 1;
 let nextSummonId = 1;
 let boss = null;
+const parties = new Map();     // party id -> { id, leader, members: [player id] }
+let nextPartyId = 1;
 const spotState = new Map(); // activity spot id -> { nextAt } (forage and chest respawn timers)
 const recentChats = [];
 let lastTick = Date.now();
@@ -181,6 +185,9 @@ function makeRuntime(c) {
     followRange: 2, followRepathAt: 0, moving: false, facing: 1, cd: [0, 0, 0, 0, 0, 0, 0],
     basicReadyAt: 0, flaskReadyAt: 0, shield: 0, shieldUntil: 0, dead: false, respawnAt: 0, lastChatAt: 0,
     fish: null, collectReadyAt: 0, summons: [], blessing: null, mods: emptyMods(), _spSyncAt: 0,
+    rift: null, riftEssence: Math.max(0, Math.floor(Number(c.riftEssence) || 0)),
+    riftBest: Math.max(0, Math.floor(Number(c.riftBest) || 0)), riftRuns: Math.max(0, Math.floor(Number(c.riftRuns) || 0)),
+    heroic: !!c.heroic, invite: null, partyId: null,
   };
   p.quests = loadQuestLog(c.quests, Date.now());
   p.field = loadField(c.field);
@@ -216,6 +223,13 @@ function selfView(p) {
     bounties: bountiesView(p.bounties),
     gear: { equipped: { weapon: p.gear.equipped.weapon || null, armor: p.gear.equipped.armor || null, trinket: p.gear.equipped.trinket || null }, inventory: [...p.gear.inventory] },
     blessing: p.blessing && p.blessing.until > Date.now() ? { zone: p.blessing.zone, name: p.blessing.name, desc: p.blessing.desc, until: p.blessing.until } : null,
+    rift: {
+      essence: p.riftEssence || 0, best: p.riftBest || 0, runs: p.riftRuns || 0, unlock: RIFT.unlockLevel,
+      active: !!(p.rift && p.rift.active), wave: p.rift ? p.rift.wave || 0 : 0, nextAt: p.rift ? p.rift.nextAt || 0 : 0,
+      left: p.rift && p.rift.active ? (p.rift.monsters || []).filter((id) => monsters.has(id)).length : 0, heroic: !!p.heroic,
+    },
+    party: partyView(p),
+    partyInvite: p.invite ? { fromName: p.invite.fromName, expiresAt: p.invite.at + PARTY.inviteMs } : null,
     fishing: p.fish ? { state: p.fish.state, x: +p.fish.x.toFixed(2), y: +p.fish.y.toFixed(2), until: p.fish.until || 0 } : null,
   };
 }
@@ -513,6 +527,8 @@ function yukaMove(m, tx, ty, step, dt) {
 function applyMonsterHit(m, p, rawAtk, opts = {}) {
   if (p.dead) return;
   const now = Date.now();
+  // Heroic Mode: Alphas and the world boss hit a heroic hero harder.
+  if (p.heroic && m && !m.rift && !m.quest && (m.elite || m.def.boss)) rawAtk *= HEROIC.dmgTakenMult;
   let dmg = Math.max(1, rawAtk * (0.92 + Math.random() * 0.16) - p.def * 0.45);
   let absorbed = 0;
   if (p.shield > 0 && p.shieldUntil > now) {
@@ -538,6 +554,7 @@ function killPlayer(p, src) {
   p.dead = true; p.hp = 0; p.shield = 0; p.shieldUntil = 0;
   p.path = []; p.pathGoal = null; p.followId = null; p.followAttack = false; p.input = { x: 0, y: 0 }; p.moving = false; p.fish = null;
   p.summons = [];
+  if (p.rift) endRift(p, 'die');
   const lost = Math.floor(p.credits * PROGRESSION.deathCreditLoss);
   p.credits = Math.max(0, p.credits - lost);
   p.respawnAt = now + PROGRESSION.deathRespawnMs;
@@ -735,8 +752,14 @@ function doPlayerDamage(p, m, rawAtk, opts = {}) {
     if (now > (p._qblockAt || 0)) { p._qblockAt = now + 4000; sendToast(p, 'This trial belongs to another hero.', 'info'); }
     return 0;
   }
+  if (m.rift && m.rift.owner !== p.id) {
+    if (now > (p._qblockAt || 0)) { p._qblockAt = now + 4000; sendToast(p, 'That rift belongs to another hero.', 'info'); }
+    return 0;
+  }
   const effDef = m.armor * (1 - (opts.pierce || 0));
   let dmg = Math.max(1, rawAtk - effDef * 0.55);
+  // Heroic Mode: a heroic hero deals less damage to Alphas and the world boss.
+  if (p.heroic && !m.rift && !m.quest && (m.elite || m.def.boss)) dmg *= HEROIC.dmgDealtMult;
   dmg *= 0.92 + Math.random() * 0.16;
   const crit = Math.random() < 0.12;
   if (crit) dmg *= 1.55;
@@ -976,12 +999,13 @@ function tickSummons(now, dt) {
       s.moving = false;
       let t = s.targetId ? monsters.get(s.targetId) : null;
       if (t && (!t.alive || ownerInHub || Math.hypot(t.x - p.x, t.y - p.y) > 16
-        || Math.hypot(t.x - s.x, t.y - s.y) > 12 || (t.quest && t.quest.owner !== p.id))) t = null;
+        || Math.hypot(t.x - s.x, t.y - s.y) > 12 || (t.quest && t.quest.owner !== p.id) || (t.rift && t.rift.owner !== p.id))) t = null;
       if (!t && !ownerInHub) {
         let best = null, bd = SUMMON.seek;
         for (const m of monsters.values()) {
           if (!m.alive) continue;
           if (m.quest && m.quest.owner !== p.id) continue;
+          if (m.rift && m.rift.owner !== p.id) continue;
           const away = Math.hypot(m.x - p.x, m.y - p.y);
           if (away > 14) continue;
           const d = Math.min(Math.hypot(m.x - s.x, m.y - s.y), away + 1.5);
@@ -1029,7 +1053,7 @@ function tickSummons(now, dt) {
 
 // ------------------------------------------------------------------ gear procs & drops
 function canProcHit(p, m) {
-  return m && m.alive && (!m.quest || m.quest.owner === p.id);
+  return m && m.alive && (!m.quest || m.quest.owner === p.id) && (!m.rift || m.rift.owner === p.id);
 }
 
 function gearProcCast(p, proc, tx, ty) {
@@ -1227,11 +1251,41 @@ function onMonsterDeath(m, killer) {
     else for (const [qid, run] of Object.entries(owner?.quests?.active || {})) if (run.monsters) run.monsters = run.monsters.filter((id) => id !== m.id);
     return;
   }
+  if (m.rift) {
+    // Rift creatures belong to one hero and vanish when they fall.
+    m.respawnAt = Infinity; m.dmg.clear();
+    broadcast({
+      t: 'fx', e: {
+        type: 'mdeath', id: m.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), boss: false, elite: m.elite ? 1 : 0,
+        color: m.def.color, scale: (m.def.scale || 1) * (m.scaleMult || 1) * (m.elite ? ELITE.scaleMult : 1),
+      },
+    });
+    const owner = players.get(m.rift.owner);
+    monsters.delete(m.id);
+    if (owner && owner.rift && owner.rift.active) {
+      owner.rift.monsters = (owner.rift.monsters || []).filter((id) => id !== m.id);
+      const rw = m.rewardMult || 1;
+      const xp = Math.max(1, Math.round(m.def.xp * rw));
+      const jxp = Math.max(1, Math.round(m.def.jobXp * rw));
+      const cr = Math.max(1, Math.round(m.def.credits * rw));
+      award(owner, xp, jxp, cr);
+      const sh = m.elite ? (Math.random() < 0.6 ? 2 : 1) : 1;
+      owner.shards = (owner.shards || 0) + sh;
+      const healPct = (owner.mods && owner.mods.healOnKillPct) || 0;
+      if (healPct > 0 && !owner.dead && owner.hp < owner.maxHp) owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(owner.maxHp * healPct / 100));
+      sendToast(owner, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits  ·  +${sh} shard${sh > 1 ? 's' : ''}`, 'reward');
+      if (m.elite) maybeDropGear(owner, m);
+      sendSelf(owner);
+      if (!owner.rift.monsters.length) riftWaveCleared(owner);
+    }
+    saveSoon();
+    return;
+  }
   if (m.def.boss) { m.respawnAt = now + BOSS.respawnMs; m.x = m.homeX; m.y = m.homeY; }
   else m.respawnAt = now + 8500 + Math.random() * 5500;
 
   let entries = [...m.dmg.entries()].filter(([pid, rec]) => rec.last > now - 25000 && players.has(pid));
-  if (!entries.length && players.has(killer.id)) entries = [[killer.id, { amount: 1, last: now }]];
+  if (!entries.length && killer && players.has(killer.id)) entries = [[killer.id, { amount: 1, last: now }]];
   const total = entries.reduce((a, [, r]) => a + r.amount, 0) || 1;
   const bonus = entries.length > 1 ? 1.2 : 1;
   for (const [pid, rec] of entries) {
@@ -1239,16 +1293,25 @@ function onMonsterDeath(m, killer) {
     if (!pl) continue;
     const share = entries.length === 1 ? 1 : rec.amount / total;
     const rw = m.elite ? ELITE.rewardMult : 1;
-    const xp = Math.max(1, Math.round(m.def.xp * rw * bonus * share));
-    const jxp = Math.max(1, Math.round(m.def.jobXp * rw * bonus * share));
-    const cr = Math.max(1, Math.round(m.def.credits * rw * bonus * share));
+    // Heroic Mode: Alphas and the world boss pay a heroic hero much more.
+    const heroicHit = !!pl.heroic && (m.elite || !!m.def.boss);
+    const hr = heroicHit ? HEROIC.rewardMult : 1;
+    const xp = Math.max(1, Math.round(m.def.xp * rw * hr * bonus * share));
+    const jxp = Math.max(1, Math.round(m.def.jobXp * rw * hr * bonus * share));
+    const cr = Math.max(1, Math.round(m.def.credits * rw * hr * bonus * share));
     award(pl, xp, jxp, cr);
-    const sh = m.def.boss ? 10 : m.elite ? (Math.random() < 0.55 ? 2 : 1) : (Math.random() < 0.28 ? 1 : 0);
+    let sh = m.def.boss ? 10 : m.elite ? (Math.random() < 0.55 ? 2 : 1) : (Math.random() < 0.28 ? 1 : 0);
+    let essence = 0;
+    if (heroicHit) {
+      sh += m.def.boss ? HEROIC.shardBonusBoss : HEROIC.shardBonusElite;
+      essence = m.def.boss ? HEROIC.essenceBoss : HEROIC.essenceAlpha;
+      pl.riftEssence = (pl.riftEssence || 0) + essence;
+    }
     if (sh) pl.shards = (pl.shards || 0) + sh;
     const doneB = creditBounty(pl.bounties, m.zone, m.type);
     const healPct = (pl.mods && pl.mods.healOnKillPct) || 0;
     if (healPct > 0 && !pl.dead && pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + Math.round(pl.maxHp * healPct / 100));
-    sendToast(pl, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits${sh ? `  ·  +${sh} shard${sh > 1 ? 's' : ''}` : ''}`, 'reward');
+    sendToast(pl, `Defeated ${monsterLabel(m)}${heroicHit ? ' (Heroic)' : ''}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits${sh ? `  ·  +${sh} shard${sh > 1 ? 's' : ''}` : ''}${essence ? `  ·  +${essence} Rift Essence` : ''}`, 'reward');
     for (const b of doneB) {
       const md = MONSTERS[b.type] || { name: b.type };
       const zb = ZONE_BY_ID[b.zone] || { name: b.zone };
@@ -1256,6 +1319,24 @@ function onMonsterDeath(m, killer) {
     }
     sendSelf(pl);
     maybeDropGear(pl, m);
+  }
+  // Party share: the killer's party members nearby get part of the reward, even without a hit.
+  const kp = killer ? partyOf(killer) : null;
+  if (kp) {
+    const helped = new Set(entries.map(([pid]) => pid));
+    for (const pid of kp.members) {
+      if (helped.has(pid)) continue;
+      const pl = players.get(pid);
+      if (!pl || pl.dead || !pl.ws) continue;
+      if (Math.hypot(pl.x - m.x, pl.y - m.y) > PARTY.shareRange) continue;
+      const rw = m.elite ? ELITE.rewardMult : 1;
+      const xp = Math.max(1, Math.round(m.def.xp * rw * bonus * PARTY.shareXp));
+      const jxp = Math.max(1, Math.round(m.def.jobXp * rw * bonus * PARTY.shareXp));
+      const cr = Math.max(1, Math.round(m.def.credits * rw * bonus * PARTY.shareCredits));
+      award(pl, xp, jxp, cr, { kill: false });
+      sendToast(pl, `Party share: ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits`, 'reward');
+      sendSelf(pl);
+    }
   }
   m.dmg.clear();
   broadcast({
@@ -2010,6 +2091,291 @@ function handleCollect(p, msg, now) {
   else if (spot.kind === 'shrine') offerShrine(p, spot, now);
 }
 
+// ------------------------------------------------------------------ parties
+function partyOf(p) { return p && p.partyId ? parties.get(p.partyId) || null : null; }
+function partyView(p) {
+  const party = partyOf(p);
+  if (!party) return null;
+  return {
+    id: party.id, leader: party.leader, max: PARTY.max,
+    members: party.members.map((id) => {
+      const m = players.get(id), c = chars[id];
+      return {
+        id, name: m ? m.name : (c && c.name) || '???', cls: m ? m.cls : (c && c.cls) || 'vanguard',
+        tier: m ? m.tier : (c && c.tier) || 1, level: m ? m.level : (c && c.level) || 1,
+        leader: id === party.leader, online: !!m, dead: m ? !!m.dead : false,
+      };
+    }),
+  };
+}
+function sendSelfParty(party) {
+  for (const id of party.members) { const m = players.get(id); if (m) sendSelf(m); }
+}
+function leaveParty(p, quiet = false) {
+  const party = partyOf(p);
+  if (!party) { p.partyId = null; return; }
+  party.members = party.members.filter((id) => id !== p.id);
+  p.partyId = null;
+  if (!party.members.length) parties.delete(party.id);
+  else {
+    if (party.leader === p.id) party.leader = party.members[0];
+    sendSelfParty(party);
+  }
+  if (!quiet) { sendToast(p, 'You left the party.', 'info'); sendSelf(p); }
+}
+function handleParty(p, msg) {
+  const act = String(msg.action || '');
+  if (act === 'invite') {
+    const raw = String(msg.name || '').trim();
+    const name = raw.toLowerCase();
+    if (!name) return;
+    if (name === p.name.toLowerCase()) { sendToast(p, 'You cannot invite yourself.', 'warn'); return; }
+    const target = [...players.values()].find((o) => o.name.toLowerCase() === name);
+    if (!target) { sendToast(p, `No hero named ${raw} is online.`, 'warn'); return; }
+    if (target.id === p.id) return;
+    let party = partyOf(p);
+    if (party && target.partyId === party.id) { sendToast(p, `${target.name} is already in your party.`, 'info'); return; }
+    if (target.partyId) { sendToast(p, `${target.name} is already in another party.`, 'warn'); return; }
+    if (!party) {
+      const id = 'pt' + (nextPartyId++);
+      party = { id, leader: p.id, members: [p.id] };
+      parties.set(id, party); p.partyId = id;
+      sendSelf(p);
+    }
+    if (party.members.length >= PARTY.max) { sendToast(p, `Your party is full (${PARTY.max} heroes).`, 'warn'); return; }
+    target.invite = { partyId: party.id, fromId: p.id, fromName: p.name, at: Date.now() };
+    sendToast(p, `Invited ${target.name} to your party.`, 'info');
+    sendToast(target, `${p.name} invites you to a party. Accept it in the party window (P).`, 'quest');
+    sendSelf(target);
+    return;
+  }
+  if (act === 'accept') {
+    const inv = p.invite;
+    if (!inv) return;
+    p.invite = null;
+    if (Date.now() - inv.at > PARTY.inviteMs) { sendToast(p, 'That party invite expired.', 'info'); sendSelf(p); return; }
+    const party = parties.get(inv.partyId);
+    if (!party || !party.members.includes(inv.fromId)) { sendToast(p, 'That party is no longer together.', 'warn'); sendSelf(p); return; }
+    if (party.members.length >= PARTY.max) { sendToast(p, 'That party is full.', 'warn'); sendSelf(p); return; }
+    if (p.partyId) leaveParty(p, true);
+    party.members.push(p.id); p.partyId = party.id;
+    sendToast(p, 'You joined the party.', 'quest');
+    for (const id of party.members) {
+      const m = players.get(id);
+      if (m && m.id !== p.id) sendToast(m, `${p.name} joined the party.`, 'info');
+    }
+    sendSelfParty(party);
+    return;
+  }
+  if (act === 'decline') {
+    if (!p.invite) return;
+    p.invite = null;
+    sendToast(p, 'Invite declined.', 'info');
+    sendSelf(p);
+    return;
+  }
+  if (act === 'leave') { leaveParty(p); return; }
+  if (act === 'kick') {
+    const party = partyOf(p);
+    if (!party || party.leader !== p.id) return;
+    const id = String(msg.id || '');
+    if (id === p.id || !party.members.includes(id)) return;
+    const t = players.get(id);
+    if (t) { t.partyId = null; sendToast(t, `You were removed from the party by ${p.name}.`, 'warn'); sendSelf(t); }
+    party.members = party.members.filter((x) => x !== id);
+    sendToast(p, 'Member removed from the party.', 'info');
+    sendSelfParty(party);
+  }
+}
+
+// ------------------------------------------------------------------ the Endless Rift
+function hubSpotNear(npc) {
+  for (let r = 1.4; r <= 4.5; r += 0.4) {
+    for (let a = 0; a < 16; a++) {
+      const ang = a * Math.PI / 8;
+      const x = npc.x + Math.cos(ang) * r, y = npc.y + Math.sin(ang) * r;
+      if (isWalkable(x, y, 0.3) && zoneAt(x, y) === 'hub') return { x, y };
+    }
+  }
+  return nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y);
+}
+function riftMonsterSpot(i, count) {
+  const a = RIFT.arena;
+  const ang = (i / Math.max(1, count)) * Math.PI * 2 + 0.35;
+  for (let k = 0; k < 12; k++) {
+    const r = RIFT.spawnRadius - (k % 3) * 0.35;
+    const aa = ang + k * 0.5;
+    const x = a.x + Math.cos(aa) * r, y = a.y + Math.sin(aa) * r;
+    if (isWalkable(x, y, 0.4) && Math.hypot(x - a.x, y - a.y) <= a.r - 0.4) return { x, y };
+  }
+  return { x: a.x, y: a.y - 2 };
+}
+function addRiftMonster(p, type, wave, spec, idx, total, opts = {}) {
+  const s = riftMonsterSpot(idx, total);
+  const def = MONSTERS[type];
+  const m = createMonster(type, s.x, s.y, {
+    elite: !!opts.elite,
+    hpMult: opts.hpMult ?? spec.hpMult,
+    atkMult: opts.atkMult ?? spec.atkMult,
+    defMult: opts.defMult ?? spec.defMult,
+    scaleMult: opts.scaleMult ?? (1.04 + Math.min(0.22, wave * 0.01)),
+    speedMult: 1.04,
+    name: opts.name || `Rift ${def.name}`,
+  });
+  m.rift = { owner: p.id, wave, level: spec.level };
+  m.rewardMult = opts.rewardMult ?? spec.rewardMult;
+  m.aggro = 40;
+  m.nextAttackAt = Date.now() + 700;
+  return m;
+}
+function spawnRiftWave(p, wave) {
+  const r = p.rift;
+  if (!r) return;
+  const spec = riftWaveSpec(wave);
+  const ids = [];
+  const total = spec.types.length + (spec.echo ? 1 : 0) + (spec.devourer ? 1 : 0);
+  let idx = 0;
+  for (const type of spec.types) {
+    const m = addRiftMonster(p, type, wave, spec, idx++, total);
+    ids.push(m.id);
+  }
+  if (spec.echo) {
+    const def = MONSTERS[spec.echoType];
+    const m = addRiftMonster(p, spec.echoType, wave, spec, idx++, total, {
+      elite: true, name: `Hardened ${def.name}`,
+      hpMult: spec.hpMult * 1.15, atkMult: spec.atkMult * 1.1, defMult: spec.defMult * 1.1,
+      scaleMult: 1.24, rewardMult: spec.rewardMult * 1.2,
+    });
+    ids.push(m.id);
+  }
+  if (spec.devourer) {
+    const m = addRiftMonster(p, 'aether_wyrm', wave, spec, idx++, total, {
+      elite: true, name: 'Rift Devourer',
+      hpMult: spec.hpMult * 2.1, atkMult: spec.atkMult * 1.2, defMult: spec.defMult * 1.2,
+      scaleMult: 1.55, rewardMult: spec.rewardMult * 1.6,
+    });
+    ids.push(m.id);
+  }
+  p.rift = { owner: p.id, active: true, wave, nextAt: 0, monsters: ids, startedAt: r.startedAt || Date.now() };
+  sendToast(p, `Rift wave ${wave} begins! ${total} creature${total > 1 ? 's' : ''} step out of the rift.`, 'quest');
+  sendSelf(p);
+}
+function riftWaveCleared(p) {
+  const r = p.rift;
+  if (!r || !r.active) return;
+  const wave = r.wave;
+  if (wave > (p.riftBest || 0)) p.riftBest = wave;
+  const rw = riftWaveReward(wave);
+  award(p, rw.xp, rw.jobXp, rw.credits, { kill: false });
+  p.shards = (p.shards || 0) + (rw.shards || 0);
+  p.riftEssence = (p.riftEssence || 0) + rw.essence;
+  const parts = [`+${rw.xp} XP`, `+${rw.jobXp} JP`, `+${rw.credits} credits`, `+${rw.essence} Rift Essence`];
+  if (rw.shards) parts.push(`+${rw.shards} shards`);
+  sendToast(p, `Rift wave ${wave} cleared! ${parts.join('  ·  ')}`, 'levelup');
+  broadcast({ t: 'fx', e: { type: 'questdone', pid: p.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2) } });
+  r.active = false; r.nextAt = Date.now() + RIFT.waveDelayMs; r.monsters = [];
+  sendSelf(p); saveSoon();
+}
+function endRift(p, reason, quiet = false) {
+  if (!p.rift) return;
+  const wave = p.rift.wave || 0;
+  const wasActive = p.rift.active;
+  for (const id of p.rift.monsters || []) monsters.delete(id);
+  p.rift = null;
+  if (quiet) return;
+  if (reason === 'leave') sendToast(p, `You step out of the Rift${wasActive ? ` at wave ${wave}` : ''}. Best wave: ${p.riftBest || 0}.`, 'info');
+  else if (reason === 'die') sendToast(p, `The Rift claims you at wave ${wave}. Best wave: ${p.riftBest || 0}.`, 'warn');
+  else if (reason === 'exit') sendToast(p, `You left the Rift arena. Your run ended at wave ${wave}.`, 'info');
+  sendSelf(p); saveSoon();
+}
+function handleRift(p, msg, now) {
+  const act = String(msg.action || '');
+  const npc = NPCS.find((n) => n.id === RIFT_NPC);
+  const nearSera = !!(npc && dist(p, npc) <= 8);
+  if (act === 'start') {
+    if (p.dead) return;
+    if (!nearSera) { sendToast(p, 'Speak to Riftkeeper Sera in Nexus Haven to enter the Endless Rift.', 'warn'); return; }
+    if (p.level < RIFT.unlockLevel) { sendToast(p, `The Endless Rift opens at level ${RIFT.unlockLevel}. Return when you are stronger.`, 'warn'); return; }
+    if (p.rift && p.rift.active) { sendToast(p, 'You are already in the Endless Rift.', 'info'); return; }
+    if (p.rift) endRift(p, 'leave', true);
+    cancelFishing(p);
+    p.path = []; p.pathGoal = null; p.input = { x: 0, y: 0 }; p.followId = null; p.followAttack = false; p.moving = false;
+    p.shield = 0; p.shieldUntil = 0;
+    p.x = RIFT.arena.x; p.y = RIFT.arena.y;
+    p.rift = { owner: p.id, active: false, wave: 0, nextAt: now + RIFT.firstDelayMs, monsters: [], startedAt: now };
+    p.riftRuns = (p.riftRuns || 0) + 1;
+    broadcast({ t: 'fx', e: { type: 'ping', x: RIFT.arena.x, y: RIFT.arena.y, color: '#c9a6ff' } });
+    sendToast(p, 'You step into the Endless Rift. The first wave gathers…', 'quest');
+    sendSelf(p); saveSoon();
+  } else if (act === 'leave') {
+    if (!p.rift) return;
+    endRift(p, 'leave');
+    if (zoneAt(p.x, p.y) === 'rift') {
+      const spot = npc ? hubSpotNear(npc) : nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y);
+      p.x = spot.x; p.y = spot.y;
+      broadcast({ t: 'fx', e: { type: 'ping', x: spot.x, y: spot.y, color: '#c9a6ff' } });
+      sendSelf(p); saveSoon();
+    }
+  } else if (act === 'heroic') {
+    if (p.dead) return;
+    if (!nearSera) { sendToast(p, 'Speak to Riftkeeper Sera in Nexus Haven to change Heroic Mode.', 'warn'); return; }
+    if (p.level < HEROIC.unlockLevel) { sendToast(p, `Heroic Mode opens at level ${HEROIC.unlockLevel}.`, 'warn'); return; }
+    p.heroic = !p.heroic;
+    sendToast(p, p.heroic
+      ? 'Heroic Mode is ON. Alphas and the Aether Leviathan are much stronger and take longer to fell, but they pay Rift Essence and extra rewards.'
+      : 'Heroic Mode is OFF. Alphas and the Aether Leviathan return to normal.', p.heroic ? 'quest' : 'info');
+    sendSelf(p); saveSoon();
+  } else if (act === 'cache') {
+    if (p.dead) return;
+    if (!nearSera) { sendToast(p, 'Speak to Riftkeeper Sera in Nexus Haven to open a Rift Cache.', 'warn'); return; }
+    if ((p.riftEssence || 0) < RIFT.cacheCost) { sendToast(p, `A Rift Cache costs ${RIFT.cacheCost} Rift Essence. Clear Rift waves to earn more.`, 'warn'); return; }
+    p.riftEssence -= RIFT.cacheCost;
+    p.shards = (p.shards || 0) + RIFT_CACHE.shards;
+    p.credits += RIFT_CACHE.credits;
+    broadcast({ t: 'fx', e: { type: 'ping', x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: '#c9a6ff' } });
+    sendToast(p, `Rift Cache opened: +${RIFT_CACHE.credits} credits  ·  +${RIFT_CACHE.shards} Aether Shards.`, 'reward');
+    const slot = Math.random() < 0.5 ? 'weapon' : 'armor';
+    const id = forgeRoll(slot, RIFT_CACHE.ilvl);
+    if (id) grantItem(p, id, 'Rift Cache:');
+    else { sendSelf(p); saveSoon(); }
+  }
+}
+// Rift creatures chase only their owner and stay in the arena.
+function riftAI(m, now, dt) {
+  const owner = players.get(m.rift.owner);
+  const a = RIFT.arena;
+  if (!owner || owner.dead || !owner.ws || !owner.rift || !owner.rift.active || zoneAt(owner.x, owner.y) !== 'rift') return;
+  if (m.stunUntil && now < m.stunUntil) {
+    m.moving = false;
+    if (m.ai) m.ai.v.velocity.set(0, 0, 0);
+    return;
+  }
+  const spd = m.def.speed * (m.speedMult || 1);
+  const out = Math.hypot(m.x - a.x, m.y - a.y);
+  if (out > a.r - 0.25) { moveMonsterToward(m, a.x, a.y, Math.min(spd * dt, out - (a.r - 0.6))); return; }
+  m.aggroUntil = now + 9000;
+  const d = dist(m, owner);
+  if (d > m.def.range * 0.9) {
+    const want = d - m.def.range * 0.8 + 0.01;
+    const sp = Math.min(spd * dt, want);
+    if (d <= 18 && !yukaMove(m, owner.x, owner.y, sp, dt)) {
+      const ang = Math.atan2(owner.y - m.y, owner.x - m.x) + (Math.random() < 0.5 ? 1 : -1) * 0.9;
+      if (m.ai) m.ai.v.velocity.set(0, 0, 0);
+      moveMonsterToward(m, m.x + Math.cos(ang) * 2, m.y + Math.sin(ang) * 2, sp);
+    }
+  } else if (now >= m.nextAttackAt) {
+    m.nextAttackAt = now + Math.round(m.def.cd * 1000);
+    faceTarget(m, owner.x, owner.y);
+    broadcast({
+      t: 'fx', e: {
+        type: 'cast', sid: m.id, style: 'mhit', color: m.def.color, cls: 'monster', monster: true, basic: true,
+        x: +m.x.toFixed(2), y: +m.y.toFixed(2), tx: +owner.x.toFixed(2), ty: +owner.y.toFixed(2), radius: 0,
+      },
+    });
+    applyMonsterHit(m, owner, m.atk);
+  }
+}
+
 // ------------------------------------------------------------------ tick loop
 function tick() {
   const now = Date.now();
@@ -2031,6 +2397,14 @@ function tick() {
       if (now >= (p._spSyncAt || 0)) { p._spSyncAt = now + 1000; sendSelf(p); }
     }
     p.moving = false;
+    if (p.invite && now - p.invite.at > PARTY.inviteMs) { p.invite = null; sendSelf(p); }
+    if (p.rift) {
+      if (!p.rift.active) {
+        if (now >= p.rift.nextAt) spawnRiftWave(p, (p.rift.wave || 0) + 1);
+      } else if (zoneAt(p.x, p.y) !== 'rift') {
+        endRift(p, 'exit');
+      }
+    }
 
     if (p.followId) {
       const m = monsters.get(p.followId);
@@ -2073,6 +2447,7 @@ function tick() {
   for (const m of monsters.values()) {
     m.moving = false;
     if (!m.alive) {
+      if (m.rift) { monsters.delete(m.id); continue; }
       if (m.def.boss) {
         if (now >= m.respawnAt) {
           m.alive = true; m.hp = m.maxHp; m.x = m.homeX; m.y = m.homeY; m.targetId = null;
@@ -2093,7 +2468,7 @@ function tick() {
       }
       continue;
     }
-    if (m.def.boss) bossAI(m, now, dt); else monsterAI(m, now, dt);
+    if (m.rift) riftAI(m, now, dt); else if (m.def.boss) bossAI(m, now, dt); else monsterAI(m, now, dt);
   }
 
   if (tickCount % 3 === 0) broadcastSnap(now);
@@ -2118,6 +2493,7 @@ function broadcastSnap(now) {
       i: m.id, k: m.type, x: +m.x.toFixed(2), y: +m.y.toFixed(2), h: Math.max(0, Math.round(m.hp)), m: m.maxHp,
       v: m.moving ? 1 : 0, f: m.facing, t: m.targetId || 0, e: m.elite ? 1 : 0,
       q: m.quest ? 1 : 0, ...(m.customName ? { n: m.customName, sm: m.scaleMult || 1 } : {}), ...(m.warded ? { w: 1 } : {}),
+      ...(m.rift ? { rf: 1, rw: m.rift.wave, rl: m.rift.level || 0 } : {}),
     });
   }
   broadcast({ t: 'snap', ts: now, p: ps, m: ms, s: ss, ev, boss: bossView() });
@@ -2172,6 +2548,8 @@ function attachPlayer(ws, char) {
     const s = nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y); p.x = s.x; p.y = s.y;
   }
   if (!isWalkable(p.x, p.y, 0.27)) { const s = nearestFreeSpot(p.x, p.y); p.x = s.x; p.y = s.y; }
+  // A hero who logs in inside the Rift arena without a run goes back to Nexus Haven.
+  if (!p.rift && zoneAt(p.x, p.y) === 'rift') { const s = nearestFreeSpot(WORLD.spawn.x, WORLD.spawn.y); p.x = s.x; p.y = s.y; }
   p.shield = 0; p.shieldUntil = 0; p.respawnAt = 0;
   refresh(p);
   p.hp = clamp(p.hp, 1, p.maxHp); p.sp = clamp(p.sp, 0, p.maxSp);
@@ -2236,6 +2614,8 @@ function handleMessage(ws, msg) {
     case 'gear': handleGear(p, msg, now); break;
     case 'forge': handleForge(p, msg); break;
     case 'bounty': handleBounty(p, msg); break;
+    case 'rift': handleRift(p, msg, now); break;
+    case 'party': handleParty(p, msg); break;
     case 'ping': send(ws, { t: 'pong', ts: now }); break;
     case 'chat': {
       if (now - p.lastChatAt < 650) return;
@@ -2273,6 +2653,9 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     const p = ws.player;
     if (!p || p.ws !== ws) return;
+    if (p.rift) endRift(p, 'disconnect', true);
+    p.invite = null;
+    if (p.partyId) leaveParty(p, true);
     players.delete(p.id);
     suspendQuests(p);
     syncChar(p);

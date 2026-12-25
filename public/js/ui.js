@@ -3,6 +3,7 @@ import * as G from '/shared/game-data.js';
 import * as Q from '/shared/quests.js';
 import * as A from '/shared/activities.js';
 import * as Gear from '/shared/gear.js';
+import { RIFT, RIFT_CACHE, HEROIC, PARTY } from '/shared/endgame.js';
 
 const ROMAN = G.TIER_ROMAN;
 const TIER_LABEL = ['BASE CLASS', 'EVOLVED CLASS', 'ASCENDED CLASS', 'SUPER CLASS'];
@@ -63,8 +64,15 @@ export class UI {
       gearModal: $('gear-modal'), gearBody: $('gear-body'),
       forgeModal: $('forge-modal'), forgeBody: $('forge-body'),
       bountyModal: $('bounty-modal'), bountyBody: $('bounty-body'),
+      meHeroic: $('me-heroic'), btnParty: $('btn-party'), btnTouch: $('btn-touch'),
+      partyPanel: $('party-panel'), partyList: $('party-list'), partyCount: $('party-count'),
+      partyInvite: $('party-invite'), partyInviteText: $('party-invite-text'), partyInviteAccept: $('party-invite-accept'), partyInviteDecline: $('party-invite-decline'),
+      partyModal: $('party-modal'), partyBody: $('party-body'),
+      riftModal: $('rift-modal'), riftBody: $('rift-body'), riftBar: $('rift-bar'), riftWave: $('rift-wave'), riftSub: $('rift-sub'),
+      touchUi: $('touch-ui'), joyBase: $('joy-base'), joyKnob: $('joy-knob'), tbtnUse: $('tbtn-use'), tbtnTarget: $('tbtn-target'), tbtnAttack: $('tbtn-attack'),
     };
     this._questSig = ''; this._choiceSig = null; this._questTargets = [];
+    this._partyInput = ''; this._partySig = null; this._riftSig = null; this._riftNpc = null; this._rosterSig = null; this._invSig = null; this._riftBarSig = null;
     this.buildClassCards();
     this.bindEvents();
   }
@@ -182,6 +190,38 @@ export class UI {
       const act = e.target.closest('[data-action]'); if (!act) return;
       this.audio.uiClick();
       if (act.dataset.action === 'claim' && this.cb.onBountyClaim) this.cb.onBountyClaim(act.dataset.id);
+    });
+    this.el.btnParty.addEventListener('click', () => { this.audio.uiClick(); this.togglePartyModal(); });
+    this.el.btnTouch.addEventListener('click', () => { this.audio.uiClick(); if (this.cb.onToggleTouch) this.cb.onToggleTouch(); });
+    this.el.partyModal.addEventListener('click', (e) => {
+      if (e.target === this.el.partyModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act || act.disabled) return;
+      this.audio.uiClick();
+      const action = act.dataset.action;
+      if (action === 'invite') {
+        const v = String(this._partyInput || '').trim(); if (!v) return;
+        if (this.cb.onPartyInvite) this.cb.onPartyInvite(v);
+        this._partyInput = ''; this.renderPartyModal(true);
+      } else if (action === 'leave') { if (this.cb.onPartyLeave) this.cb.onPartyLeave(); }
+      else if (action === 'kick') { if (this.cb.onPartyKick) this.cb.onPartyKick(act.dataset.id); }
+      else if (action === 'accept') { if (this.cb.onPartyAccept) this.cb.onPartyAccept(); }
+      else if (action === 'decline') { if (this.cb.onPartyDecline) this.cb.onPartyDecline(); }
+    });
+    this.el.partyBody.addEventListener('input', (e) => { if (e.target && e.target.id === 'party-invite-name') this._partyInput = e.target.value; });
+    this.el.partyBody.addEventListener('keydown', (e) => {
+      if (e.target && e.target.id === 'party-invite-name' && e.key === 'Enter') {
+        e.preventDefault(); const v = String(this._partyInput || '').trim(); if (!v) return;
+        if (this.cb.onPartyInvite) this.cb.onPartyInvite(v);
+        this._partyInput = ''; this.renderPartyModal(true);
+      }
+    });
+    this.el.partyInviteAccept.addEventListener('click', () => { this.audio.uiClick(); if (this.cb.onPartyAccept) this.cb.onPartyAccept(); });
+    this.el.partyInviteDecline.addEventListener('click', () => { this.audio.uiClick(); if (this.cb.onPartyDecline) this.cb.onPartyDecline(); });
+    this.el.riftModal.addEventListener('click', (e) => {
+      if (e.target === this.el.riftModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act || act.disabled) return;
+      this.audio.uiClick();
+      if (this.cb.onRift) this.cb.onRift(act.dataset.action);
     });
     this.el.questModal.addEventListener('click', (e) => {
       if (e.target === this.el.questModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
@@ -329,6 +369,9 @@ export class UI {
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden'); this.el.tooltip.classList.add('hidden');
     this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.journalModal.classList.add('hidden'); this.el.gearModal.classList.add('hidden');
     this.el.forgeModal.classList.add('hidden'); this.el.bountyModal.classList.add('hidden');
+    this.el.partyModal.classList.add('hidden'); this.el.riftModal.classList.add('hidden');
+    this.el.partyPanel.classList.add('hidden'); this.el.partyInvite.classList.add('hidden'); this.el.riftBar.classList.add('hidden'); this.el.meHeroic.classList.add('hidden');
+    this._partyInput = ''; this._partySig = null; this._riftSig = null; this._rosterSig = null; this._invSig = null; this._riftBarSig = null;
     this.el.questList.innerHTML = ''; this.el.questPanel.classList.add('hidden'); this._questSig = ''; this._choiceSig = null;
     this.state.modal = null;
     this.setupHero(you);
@@ -411,8 +454,8 @@ export class UI {
     const pctHp = Math.max(0, Math.round(m.h / Math.max(1, m.m) * 100));
     const elite = !!m.e && !def.boss;
     const title = m.n ? m.n : elite ? `${G.ELITE.label} ${def.name}` : def.name;
-    const kind = m.n ? (m.w ? 'Event champion · shield warded' : 'Event champion') : def.boss ? 'World Boss' : elite ? 'Elite Monster · 2.4× HP · 2.6× rewards' : 'Monster';
-    tip.innerHTML = `<b>${esc(title)}</b><span class="tip-sub">${kind} · Lv ${def.level}${zone ? ' · ' + esc(zone.name) : ''}</span>${esc(m.n && m.w ? 'A ward shields this foe. Break the wards around it first, then strike.' : def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
+    const kind = m.rf ? `Rift creature · Wave ${m.rw || 1}` : m.n ? (m.w ? 'Event champion · shield warded' : 'Event champion') : def.boss ? 'World Boss' : elite ? 'Elite Monster · 2.4× HP · 2.6× rewards' : 'Monster';
+    tip.innerHTML = `<b>${esc(title)}</b><span class="tip-sub">${kind} · Lv ${m.rl || def.level}${zone ? ' · ' + esc(zone.name) : ''}${this.state.me && this.state.me.rift && this.state.me.rift.heroic && (elite || def.boss) && !m.rf && !m.n ? ' · Heroic' : ''}</span>${esc(m.n && m.w ? 'A ward shields this foe. Break the wards around it first, then strike.' : def.desc)}<span class="tip-stat">HP ${m.h} / ${m.m} (${pctHp}%)${m.tid && this.state.me && m.tid === this.state.me.id ? ' · Attacking you' : ''}</span><span class="tip-stat">Click to attack</span>`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
   }
   showNpcTooltip(n, cx, cy) {
@@ -429,7 +472,8 @@ export class UI {
       const local = this.localPos();
       const near = Math.hypot(local.x - n.x, local.y - n.y) <= 5.2;
       extra = me && me.tier >= G.maxTierOf(me.cls) ? '<span class="tip-stat">You have reached your final form.</span>' : near ? '<span class="tip-stat tip-warn">Click or press E to talk about ascension</span>' : '<span class="tip-stat tip-warn">Click to walk over and talk</span>';
-    } else extra = '<span class="tip-stat tip-warn">Click to talk</span>';
+    } else if (n.role === 'rift') extra = '<span class="tip-stat tip-warn">Click or press F — Endless Rift, Heroic Mode and Rift Cache</span>';
+    else extra = '<span class="tip-stat tip-warn">Click to talk</span>';
     tip.innerHTML = `<b>${esc(n.name)}</b><span class="tip-sub" style="color:${n.color}">${esc(n.title)}</span>${esc(n.line)}${extra}`;
     tip.classList.remove('hidden'); this.positionTooltip(cx, cy);
   }
@@ -538,6 +582,8 @@ export class UI {
     else if (name === 'gear') this.el.gearModal.classList.remove('hidden');
     else if (name === 'forge') this.el.forgeModal.classList.remove('hidden');
     else if (name === 'bounty') this.el.bountyModal.classList.remove('hidden');
+    else if (name === 'party') { this.el.partyModal.classList.remove('hidden'); this.renderPartyModal(true); }
+    else if (name === 'rift') { this.el.riftModal.classList.remove('hidden'); this.renderRiftModal(); }
     else if (name === 'quest') this.el.questModal.classList.remove('hidden');
     else if (name === 'choice') this.el.choiceModal.classList.remove('hidden');
   }
@@ -545,6 +591,7 @@ export class UI {
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden');
     this.el.journalModal.classList.add('hidden'); this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.gearModal.classList.add('hidden');
     this.el.forgeModal.classList.add('hidden'); this.el.bountyModal.classList.add('hidden');
+    this.el.partyModal.classList.add('hidden'); this.el.riftModal.classList.add('hidden');
     if (clearState) this.state.modal = null;
     this.hideTooltip();
   }
@@ -670,6 +717,96 @@ export class UI {
       `<div class="journal-empty">Contracts ready to claim: <b>${ready}</b> of ${list.length}. Each claim pays out and a fresh contract takes its place.</div>` +
       (rows || `<div class="journal-empty">No contracts on the board right now.</div>`);
     this.el.bountyBody.querySelectorAll('canvas[data-npc-form]').forEach((c) => this.registerCanvas(c, Number(c.dataset.npcForm), 'idle', 1, 0));
+  }
+
+  // ------------------------------------------------------------------ party window
+  togglePartyModal() {
+    if (this.state.modal === 'party') { this.closeModals(); return; }
+    const me = this.state.me; if (!me || me.dead) return;
+    this.openModal('party');
+  }
+  partyRosterView(me) {
+    const party = me && me.party; if (!party) return null;
+    return party.members.map((m) => {
+      const lp = this.state.players && this.state.players.get(m.id);
+      return { ...m, hp: lp ? lp.h : 0, maxHp: lp ? lp.m : 0, zone: lp ? G.zoneAt(lp.x, lp.y) : '' };
+    });
+  }
+  partyModalSig() {
+    const me = this.state.me; if (!me) return '';
+    return JSON.stringify({
+      p: me.party ? me.party.members.map((m) => m.id + (m.leader ? '*' : '')) : null,
+      inv: me.partyInvite ? me.partyInvite.fromName : null, lv: me.level,
+      eq: me.gear ? Object.keys(me.gear.equipped || {}).length : 0,
+    });
+  }
+  renderPartyModal(force) {
+    const me = this.state.me, body = this.el.partyBody; if (!me || !body) return;
+    const sig = this.partyModalSig();
+    if (!force && sig === this._partySig && body.querySelector('#party-invite-name')) return;
+    this._partySig = sig;
+    const party = me.party;
+    const list = this.partyRosterView(me) || [];
+    let html = '';
+    if (me.partyInvite) {
+      html += `<div class="qd-quest turnin"><div class="qd-row"><span class="jq-ico">${icon('users')}</span><span class="qd-qname">Party invite from ${esc(me.partyInvite.fromName)}</span><span class="qd-status ready">Invite</span></div><div class="qd-text">${esc(me.partyInvite.fromName)} wants you in their party.</div><div class="qd-actions"><button type="button" class="btn gold" data-action="accept">Accept</button><button type="button" class="btn ghost" data-action="decline">Decline</button></div></div>`;
+    }
+    if (party) {
+      const rows = list.map((m) => {
+        const cls = G.CLASS_BY_ID[m.cls] || G.CLASSES[0];
+        const z = G.ZONE_BY_ID[m.zone];
+        return `<div class="party-row ${m.id === me.id ? 'self' : ''}"><span class="party-dot" style="background:${cls.color}"></span><div class="party-row-main"><div class="party-row-top"><b>${esc(m.name)}</b>${m.leader ? '<span class="party-leader">Leader</span>' : ''}<span class="party-row-meta">Lv ${m.level} ${esc(cls.name)}${z ? ' · ' + esc(z.name) : ''}${m.dead ? ' · fallen' : ''}</span></div><div class="party-hp"><div style="width:${pct(m.maxHp ? m.hp / m.maxHp : 0)}"></div></div></div>${party.leader === me.id && m.id !== me.id ? `<button type="button" class="btn ghost tiny-btn" data-action="kick" data-id="${esc(m.id)}">Remove</button>` : ''}</div>`;
+      }).join('');
+      html += `<div class="journal-section"><h3>Members <span>${list.length} / ${party.max}</span></h3><div class="party-rows">${rows}</div></div>`;
+    } else {
+      html += `<div class="journal-empty">You are not in a party. Invite another online hero by name to start one. A party holds up to ${PARTY.max} heroes.</div>`;
+    }
+    const full = !!(party && list.length >= party.max);
+    html += `<div class="party-invite-row"><input id="party-invite-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Hero name" value="${esc(this._partyInput || '')}" /><button type="button" class="btn gold" data-action="invite" ${full ? 'disabled' : ''}>Invite</button>${party ? '<button type="button" class="btn ghost" data-action="leave">Leave party</button>' : ''}</div>`;
+    html += `<div class="journal-empty">Party members within ${PARTY.shareRange} tiles share 50% XP and Job XP and 30% credits from each other's kills, even without a hit. Everyone who damages the same monster shares its full reward with a 20% bonus. Members show a green ring on the minimap.</div>`;
+    body.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------------ Endless Rift window
+  openRiftDialog(npc) {
+    const me = this.state.me; if (!me || me.dead) return;
+    this._riftNpc = npc; this._riftSig = null;
+    this.openModal('rift');
+  }
+  riftSig() {
+    const me = this.state.me; if (!me) return '';
+    const r = me.rift || {};
+    return [me.level, r.essence, r.best, r.runs || 0, r.active ? 1 : 0, r.wave, r.left || 0, r.heroic ? 1 : 0].join('|');
+  }
+  renderRiftModal() {
+    const me = this.state.me, body = this.el.riftBody; if (!me || !body) return;
+    this._riftSig = this.riftSig();
+    const r = me.rift || { essence: 0, best: 0, runs: 0, active: false, wave: 0, heroic: false };
+    const npc = this._riftNpc || G.NPCS.find((n) => n.id === 'rift');
+    const unlocked = me.level >= RIFT.unlockLevel;
+    const head = `<div class="qd-head"><div class="qd-portrait"><canvas width="100" height="100" data-npc-form="${npc && npc.form != null ? npc.form : 29}"></canvas></div><div class="qd-intro">“${esc((npc && npc.line) || '')}”</div></div>`;
+    const stats = `<div class="gear-totals"><span class="rw">Best wave ${r.best || 0}</span><span class="rw jp">Rift Essence ${r.essence || 0}</span><span class="rw cr">Runs ${r.runs || 0}</span><span class="rw">Heroic ${r.heroic ? 'ON' : 'OFF'}</span></div>`;
+    let riftBlock = '';
+    if (r.active) {
+      riftBlock = `<div class="qd-quest turnin"><div class="qd-row"><span class="jq-ico">${icon('rift')}</span><span class="qd-qname">Endless Rift · Wave ${r.wave}</span><span class="qd-status ready">In progress</span></div><div class="qd-text">${r.left || 0} creature${(r.left || 0) === 1 ? '' : 's'} remain in this wave. Each wave is harder than the last, and the waves never end.</div><div class="qd-actions"><button type="button" class="btn ghost" data-action="leave">Leave the Rift</button></div></div>`;
+    } else if (unlocked) {
+      riftBlock = `<div class="qd-quest"><div class="qd-row"><span class="jq-ico">${icon('rift')}</span><span class="qd-qname">Enter the Endless Rift</span><span class="qd-status ready">Level ${RIFT.unlockLevel}+</span></div><div class="qd-text">Sera opens a way to the pocket arena. Waves of rift creatures rise around you and grow stronger without end. Clear a wave for XP, Job XP, credits and <b>Rift Essence</b>; every fifth wave pays bonus Essence and Aether Shards, and every tenth wave sends the <b>Rift Devourer</b>. Falling, leaving the arena or logging out ends the run.</div><div class="qd-actions"><button type="button" class="btn gold" data-action="start">Enter the Endless Rift</button></div></div>`;
+    } else {
+      riftBlock = `<div class="journal-empty">The Endless Rift opens at <b>level ${RIFT.unlockLevel}</b>. You are level ${me.level}.</div>`;
+    }
+    let heroicBlock = `<div class="qd-locked"><b>Heroic Mode</b> — unlocks at level ${HEROIC.unlockLevel}.</div>`;
+    if (unlocked) {
+      heroicBlock = `<div class="qd-quest ${r.heroic ? 'turnin' : ''}"><div class="qd-row"><span class="jq-ico">${icon('crown')}</span><span class="qd-qname">Heroic Mode: ${r.heroic ? 'ON' : 'OFF'}</span><span class="qd-status ready">Hard mode</span></div><div class="qd-text">Alphas and the <b>Aether Leviathan</b> hit you ${Math.round((HEROIC.dmgTakenMult - 1) * 100)}% harder and take ${Math.round((1 - HEROIC.dmgDealtMult) * 100)}% less damage from you. In return they pay ${Math.round((HEROIC.rewardMult - 1) * 100)}% more XP, Job XP and credits, extra Aether Shards and <b>Rift Essence</b> (Alpha +${HEROIC.essenceAlpha}, Leviathan +${HEROIC.essenceBoss}).</div><div class="qd-actions"><button type="button" class="btn ${r.heroic ? 'ghost' : 'gold'}" data-action="heroic">Turn Heroic Mode ${r.heroic ? 'OFF' : 'ON'}</button></div></div>`;
+    }
+    const canCache = unlocked && (r.essence || 0) >= RIFT.cacheCost;
+    const cacheBlock = `<div class="qd-quest"><div class="qd-row"><span class="jq-ico">${icon('crystal')}</span><span class="qd-qname">Rift Cache</span><span class="qd-status ready">${RIFT.cacheCost} Rift Essence</span></div><div class="qd-text">Open a cache for +${RIFT_CACHE.credits} credits, +${RIFT_CACHE.shards} Aether Shards and a Rare-or-better weapon or armor piece near level ${RIFT_CACHE.ilvl}.</div><div class="qd-actions"><button type="button" class="btn ${canCache ? 'gold' : 'ghost'}" data-action="cache" ${canCache ? '' : 'disabled'}>${canCache ? `Open a Rift Cache (${RIFT.cacheCost} Rift Essence)` : `Needs ${RIFT.cacheCost} Rift Essence`}</button></div></div>`;
+    body.innerHTML = head + stats + riftBlock + heroicBlock + cacheBlock + `<div class="journal-empty">Sera must be near you to enter the Rift, change Heroic Mode or open a Cache. Your best wave, Rift Essence and runs save with your hero.</div>`;
+    body.querySelectorAll('canvas[data-npc-form]').forEach((c) => this.registerCanvas(c, Number(c.dataset.npcForm), 'idle', 1, 0));
+  }
+  setTouch(on) {
+    this.el.btnTouch.classList.toggle('on', !!on);
+    this.el.btnTouch.title = on ? 'Touch controls: on' : 'Touch controls: off';
+    document.body.classList.toggle('touch-on', !!on);
   }
 
   // ------------------------------------------------------------------ event quests UI
@@ -1009,11 +1146,11 @@ export class UI {
       el.targetFrame.classList.remove('hidden');
       const def = G.MONSTERS[m.k] || {};
       const zone = G.ZONE_BY_ID[G.zoneAt(m.x, m.y)];
-      const sig = `${id}|${m.h}|${m.m}|${m.n || ''}|${m.w || 0}`;
+      const sig = `${id}|${m.h}|${m.m}|${m.n || ''}|${m.w || 0}|${m.rf || 0}|${m.rw || 0}|${m.rl || 0}`;
       if (this._tgtSig !== sig) {
         this._tgtSig = sig;
         el.targetName.textContent = m.n || def.name || m.k;
-        el.targetLevel.textContent = `Lv ${def.level || '?'}${def.boss ? ' · Boss' : m.e ? ' · Champion' : ''}${m.w ? ' · Warded' : ''}`;
+        el.targetLevel.textContent = `Lv ${m.rl || def.level || '?'}${def.boss ? ' · Boss' : m.rf ? ` · Rift W${m.rw || 1}` : m.e ? ' · Champion' : ''}${m.w ? ' · Warded' : ''}`;
         el.targetFill.style.width = pct(m.h / Math.max(1, m.m));
         el.targetText.textContent = `${m.h} / ${m.m}`;
         el.targetSub.textContent = zone ? zone.name : '';
@@ -1042,7 +1179,7 @@ export class UI {
         el.bossFill.style.width = fillP;
         el.bossText.textContent = label;
       }
-      const sub = `Umbral Chasm · Lv ${G.MONSTERS[G.BOSS.type].level}`;
+      const sub = `Umbral Chasm · Lv ${G.MONSTERS[G.BOSS.type].level}${me.rift && me.rift.heroic ? ' · Heroic' : ''}`;
       if (el.bossSub.textContent !== sub) el.bossSub.textContent = sub;
     }
 
@@ -1082,6 +1219,7 @@ export class UI {
           else if (qs && qs.kind === 'available') ctxHtml = `${icon('quest')}Click or <b>F</b> — New quest: “${esc(qs.quest.name)}”`;
           else if (qs && qs.kind === 'active') ctxHtml = `${icon('quest')}Click or <b>F</b> — Talk about “${esc(qs.quest.name)}”`;
           else if (hn.role === 'bounty') ctxHtml = `${icon('quest')}Click or <b>F</b> — Bounty board${readyBounties ? ` (${readyBounties} ready)` : ''}`;
+          else if (hn.role === 'rift') ctxHtml = `${icon('rift')}Click or <b>F</b> — Endless Rift, Heroic Mode & Rift Cache`;
           else ctxHtml = `${icon('mark')}Click — Ask ${esc(hn.name)}${topic ? ' about ' + topic : ''}`;
         }
       }
@@ -1102,6 +1240,8 @@ export class UI {
       const bs = this.bountySig();
       if (bs !== this._bountySig) { const rook = G.NPCS.find((n) => n.id === 'bounty'); if (rook) this.openBountyDialog(rook); }
     }
+    if (st.modal === 'rift') { const rs = this.riftSig(); if (rs !== this._riftSig) this.renderRiftModal(); }
+    if (st.modal === 'party') { const ps = this.partyModalSig(); if (ps !== this._partySig) this.renderPartyModal(); }
     // event quests: tracker panel, choice window, context hint for nearby interactables
     this.maybeOpenChoice();
     this.renderQuestTracker(me);
@@ -1119,6 +1259,46 @@ export class UI {
       el.contextHint.innerHTML = v;
       el.contextHint.classList.toggle('hidden', !v);
     });
+
+    // party roster, invite prompt, Rift bar and Heroic chip
+    const pr = me.party;
+    const rv = pr ? (this.partyRosterView(me) || []) : [];
+    let rosterSig = pr ? 'p' : '';
+    if (pr) {
+      for (const m of rv) rosterSig += `${m.id}|${m.name}|${m.cls}|${m.level}|${m.leader ? 1 : 0}|${Math.round(m.hp)}/${m.maxHp}|${m.zone}|`;
+    }
+    this.set('roster', rosterSig, () => {
+      el.partyPanel.classList.toggle('hidden', !pr);
+      if (!pr) { el.partyList.innerHTML = ''; return; }
+      el.partyCount.textContent = `${rv.length} / ${pr.max}`;
+      el.partyList.innerHTML = rv.map((m) => {
+        const pcls = G.CLASS_BY_ID[m.cls] || G.CLASSES[0];
+        const z = G.ZONE_BY_ID[m.zone];
+        return `<div class="party-mini ${m.id === me.id ? 'self' : ''}"><span class="party-dot" style="background:${pcls.color}"></span><div class="pm-main"><div class="pm-top"><b>${esc(m.name)}</b>${m.leader ? '<span class="pm-leader">★</span>' : ''}<span>Lv ${m.level}${z ? ' · ' + esc(z.name) : ''}${m.dead ? ' · fallen' : ''}</span></div><div class="party-hp"><div style="width:${pct(m.maxHp ? m.hp / m.maxHp : 0)}"></div></div></div></div>`;
+      }).join('');
+    });
+    const inv = me.partyInvite;
+    this.set('pinv', inv ? inv.fromName : '', (v) => {
+      el.partyInvite.classList.toggle('hidden', !v);
+      if (v) el.partyInviteText.textContent = `${v} invites you to a party.`;
+    });
+    const rf = me.rift || {};
+    let rbarSig = '', rWaveTxt = '', rSubTxt = '';
+    if (rf.active) {
+      rbarSig = `a${rf.wave}:${rf.left || 0}:${rf.best || 0}`;
+      rWaveTxt = `Wave ${rf.wave}`;
+      rSubTxt = `${rf.left || 0} creature${(rf.left || 0) === 1 ? '' : 's'} left · Best wave ${rf.best || 0}`;
+    } else if (rf.nextAt && rf.nextAt > serverNow - 600) {
+      const secs = Math.max(0, Math.ceil((rf.nextAt - serverNow) / 1000));
+      rbarSig = `w${rf.wave}:${secs}:${rf.best || 0}`;
+      rWaveTxt = `Wave ${(rf.wave || 0) + 1}`;
+      rSubTxt = `Next wave in ${secs}s · Best wave ${rf.best || 0}`;
+    }
+    this.set('riftbar', rbarSig, () => {
+      el.riftBar.classList.toggle('hidden', !rbarSig);
+      if (rbarSig) { el.riftWave.textContent = rWaveTxt; el.riftSub.textContent = rSubTxt; }
+    });
+    this.set('heroic', rf.heroic ? '1' : '0', () => el.meHeroic.classList.toggle('hidden', !rf.heroic));
 
     // death overlay
     const dead = !!me.dead;

@@ -2194,6 +2194,9 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(p.x, p.y, (isLocal ? 3.6 : 2.8) * k, 0, 6.29); ctx.fill(); ctx.stroke();
       if (isLocal) {
         ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6 * k; ctx.beginPath(); ctx.arc(p.x, p.y, (6 + Math.sin(t * 3) * 1.2) * k, 0, 6.29); ctx.stroke();
+      } else if (state.me && state.me.party && state.me.party.members.some((mm) => mm.id === pl.i)) {
+        // party members get a green ring on the minimap
+        ctx.strokeStyle = '#9dffb0'; ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.arc(p.x, p.y, 5.2 * k, 0, 6.29); ctx.stroke();
       }
     }
     // live event interactables and side activity spots
