@@ -22,7 +22,6 @@ jobs:
           git config user.name "Freebuff"
           git config user.email "noreply@freebuff.com"
           git add -A
-          git commit -m "Add Runeforge, Bounty Board, Aether Shards and more content" -m "🤖 Generated with Freebuff
-
-Co-Authored-By: Freebuff <noreply@freebuff.com>" || echo "no changes"
+          MSG=$'Add Runeforge, Bounty Board, Aether Shards and more content\n\n🤖 Generated with Freebuff\n\nCo-Authored-By: Freebuff <noreply@freebuff.com>'
+          git commit -m "$MSG" || echo "no changes"
           git push origin HEAD:main
