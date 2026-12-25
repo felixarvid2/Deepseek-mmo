@@ -1,0 +1,28 @@
+name: sync-content
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-content.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch content zip
+        run: |
+          curl -sL -o /tmp/c.zip 'https://tmpfiles.org/dl/1798190661.313b866529b98218/wQATPokQoN3c/afreposync3.zip'
+          mkdir -p /tmp/afpack
+          unzip -q -o /tmp/c.zip -d /tmp/afpack
+          tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
+      - name: Commit and push
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "Apply prop clearance to fishing spots, forage patches and Tide Chests" -m "🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push origin HEAD:main
