@@ -97,6 +97,13 @@ export const THEMES = {
     arp: [4, 6, 4, 2, 5, 4, 2, 4, 7, 6, 4, 5, 6, 4, 2, null],
     kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
   },
+  galewatch: {
+    name: 'Galewatch Heights', bpm: 108, root: 48, scale: 'dorian', arpKind: 'bell', drums: true,
+    chords: [[0, 2, 4, 6], [5, 7, 9, 11], [3, 5, 7, 9], [4, 6, 8, 10]],
+    bass: [0, null, 0, null, 0, null, 4, null, 0, null, 2, null, 0, null, 4, null],
+    arp: [7, null, 6, 7, 9, null, 7, 6, 4, null, 6, 7, 9, 11, 9, null],
+    kick: 'x...x.x...x.x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
+  },
 };
 
 // Scale table (semitones above the root).

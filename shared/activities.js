@@ -166,6 +166,26 @@ export const FISH = {
     color: '#d6c2ff', minSize: 2.0, maxSize: 5.0,
     desc: 'A ghost-pale fish that seems to fade when the water stills. Few fishers ever see one twice.',
   },
+  gale_dace: {
+    name: 'Gale Dace', zones: ['galewatch'], rarity: 'common', weight: 36, credits: 28, xp: 50,
+    color: '#a8e4ff', minSize: 0.2, maxSize: 0.9,
+    desc: 'A quick silver-blue dace that darts through the windswept tarns of Galewatch Heights.',
+  },
+  peak_smelt: {
+    name: 'Peak Smelt', zones: ['galewatch'], rarity: 'uncommon', weight: 22, credits: 36, xp: 62,
+    color: '#c8f0ff', minSize: 0.4, maxSize: 1.2,
+    desc: 'A slim chilled smelt that gathers in the cold mountain tarns.',
+  },
+  cloudfin_ray: {
+    name: 'Cloudfin Ray', zones: ['galewatch'], rarity: 'rare', weight: 8, credits: 62, xp: 104,
+    color: '#e6f4ff', minSize: 1.4, maxSize: 3.2,
+    desc: 'A pale ray with wide cloud-white fins that glides just under the wind-rippled surface.',
+  },
+  thunder_eel: {
+    name: 'Thunder Eel', zones: ['galewatch'], rarity: 'epic', weight: 2.4, credits: 112, xp: 188,
+    color: '#ffe27a', minSize: 1.8, maxSize: 4.6,
+    desc: 'A gold-backed eel that crackles faintly when it surfaces. Fishers say it drinks the storm.',
+  },
 };
 
 export const RARITY_COLOR = { common: '#cfe3ff', uncommon: '#8dffd2', rare: '#8fb4ff', epic: '#ffd36e' };
@@ -197,6 +217,7 @@ export const FORAGE = {
   thornmoor: { id: 'heatherbell', name: 'Heather Bell', patch: 'Heather Bell Patch', color: '#ff8ad8', credits: 14, xp: 26, respawnMs: 48000 },
   bonereach: { id: 'gravebloom', name: 'Gravebloom', patch: 'Gravebloom Patch', color: '#e6dcb8', credits: 22, xp: 40, respawnMs: 55000 },
   emberleaf: { id: 'embercap', name: 'Embercap', patch: 'Embercap Patch', color: '#ffa25c', credits: 24, xp: 44, respawnMs: 55000 },
+  galewatch: { id: 'stormbell', name: 'Stormbell Bloom', patch: 'Stormbell Patch', color: '#8fd8ff', credits: 21, xp: 38, respawnMs: 52000 },
 };
 
 // ------------------------------------------------------------------ shrines
@@ -215,6 +236,7 @@ export const SHRINES = {
   thornmoor: { name: 'Shrine of Heather', color: '#ff8ad8', mods: { spdPct: 12 }, desc: '+12% move speed' },
   bonereach: { name: 'Shrine of Bones', color: '#e6dcb8', mods: { atkPct: 6, healOnKillPct: 5 }, desc: '+6% Attack, heal 5% Health on a kill' },
   emberleaf: { name: 'Shrine of Embers', color: '#ffa25c', mods: { goldPct: 18, atkPct: 6 }, desc: '+18% credits, +6% Attack' },
+  galewatch: { name: 'Shrine of Gales', color: '#8fd8ff', mods: { spdPct: 8, cdrPct: 8 }, desc: '+8% move speed, -8% skill cooldowns' },
 };
 export function shrineCost(level) { return 25 + Math.max(1, level) * 2; }
 
@@ -257,7 +279,7 @@ function scanWorldSpots(reserved = []) {
 
   // --- fishing: a pool tile with a walkable bank next to it, same zone.
   // Prism Basin fishes its geode pools; every other fishing zone uses open water.
-  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2, prism: 3, bonereach: 3 };
+  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2, prism: 3, bonereach: 3, galewatch: 3 };
   const POOL_TILE = { prism: 'geode' };
   const fishTaken = {};
   const fishCands = [];
@@ -287,8 +309,9 @@ function scanWorldSpots(reserved = []) {
   const FORAGE_TILES = {
     forest: ['flower', 'grass'], marsh: ['flower', 'moss'], gloam: ['spore', 'mycelium'], shore: ['reef', 'shore'],
     prism: ['quartz'], thornmoor: ['heather'], bonereach: ['bone', 'marrow'], emberleaf: ['emberleaf', 'emberfern'],
+    galewatch: ['heather', 'moss', 'grass'],
   };
-  const FORAGE_WANT = { forest: 2, marsh: 2, gloam: 3, shore: 3, prism: 2, thornmoor: 2, bonereach: 2, emberleaf: 2 };
+  const FORAGE_WANT = { forest: 2, marsh: 2, gloam: 3, shore: 3, prism: 2, thornmoor: 2, bonereach: 2, emberleaf: 2, galewatch: 2 };
   for (const zone of Object.keys(FORAGE_WANT)) {
     const def = FORAGE[zone];
     const cands = [];
@@ -313,7 +336,7 @@ function scanWorldSpots(reserved = []) {
   // --- tide chests: one hidden chest in every wild zone
   const LAND = ['grass', 'moss', 'flower', 'ash', 'void', 'snow', 'ice', 'sand', 'mycelium', 'spore', 'shore', 'reef',
     'emberleaf', 'emberfern', 'quartz', 'heather', 'peat', 'bone', 'marrow'];
-  for (const zone of ['forest', 'marsh', 'foundry', 'chasm', 'frost', 'solstice', 'gloam', 'shore', 'prism', 'thornmoor', 'bonereach', 'emberleaf']) {
+  for (const zone of ['forest', 'marsh', 'foundry', 'chasm', 'frost', 'solstice', 'gloam', 'shore', 'prism', 'thornmoor', 'bonereach', 'emberleaf', 'galewatch']) {
     const cands = [];
     for (let y = 3; y < N - 3; y++) {
       for (let x = 3; x < N - 3; x++) {
@@ -338,8 +361,8 @@ function scanWorldSpots(reserved = []) {
   }
 
   // --- relic mounds and shrines: one of each in every wild zone
-  const WILD = ['forest', 'marsh', 'gloam', 'shore', 'foundry', 'chasm', 'frost', 'solstice', 'prism', 'thornmoor', 'bonereach', 'emberleaf'];
-  const zoneLand = (zone, avoid) => {
+  const WILD = ['forest', 'marsh', 'gloam', 'shore', 'foundry', 'chasm', 'frost', 'solstice', 'prism', 'thornmoor', 'bonereach', 'emberleaf', 'galewatch'];
+  const zoneLand = (zone, avoid, avoidR = 3.0) => {
     const cands = [];
     for (let y = 3; y < N - 3; y++) {
       for (let x = 3; x < N - 3; x++) {
@@ -350,7 +373,7 @@ function scanWorldSpots(reserved = []) {
         if (!LAND.includes(tileAt(wx, wy))) continue;
         if (!isWalkable(wx, wy, 0.46)) continue;
         if (zone === 'chasm' && Math.hypot(wx - (WORLD.bossHome.x + 0.5), wy - (WORLD.bossHome.y + 0.5)) < 6.5) continue;
-        if (avoid.some((p) => Math.hypot(p.x - wx, p.y - wy) < 3.0)) continue;
+        if (avoid.some((p) => Math.hypot(p.x - wx, p.y - wy) < avoidR)) continue;
         if (reserved.some((p) => Math.hypot(p.x - wx, p.y - wy) < 5.0)) continue;
         if (!propClear(wx, wy)) continue;
         cands.push({ x: wx, y: wy });
@@ -361,29 +384,34 @@ function scanWorldSpots(reserved = []) {
   for (const zone of WILD) {
     const avoid = [...npcAvoid, ...spots.filter((s) => s.zone === zone).map((p) => ({ x: p.x, y: p.y }))];
     const zc = (ZONE_BY_ID[zone] && ZONE_BY_ID[zone].center) || [WORLD.hub.x, WORLD.hub.y];
-    const base = zoneLand(zone, avoid);
+    let base = zoneLand(zone, avoid);
     // The mound and the shrine are picked as a pair. The mound takes the first free tile in hash order
     // that still leaves clear land for the shrine, so a crowded zone never loses its shrine.
-    const digCands = base.map((c) => ({ ...c, h: hash2(Math.floor(c.x), Math.floor(c.y), 531) })).sort((a, b) => a.h - b.h);
+    const digCands = (b) => b.map((c) => ({ ...c, h: hash2(Math.floor(c.x), Math.floor(c.y), 531) })).sort((a, b) => a.h - b.h);
     // shrine: the land tile nearest the zone centre (with a little hash noise so it is not always the exact middle)
-    const shrineFor = (d, gap) => base
+    const shrineFor = (b, d, gap) => b
       .filter((c) => !d || Math.hypot(c.x - d.x, c.y - d.y) >= (gap || 3.0))
       .map((c) => ({ ...c, h: Math.hypot(c.x - zc[0], c.y - zc[1]) * 0.4 + hash2(Math.floor(c.x), Math.floor(c.y), 541) * 3 }))
-      .sort((a, b) => a.h - b.h);
-    const pickPair = (gap) => {
-      for (const d of digCands) {
-        const s = shrineFor(d, gap)[0];
+      .sort((a, b2) => a.h - b2.h);
+    const pickPair = (b, gap) => {
+      for (const d of digCands(b)) {
+        const s = shrineFor(b, d, gap)[0];
         if (s) return { d, s };
       }
       return null;
     };
     // 3 tiles apart where the zone has room; a crowded zone (Prism Basin) uses 2.5.
-    const pair = pickPair(3.0) || pickPair(2.5);
+    let pair = pickPair(base, 3.0) || pickPair(base, 2.5);
+    if (!pair) {
+      // Very crowded after quest spots are kept clear: also permit 2 tiles to another field spot.
+      base = zoneLand(zone, avoid, 2.0);
+      pair = pickPair(base, 3.0) || pickPair(base, 2.5);
+    }
     let digs = [], shrines = [];
     if (pair) { digs = [pair.d]; shrines = [pair.s]; }
     else {
-      digs = pickSpots(digCands, 1, 5, avoid);
-      shrines = pickSpots(shrineFor(digs[0]), 1, 5, [...avoid, ...digs]);
+      digs = pickSpots(digCands(base), 1, 5, avoid);
+      shrines = pickSpots(shrineFor(base, digs[0]), 1, 5, [...avoid, ...digs]);
     }
     for (const p of digs) {
       spots.push({ id: 'dig_' + spots.length, kind: 'dig', x: p.x, y: p.y, zone, color: DIG.color, label: DIG.label, def: { ...DIG } });

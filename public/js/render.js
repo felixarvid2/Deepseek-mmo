@@ -10,6 +10,7 @@ export const MONSTER_ANCHORS = {
   sporeling: 80.5, gloom_moth: 84.5, cap_brute: 82.0, tide_crab: 82.0, reef_serpent: 82.5, brine_wraith: 83.0,
   bog_lurker: 80.0, ash_revenant: 81.0, tide_oracle: 78.0,
   shardling: 80.5, briarling: 85.0, bone_hound: 78.5, emberfox: 80.5,
+  squall_hawk: 82.5, storm_ram: 84.0, thunderhead: 84.0,
 };
 const MONSTER_VIS = {
   mossbot: 54, glitch_slime: 40, crystal_wisp: 56, thorn_drone: 50, rune_hound: 48, thicket_golem: 70,
@@ -18,6 +19,7 @@ const MONSTER_VIS = {
   sporeling: 54, gloom_moth: 62, cap_brute: 66, tide_crab: 50, reef_serpent: 62, brine_wraith: 66,
   bog_lurker: 56, ash_revenant: 58, tide_oracle: 60,
   shardling: 54, briarling: 58, bone_hound: 58, emberfox: 60,
+  squall_hawk: 54, storm_ram: 62, thunderhead: 64,
 };
 const PROP_KEYS = ['spire', 'portal', 'tree', 'tree_glow', 'crystal', 'crystal_dark', 'lamp', 'pillar', 'wreck', 'vent', 'runestone', 'waystone', 'banner',
   'ice_spire', 'frost_pine', 'sun_obelisk', 'mushroom', 'coral', 'autumn_tree', 'prism', 'ribcage', 'briar'];
@@ -381,13 +383,15 @@ export class Renderer {
     const gloamMotes = [], spray = [];
     for (let i = 0; i < 52; i++) gloamMotes.push({ nx: r(), ny: r(), vy: -(5 + r() * 14), vx: (r() - 0.5) * 12, amp: 8 + r() * 16, ph: r() * 6.28, sp: 0.6 + r() * 1.5, s: 1.2 + r() * 2.2, a: 0.3 + r() * 0.5, c: r() < 0.4 ? '#d8b4ff' : r() < 0.75 ? '#8ff5e8' : '#ff9be6' });
     for (let i = 0; i < 44; i++) spray.push({ nx: r(), ny: r(), vy: 6 + r() * 16, vx: 8 + (r() - 0.5) * 18, amp: 5 + r() * 12, ph: r() * 6.28, s: 1.0 + r() * 2.0, a: 0.28 + r() * 0.42, c: r() < 0.5 ? '#eafcff' : '#9fe8ff' });
-    const leaves = [], glints = [], bonedust = [], petals = [], fireflies = [];
+    const leaves = [], glints = [], bonedust = [], petals = [], fireflies = [], rain = [], gales = [];
+    for (let i = 0; i < 70; i++) rain.push({ nx: r(), ny: r(), vy: 220 + r() * 160, vx: -80 - r() * 60, len: 7 + r() * 9, a: 0.14 + r() * 0.2, s: 1.0 + r() * 0.9 });
+    for (let i = 0; i < 22; i++) gales.push({ nx: r(), y: 0.1 + r() * 0.8, vx: 120 + r() * 140, ph: r() * 6.28, amp: 8 + r() * 16, len: 26 + r() * 46, a: 0.07 + r() * 0.09 });
     for (let i = 0; i < 46; i++) leaves.push({ nx: r(), ny: r(), vy: 22 + r() * 38, vx: (r() - 0.5) * 30, sw: 0.5 + r() * 1.0, ph: r() * 6.28, amp: 10 + r() * 22, s: 2.0 + r() * 2.6, a: 0.5 + r() * 0.45, c: r() < 0.34 ? '#ffcf6a' : r() < 0.62 ? '#ff9a3c' : r() < 0.84 ? '#e8474f' : '#ff7a3c', spin: 1.2 + r() * 2.4 });
     for (let i = 0; i < 40; i++) glints.push({ nx: r(), ny: r(), vy: -(3 + r() * 10), vx: (r() - 0.5) * 12, amp: 8 + r() * 16, ph: r() * 6.28, sp: 0.7 + r() * 2.0, s: 1.4 + r() * 2.4, a: 0.4 + r() * 0.5, c: r() < 0.3 ? '#ffffff' : r() < 0.5 ? '#ff9be6' : r() < 0.7 ? '#8fe6ff' : r() < 0.85 ? '#ffe08a' : '#c9a0ff', big: r() < 0.25 });
     for (let i = 0; i < 38; i++) bonedust.push({ nx: r(), ny: r(), vy: -(4 + r() * 10), vx: (r() - 0.5) * 14, amp: 6 + r() * 12, ph: r() * 6.28, sp: 0.4 + r() * 1.2, s: 1.2 + r() * 2.0, a: 0.3 + r() * 0.45, c: r() < 0.5 ? '#f2ead0' : r() < 0.8 ? '#cdb8ff' : '#b48cff', big: r() < 0.22 });
     for (let i = 0; i < 34; i++) petals.push({ nx: r(), ny: r(), vy: 10 + r() * 22, vx: 8 + (r() - 0.5) * 20, sw: 0.6 + r() * 1.0, ph: r() * 6.28, amp: 6 + r() * 14, s: 1.6 + r() * 2.2, a: 0.45 + r() * 0.45, c: r() < 0.45 ? '#ff8ad8' : r() < 0.75 ? '#e6a8ff' : '#ffe0f2' });
     for (let i = 0; i < 18; i++) fireflies.push({ nx: r(), ny: r(), vy: -(3 + r() * 8), vx: (r() - 0.5) * 14, amp: 10 + r() * 16, ph: r() * 6.28, sp: 0.5 + r() * 1.3, s: 1.6 + r() * 1.6, a: 0.5 + r() * 0.4, c: r() < 0.4 ? '#ffe6a0' : r() < 0.7 ? '#ffb0ec' : '#d8ffb0' });
-    return { flakes, dust, pollen, embers, spores, wisps, mist, dustVoid, heat, gloamMotes, spray, leaves, glints, bonedust, petals, fireflies };
+    return { flakes, dust, pollen, embers, spores, wisps, mist, dustVoid, heat, gloamMotes, spray, leaves, glints, bonedust, petals, fireflies, rain, gales };
   }
 
   buildStars() {
@@ -686,7 +690,7 @@ export class Renderer {
     const c = this.screenToWorld(W / 2, H / 2);
     const zid = G.zoneAt(c.x, c.y);
     if (zid === 'hub' || zid === 'chasm' || zid === 'gloam' || zid === 'thornmoor') return;
-    const strength = zid === 'foundry' ? 0.07 : zid === 'frost' ? 0.055 : 0.11;
+    const strength = zid === 'foundry' ? 0.07 : zid === 'frost' ? 0.055 : zid === 'galewatch' ? 0.16 : 0.11;
     ctx.save();
     for (let i = 0; i < 4; i++) {
       const px = ((t * (13 + i * 5) + i * 317) % (W + 560)) - 280;
@@ -1014,6 +1018,27 @@ export class Renderer {
         gr.addColorStop(0, rgba(p.c, 0.55 * a)); gr.addColorStop(1, rgba(p.c, 0)); ctx.globalAlpha = 1; ctx.fillStyle = gr;
         ctx.beginPath(); ctx.arc(x, y, R, 0, 6.29); ctx.fill();
         ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(x - p.s / 2, y - p.s / 2, p.s, p.s);
+      }
+    } else if (zid === 'galewatch') {
+      // slate storm light, long wind streaks and driving rain
+      const gloom = ctx.createLinearGradient(0, 0, 0, H);
+      gloom.addColorStop(0, 'rgba(70,90,140,0.20)'); gloom.addColorStop(1, 'rgba(20,30,60,0.10)');
+      ctx.fillStyle = gloom; ctx.fillRect(0, 0, W, H);
+      const flash = Math.max(0, Math.sin(t * 0.37) * Math.sin(t * 1.91 + 1.3));
+      ctx.globalCompositeOperation = 'lighter';
+      if (flash > 0.86) { ctx.globalAlpha = 1; ctx.fillStyle = `rgba(200,225,255,${(flash - 0.86) * 1.1})`; ctx.fillRect(0, 0, W, H); }
+      for (const p of w.gales || []) {
+        const x = ((((p.nx * (W + 160) + t * p.vx) % (W + 160)) + W + 160) % (W + 160)) - 80;
+        const y = p.y * H + Math.sin(t * 0.6 + p.ph) * p.amp;
+        ctx.globalAlpha = p.a * (0.5 + 0.5 * Math.sin(t * 1.5 + p.ph));
+        ctx.strokeStyle = '#cfe8ff'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.len, y + p.len * 0.12); ctx.stroke();
+      }
+      for (const p of w.rain || []) {
+        const y = ((((p.ny * (H + 40) + t * p.vy) % (H + 40)) + H + 40) % (H + 40)) - 20;
+        const x = ((((p.nx * (W + 120) + t * p.vx) % (W + 120)) + W + 120) % (W + 120)) - 60;
+        ctx.globalAlpha = p.a; ctx.strokeStyle = '#bfe2ff'; ctx.lineWidth = p.s;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.len * 0.3, y + p.len); ctx.stroke();
       }
     }
     ctx.restore();

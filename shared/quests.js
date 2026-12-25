@@ -860,6 +860,53 @@ export const QUESTS = [
       { type: 'talk', npc: 'emberwarden', text: 'Return to Emberkeeper Rhys at the edge of the Emberleaf Wilds.' },
     ],
   },
+
+  // ------------------------------------------------------------------ Q20: Galewatch Heights
+  {
+    id: 'gale_heart', name: 'The Gale Heart', chapter: 'Galewatch Heights',
+    giver: 'galewarden', minLevel: 25, requires: [], zone: 'galewatch', icon: '🌩',
+    summary: 'Set the three storm vanes on the heights, break the Storm Anchors, defeat the Gale Sovereign, then decide what to do with the gale heart.',
+    intro: 'The storm over Galewatch Heights has a heart, and it beats inside a cage of wind above the old vane circle. Set the three storm vanes to wake the circle. A Gale Sovereign will rise to defend it. Break its Storm Anchors and bring it down, then decide what to do with the gale heart.',
+    progressLine: 'The storm vanes stand across Galewatch Heights, far east along the east road past Prism Basin. Follow the lamps to the high tarns and set all three.',
+    turnInLine: 'The sky is quieter over the ridge now. The heights will remember you, wayfarer.',
+    rewards: { xp: 1200, jobXp: 520, credits: 370 },
+    steps: [
+      {
+        type: 'gather', doneWord: 'set', floatText: 'Set!',
+        text: 'Set the three storm vanes on the heights.',
+        objects: [
+          { role: 'vane1', short: 'West Vane', label: 'Storm Vane of the West', x: 90.6, y: 49.6, prop: 'runestone', color: '#8fd8ff', scale: 0.85 },
+          { role: 'vane2', short: 'Ridge Vane', label: 'Storm Vane of the Ridge', x: 95.6, y: 36.6, prop: 'runestone', color: '#8fd8ff', scale: 0.85 },
+          { role: 'vane3', short: 'Peak Vane', label: 'Storm Vane of the Peak', x: 104.6, y: 68.6, prop: 'runestone', color: '#8fd8ff', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'squall_hawk', n: 2, hpMult: 0.55, atkMult: 0.75 }], msg: 'Squall Hawks dive out of the clouds to guard the vane!' },
+        msg: 'The vane turns with a low hum. The wind starts to circle overhead.',
+      },
+      {
+        type: 'boss',
+        text: 'Break the Storm Anchors, then defeat the Gale Sovereign.',
+        anchor: { x: 99.5, y: 55.5, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'thunderhead', name: 'Gale Sovereign', x: 100.2, y: 55.8, hpMult: 1.2, atkMult: 0.85, scaleMult: 1.5, speedMult: 0.9, elite: true, warded: true, color: '#8fd8ff', aggro: 11 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Storm Anchor', x: 102.4, y: 53.4, hpMult: 5.0, atkMult: 0.65, scaleMult: 1.15, speedMult: 0.25, color: '#8fd8ff', aggro: 6 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Storm Anchor', x: 96.4, y: 52.4, hpMult: 5.0, atkMult: 0.65, scaleMult: 1.15, speedMult: 0.25, color: '#8fd8ff', aggro: 6 },
+        ],
+        startMsg: 'Thunder cracks over the circle! The Gale Sovereign unfolds behind its Storm Anchors — break the anchors first!',
+        wardsBrokenMsg: 'The Storm Anchors shatter — the Gale Sovereign is exposed!',
+        textWarded: 'Storm Anchors left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the gale heart.',
+        prompt: 'The Gale Sovereign dissolves into rain. Its gale heart hangs in the air, bright and humming, and the storm waits on your word.',
+        choices: [
+          { id: 'free', label: 'Let the gale heart break and the storm blow out to sea', result: 'You open your hands. The gale heart bursts into a thousand drops of light, and a clean wind sweeps the ridge.', bonus: { jobXp: 140 } },
+          { id: 'bind', label: 'Bind the gale heart to the vanes', result: 'You press the gale heart into the vane circle. It sinks into the stone, and a steady breeze turns the vanes for ever.', bonus: { credits: 190 } },
+        ],
+      },
+      { type: 'talk', npc: 'galewarden', text: 'Return to Stormkeeper Isolde at the edge of Galewatch Heights.' },
+    ],
+  },
 ];
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
@@ -867,6 +914,7 @@ export const NPC_BY_ID = {
   gate: 'Gatekeeper Orin', fate: 'Fate Weaver Lyra', frostwarden: 'Frostwarden Sela', sunwarden: 'Sunwarden Kael',
   sporewarden: 'Sporekeeper Mael', tidewarden: 'Tidekeeper Neris',
   prismwarden: 'Prismkeeper Vela', thornwarden: 'Heathkeeper Brann', bonereach: 'Ossuary Warden Morn', emberwarden: 'Emberkeeper Rhys',
+  galewarden: 'Stormkeeper Isolde',
 };
 
 // Every point a quest cares about: givers, objects, anchors and spawn spots.
@@ -935,7 +983,7 @@ export function npcQuestState(npcId, me) {
 export function npcNearestQuestGiver(me) {
   // used by markers: returns npcId -> 'turnin' | 'available' | 'active'
   const out = {};
-  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden', 'sporewarden', 'tidewarden', 'prismwarden', 'thornwarden', 'bonereach', 'emberwarden']) {
+  for (const n of ['gate', 'fate', 'frostwarden', 'sunwarden', 'sporewarden', 'tidewarden', 'prismwarden', 'thornwarden', 'bonereach', 'emberwarden', 'galewarden']) {
     const st = npcQuestState(n, me);
     if (st) out[n] = st.kind;
   }
