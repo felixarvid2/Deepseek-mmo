@@ -13,7 +13,8 @@ jobs:
           ref: main
       - name: Apply content pack
         run: |
-          curl -sL "https://tmpfiles.org/dl/1798196918.30e16e15e1e6f8c1/wrAvPbEw5hQ5/afreposync4.zip" -o /tmp/c.zip
+          set -e
+          curl -fsSL --retry 3 --retry-delay 2 "https://tmpfiles.org/dl/1798197372.5298be3891a5a6fd/wIA4PEpsndh7/afreposync4.zip" -o /tmp/c.zip
           mkdir -p /tmp/afpack
           unzip -q -o /tmp/c.zip -d /tmp/afpack
           tar -C /tmp/afpack -cf - . | tar -xf - -C "$GITHUB_WORKSPACE"
