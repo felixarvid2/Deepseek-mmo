@@ -104,6 +104,13 @@ export const THEMES = {
     arp: [7, null, 6, 7, 9, null, 7, 6, 4, null, 6, 7, 9, 11, 9, null],
     kick: 'x...x.x...x.x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
   },
+  whisperfen: {
+    name: 'Whisperfen', bpm: 82, root: 46, scale: 'aeolian', arpKind: 'pluck', drums: true,
+    chords: [[0, 2, 4, 6], [5, 7, 9, 11], [2, 4, 6, 8], [4, 6, 8, 10]],
+    bass: [0, null, null, null, null, null, 0, null, 4, null, null, null, 2, null, null, null],
+    arp: [null, 4, null, 6, 7, null, 4, null, 2, null, 4, 5, 4, null, 2, null],
+    kick: 'x.......x.......', snare: '............x...', hat: '..x...x...x...x.',
+  },
 };
 
 // Scale table (semitones above the root).

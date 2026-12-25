@@ -335,6 +335,7 @@ export const MONSTER_ORDER = [
   'bog_lurker', 'ash_revenant', 'tide_oracle',
   'shardling', 'briarling', 'bone_hound', 'emberfox',
   'squall_hawk', 'storm_ram', 'thunderhead',
+  'mist_heron', 'mire_brute', 'drowned_lantern',
 ];
 
 // Stronger, rarer versions of wild monsters: one per zone.
@@ -498,6 +499,21 @@ export const MONSTERS = {
     speed: 2.4, aggro: 8.2, range: 2.35, cd: 1.85, scale: 1.02, radius: 0.52, color: '#ffe27a',
     desc: 'A living storm cloud that grumbles across the ridges and spits forked lightning.',
   },
+  mist_heron: {
+    name: 'Mist Heron', level: 34, hp: 890, atk: 78, def: 13, xp: 825, jobXp: 333, credits: 156,
+    speed: 3.2, aggro: 8.6, range: 1.7, cd: 1.4, scale: 0.94, radius: 0.46, color: '#bfe9ff',
+    desc: 'A tall grey heron that stalks the pools of Whisperfen behind a veil of mist.',
+  },
+  mire_brute: {
+    name: 'Mire Brute', level: 36, hp: 1080, atk: 83, def: 19, xp: 930, jobXp: 372, credits: 172,
+    speed: 2.15, aggro: 6.8, range: 2.05, cd: 2.0, scale: 1.1, radius: 0.64, color: '#8fd08a',
+    desc: 'A heavy bog beast caked in peat, moss and old reeds. It swings its fists like hammers.',
+  },
+  drowned_lantern: {
+    name: 'Drowned Lantern', level: 38, hp: 990, atk: 88, def: 16, xp: 1000, jobXp: 400, credits: 188,
+    speed: 2.6, aggro: 8.4, range: 2.35, cd: 1.8, scale: 1.0, radius: 0.5, color: '#ffd98a',
+    desc: 'A rusted lantern that sank with its keeper and still drifts above the fen, burning pale gold.',
+  },
   leviathan: {
     name: 'Aether Leviathan', level: 35, hp: 12000, atk: 88, def: 20, xp: 5000, jobXp: 2000, credits: 1500,
     speed: 2.15, aggro: 10.5, range: 2.9, cd: 1.8, scale: 1.24, radius: 1.15, color: '#c882ff',
@@ -579,6 +595,11 @@ export const SPAWN_TABLE = {
     { type: 'thunderhead', count: 4 }, { type: 'squall_hawk', count: 2 },
     { type: 'storm_ram', count: 1, elite: true },
   ],
+  whisperfen: [
+    { type: 'mist_heron', count: 5 }, { type: 'mire_brute', count: 5 },
+    { type: 'drowned_lantern', count: 4 }, { type: 'mist_heron', count: 2 },
+    { type: 'mire_brute', count: 1, elite: true },
+  ],
 };
 
 export const ZONES = [
@@ -596,13 +617,14 @@ export const ZONES = [
   { id: 'bonereach', name: 'The Bonereach', subtitle: 'Bone-choked barrens', level: 'Lv 24-31', color: '#e6dcb8', center: [40, 70] },
   { id: 'emberleaf', name: 'Emberleaf Wilds', subtitle: 'Autumn woods of falling fire', level: 'Lv 31-38', color: '#ffa25c', center: [30, 6] },
   { id: 'galewatch', name: 'Galewatch Heights', subtitle: 'Storm-swept highlands', level: 'Lv 25-32', color: '#8fd8ff', center: [105, 52] },
+  { id: 'whisperfen', name: 'Whisperfen', subtitle: 'Mist-drowned lowlands', level: 'Lv 33-40', color: '#9fe0c8', center: [6, 102] },
 ];
 export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
 // ------------------------------------------------------------------ npcs
 export const NPCS = [
   { id: 'fate', name: 'Fate Weaver Lyra', title: 'Keeper of Ascension', x: 41.4, y: 43.5, form: 8, color: '#ffd77a', role: 'evolve', line: 'Your story is not finished, wayfarer. Step closer and I will weave its next chapter.' },
-  { id: 'gate', name: 'Gatekeeper Orin', title: 'Warden of the Waygate', x: 47.4, y: 41.0, form: 2, color: '#7fe4ff', role: 'flavor', line: 'The Waygate hums with thirteen roads: Verdant north, Glasswater east, Cinder south, Umbral west, Frostspire up the east road, Solstice down the south road, Gloamcap up the west road, Tideglass down the east road, Emberleaf far up the north road, Prism Basin along the east road, Thornmoor along the west road, Bonereach down the south road and Galewatch Heights far east along the east road. Choose with care.' },
+  { id: 'gate', name: 'Gatekeeper Orin', title: 'Warden of the Waygate', x: 47.4, y: 41.0, form: 2, color: '#7fe4ff', role: 'flavor', line: 'The Waygate hums with fourteen roads: Verdant north, Glasswater east, Cinder south, Umbral west, Frostspire up the east road, Solstice down the south road, Gloamcap up the west road, Tideglass down the east road, Emberleaf far up the north road, Prism Basin along the east road, Thornmoor along the west road, Bonereach down the south road, Galewatch Heights far east along the east road and Whisperfen far south-west down the south road, past Solstice Wastes. Choose with care.' },
   { id: 'bounty', name: 'Bounty Master Rook', title: 'Warden of the Bounty Board', x: 49.4, y: 44.3, form: 26, color: '#ffb25e', role: 'bounty', line: 'Beasts stir in every wild zone. Take my contracts, hunt the named monsters where they roam, and come back for your pay in credits, XP and Aether Shards.' },
   { id: 'frostwarden', name: 'Frostwarden Sela', title: 'Watcher of the Frostspire', x: 84.6, y: 25.5, form: 10, color: '#a9e4ff', role: 'flavor', line: 'Snow keeps no secrets for long. Follow the lamps north to Frostspire Reach. Its Alpha Glacier Golem sleeps deep in the drifts, and it wakes hungry.' },
   { id: 'sunwarden', name: 'Sunwarden Kael', title: 'Keeper of the Solstice', x: 25.8, y: 84.6, form: 14, color: '#ffcf7a', role: 'flavor', line: 'Past these dunes the sun never sets. The Solstice Wastes hold the Alpha Obsidian Colossus. Bring fire, steel and friends.' },
@@ -613,6 +635,7 @@ export const NPCS = [
   { id: 'bonereach', name: 'Ossuary Warden Morn', title: 'Warden of the Bonereach', x: 47.3, y: 61.6, form: 3, color: '#e6dcb8', role: 'flavor', line: 'South of the gate the old kings sleep in bone. One of them has woken restless under the ossuary tablet. Walk the south road past this lamp and you will find the Bonereach. Its Alpha Bone Hound still guards the ribs.' },
   { id: 'emberwarden', name: 'Emberkeeper Rhys', title: 'Keeper of the Emberleaf', x: 47.4, y: 8.6, form: 16, color: '#ffa25c', role: 'flavor', line: 'These leaves fall burning and grow back by morning. The Emberleaf Wilds start here along the north road. Each autumn the three pyres must be lit again — will you set them burning? Watch the Alpha Ember Fox: its tail throws sparks when it turns.' },
   { id: 'galewarden', name: 'Stormkeeper Isolde', title: 'Warden of Galewatch', x: 89.4, y: 42.4, form: 20, color: '#8fd8ff', role: 'flavor', line: 'Past this lamp the east road climbs into Galewatch Heights, where the storm never sleeps. Three storm vanes hold the gale heart caged — will you wake them? The Alpha Storm Ram guards the high ridge, and its horns throw lightning when it lowers its head.' },
+  { id: 'fenwarden', name: 'Fenkeeper Wren', title: 'Warden of Whisperfen', x: 8.6, y: 93.4, form: 25, color: '#9fe0c8', role: 'flavor', line: 'Follow the south road past Solstice Wastes, then take the lamp road south into Whisperfen, a cold fen under a blanket of mist. Three drowned bells ring the deep awake — will you ring them? The Alpha Mire Brute guards the reeds, and its fists shake the whole bog.' },
 ];
 export const EVOLVE_NPC = NPCS[0];
 
@@ -627,7 +650,7 @@ const WILD_CENTERS = [
   ['forest', 33, 22], ['marsh', 67, 33], ['foundry', 62, 62], ['chasm', 26, 63],
   ['frost', 82, 8], ['solstice', 8, 82], ['gloam', 8, 8], ['shore', 82, 82],
   ['prism', 64, 48], ['thornmoor', 6, 68], ['bonereach', 40, 70], ['emberleaf', 30, 6],
-  ['galewatch', 105, 52],
+  ['galewatch', 105, 52], ['whisperfen', 6, 102],
 ];
 
 export function zoneAt(x, y) {
@@ -729,6 +752,12 @@ function generateMap() {
         else if (hash2(x, y, 59) > 0.82) tile = 'heather';
         else if (hash2(x, y, 60) > 0.52) tile = 'moss';
         else tile = 'grass';
+      } else if (z === 'whisperfen') {
+        const pools = [[11.5, 96.5, 2.1], [16.5, 102.5, 2.2], [12.5, 107.0, 1.9], [3.4, 97.5, 1.3]];
+        if (pools.some(([px, py, pr]) => Math.hypot(cx - px, cy - py) <= pr)) { tile = 'water'; blk = 1; }
+        else if (hash2(x, y, 63) > 0.86) tile = 'flower';
+        else if (hash2(x, y, 64) > 0.58) tile = 'peat';
+        else tile = 'moss';
       } else {
         // chasm
         if (Math.hypot(cx - 24, cy - 62) <= 2.9) tile = 'rune';
@@ -744,7 +773,9 @@ function generateMap() {
       // and two more: west road up to Gloamcap Hollow, east road down to Tideglass Shore
       const onGloamRoad = z !== 'hub' && (Math.abs(x - 8) <= 1 && y >= 3 && y <= 45);
       const onShoreRoad = z !== 'hub' && (Math.abs(x - 82) <= 1 && y >= 45 && y <= 87);
-      if (onRoad || onFrostRoad || onSolsticeRoad || onGloamRoad || onShoreRoad) { tile = 'stone'; blk = 0; }
+      // the lamp road south from Solstice Wastes into Whisperfen
+      const onFenRoad = z !== 'hub' && (Math.abs(x - 6) <= 1 && y >= 82 && y <= 110);
+      if (onRoad || onFrostRoad || onSolsticeRoad || onGloamRoad || onShoreRoad || onFenRoad) { tile = 'stone'; blk = 0; }
 
       // map border
       if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) {
@@ -760,6 +791,7 @@ function generateMap() {
         else if (z === 'bonereach') tile = 'marrow';
         else if (z === 'emberleaf') tile = 'emberleaf';
         else if (z === 'galewatch') tile = 'stone';
+        else if (z === 'whisperfen') tile = 'peat';
       }
 
       const i = y * N + x;
@@ -828,6 +860,11 @@ function generateMap() {
     addProp('lamp', x, 42.9, { scale: 0.85, layer: 1 });
     addProp('lamp', x, 47.1, { scale: 0.85, layer: 1 });
   }
+  // lamps along the south lamp road down to Whisperfen
+  for (const y of [88, 95, 102, 108]) {
+    addProp('lamp', 4.85, y, { scale: 0.85, layer: 1 });
+    addProp('lamp', 7.15, y, { scale: 0.85, layer: 1 });
+  }
 
   // ---- zone features
   const fixed = [
@@ -878,6 +915,11 @@ function generateMap() {
     ['pillar', 97.6, 50.6, { solid: 0.5, scale: 0.95 }], ['pillar', 108.2, 74.6, { solid: 0.5, scale: 0.9 }],
     ['crystal', 100.4, 22.6, { solid: 0.36 }], ['crystal', 88.6, 52.6, { solid: 0.36, scale: 0.92 }],
     ['tree_glow', 88.6, 56.6, { solid: 0.52, scale: 0.94 }], ['runestone', 92.6, 77.4, { solid: 0.48, scale: 0.9 }],
+    // Whisperfen
+    ['tree_glow', 3.4, 93.6, { solid: 0.52 }], ['tree_glow', 15.4, 98.4, { solid: 0.52, scale: 0.94 }],
+    ['mushroom', 3.2, 102.4, { solid: 0.6, scale: 0.94 }], ['mushroom', 21.2, 105.4, { solid: 0.6, scale: 0.86 }],
+    ['runestone', 10.2, 108.6, { solid: 0.48 }], ['runestone', 22.6, 98.6, { solid: 0.48, scale: 0.95 }],
+    ['briar', 26.4, 105.4, { solid: 0.5, scale: 0.92 }], ['crystal_dark', 8.6, 105.4, { solid: 0.36 }],
   ];
   for (const [key, x, y, opts] of fixed) addProp(key, x, y, opts);
 
@@ -952,6 +994,11 @@ function generateMap() {
         else if (r > 0.916) key = 'pillar';
         else if (r > 0.884) key = 'crystal';
         else if (r > 0.856) key = 'tree_glow';
+      } else if (z === 'whisperfen') {
+        if (r > 0.948) key = 'tree_glow';
+        else if (r > 0.916) key = 'mushroom';
+        else if (r > 0.884) key = 'runestone';
+        else if (r > 0.856) key = 'crystal_dark';
       } else {
         if (r > 0.953) key = 'runestone';
         else if (r > 0.928) key = 'crystal_dark';

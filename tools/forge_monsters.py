@@ -20,7 +20,8 @@ ORDER = ["mossbot", "glitch_slime", "crystal_wisp", "thorn_drone", "rune_hound",
          "sporeling", "gloom_moth", "cap_brute", "tide_crab", "reef_serpent", "brine_wraith",
          "bog_lurker", "ash_revenant", "tide_oracle",
          "shardling", "briarling", "bone_hound", "emberfox",
-         "squall_hawk", "storm_ram", "thunderhead"]
+         "squall_hawk", "storm_ram", "thunderhead",
+         "mist_heron", "mire_brute", "drowned_lantern"]
 CAMS = {
     "mossbot": (0.72, 1.18),
     "glitch_slime": (0.68, 1.15),
@@ -53,6 +54,9 @@ CAMS = {
     "squall_hawk": (0.82, 1.56),
     "storm_ram": (0.76, 1.38),
     "thunderhead": (0.86, 1.5),
+    "mist_heron": (0.98, 1.86),
+    "mire_brute": (1.02, 1.82),
+    "drowned_lantern": (0.98, 1.84),
 }
 SIZE = 100
 BOSS_SIZE = 176
@@ -1177,6 +1181,156 @@ def build_thunderhead(fr):
     return m
 
 
+def build_mist_heron(fr):
+    b = [0, 0.07, -0.05][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    # long thin wading legs with wide splayed toes
+    for s in (-1, 1):
+        cap(m, (-0.02, 0.86 + b, 0.14 * s), (-0.06, 0.46, 0.16 * s), 0.065, 0.045, "steel_dark", 0.02)
+        sph(m, (-0.06, 0.46, 0.16 * s), 0.055, "steel")
+        cap(m, (-0.06, 0.46, 0.16 * s), (0.06 + sw * 0.5, 0.1, 0.17 * s), 0.045, 0.035, "steel_dark", 0.02)
+        ell(m, (0.12 + sw * 0.5, 0.06, 0.17 * s), (0.15, 0.04, 0.09), "ink", 0.02)
+        for k in (-1, 0, 1):
+            cap(m, (0.1 + sw * 0.5, 0.06, 0.17 * s), (0.26 + sw * 0.6, 0.04, 0.17 * s + k * 0.09), 0.03, 0.012, "gold", 0.0)
+    # pale body with a folded slate wing and a dark tail
+    ell(m, (0, 0.94 + b, 0), (0.44, 0.27, 0.27), "white", 0.04)
+    ell(m, (0.06, 0.88 + b, 0), (0.36, 0.2, 0.22), "ice", 0.04)
+    ell(m, (-0.08, 1.02 + b, 0.04), (0.4, 0.19, 0.22), "steel", 0.03)
+    ell(m, (-0.1, 1.06 + b, -0.05), (0.32, 0.13, 0.17), "steel_dark", 0.03)
+    for s in (-1, 1):
+        for k in range(3):
+            cap(m, (-0.3, 0.96 + b - 0.02 * k, 0.05 * s), (-0.7 - 0.08 * k, 0.84 + b - 0.05 * k, (0.08 + 0.05 * k) * s),
+                0.07, 0.015, ("steel", "steel_dark", "ice")[k], 0.02)
+        sph(m, (-0.74, 0.82 + b, 0.19 * s), 0.04, "cyan_g")
+    # looping S-neck
+    neck = [(0.26, 1.04 + b, 0), (0.36, 1.2 + b, 0), (0.34, 1.38 + b, 0), (0.42, 1.52 + b, 0), (0.52, 1.6 + b, 0)]
+    rs = [0.13, 0.105, 0.09, 0.08, 0.075]
+    for i in range(len(neck) - 1):
+        cap(m, neck[i], neck[i + 1], rs[i], rs[i + 1], "white", 0.03)
+    ell(m, (0.42, 1.32 + b, 0), (0.09, 0.13, 0.11), "ice", 0.02)
+    # head, dark crown stripe, swept crest and a long golden spear beak
+    ell(m, (0.58, 1.63 + b, 0), (0.15, 0.12, 0.12), "white", 0.03)
+    ell(m, (0.54, 1.7 + b, 0), (0.13, 0.055, 0.085), "steel_dark", 0.02)
+    for s in (-1, 1):
+        cap(m, (0.5, 1.75 + b, 0.04 * s), (0.22, 1.92 + b, 0.09 * s), 0.045, 0.012, "cyan" if s < 0 else "steel", 0.02)
+        sph(m, (0.2, 1.94 + b, 0.09 * s), 0.035, "cyan_g")
+    cap(m, (0.68, 1.62 + b, 0), (1.06, 1.5 + b, 0), 0.065, 0.014, "gold", 0.0)
+    cap(m, (0.68, 1.58 + b, 0), (0.99, 1.49 + b, 0), 0.035, 0.01, "gold", 0.0)
+    sph(m, (0.67, 1.63 + b, 0.07), 0.028, "gold_g")
+    # bright eyes and a pale throat plume
+    for z in (-0.1, 0.1):
+        sph(m, (0.65, 1.66 + b, z), 0.042, "ink")
+        sph(m, (0.67, 1.67 + b, z), 0.028, "gold_g" if fr != 2 else "white_g")
+    for k in range(3):
+        ell(m, (0.3 - 0.03 * k, 1.12 + b - 0.1 * k, 0), (0.1 + 0.02 * k, 0.09, 0.14 - 0.02 * k), "ice", 0.02)
+    # drifting mist motes
+    for i, (x, y, z) in enumerate(((0.68, 1.9, 0.26), (-0.62, 1.34, -0.24), (0.22, 1.62, -0.3), (-0.9, 1.02, 0.2))):
+        sph(m, (x, y + b + 0.06 * [0, 1, -1][fr] * (1 if i % 2 else -1), z), 0.04, "cyan_g" if i % 2 else "white_g")
+    return m
+
+
+def build_mire_brute(fr):
+    b = [0, 0.06, -0.04][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    # short thick legs with wide muddy feet
+    for s in (-1, 1):
+        cap(m, (0.18, 0.5 + b * 0.5, 0.24 * s), (0.24 + sw * 0.4, 0.2, 0.28 * s), 0.16, 0.14, "moss", 0.03)
+        ell(m, (0.32 + sw * 0.6, 0.09, 0.3 * s), (0.21, 0.09, 0.17), "steel_dark", 0.03)
+        for k in (-1, 0, 1):
+            sph(m, (0.46 + sw * 0.6, 0.07, 0.3 * s + k * 0.09), 0.05, "gold")
+        cap(m, (-0.22, 0.5 + b * 0.5, 0.22 * s), (-0.3, 0.2, 0.25 * s), 0.17, 0.14, "moss", 0.03)
+        ell(m, (-0.38, 0.09, 0.26 * s), (0.2, 0.09, 0.16), "steel_dark", 0.03)
+    # barrel body of moss and peat with a heavy back hump
+    ell(m, (0, 0.92 + b, 0), (0.58, 0.46, 0.47), "moss", 0.04)
+    ell(m, (0.08, 0.78 + b, 0), (0.47, 0.32, 0.38), "leather", 0.04)
+    ell(m, (-0.2, 1.2 + b, 0), (0.44, 0.3, 0.4), "wood", 0.04)
+    for (x, y, z, r) in ((-0.34, 1.32 + b, 0.14, 0.2), (-0.1, 1.4 + b, -0.12, 0.22), (0.16, 1.34 + b, 0.1, 0.19), (0.34, 1.1 + b, -0.2, 0.17)):
+        ell(m, (x, y, z), (r, r * 0.72, r * 0.9), "emerald", 0.03)
+    # mushrooms and reeds growing from the hump
+    for (x, z, mt) in ((-0.16, 0.16, "cyan_g"), (-0.36, -0.06, "teal")):
+        cap(m, (x, 1.42 + b, z), (x - 0.02, 1.58 + b + sw * 0.2, z), 0.045, 0.035, "white", 0.01)
+        ell(m, (x - 0.02, 1.6 + b + sw * 0.2, z), (0.14, 0.06, 0.13), mt, 0.02)
+    for k, (x, z, ht) in enumerate(((-0.28, -0.16, 0.5), (-0.42, 0.08, 0.42), (-0.12, -0.24, 0.36))):
+        tip = (x - 0.16 + 0.03 * sw, 1.86 + b + ht * 0.4, z * 1.3)
+        cap(m, (x, 1.52 + b, z), tip, 0.03, 0.018, "emerald", 0.01)
+        ell(m, tip, (0.07, 0.12, 0.06), "wood", 0.01)
+        sph(m, (tip[0] + 0.02, tip[1] + 0.12, tip[2]), 0.035, "gold_g")
+    # massive arms with iron-bound fists
+    for s in (-1, 1):
+        ell(m, (0.22, 1.06 + b, 0.5 * s), (0.27, 0.25, 0.23), "moss", 0.03)
+        cap(m, (0.26, 1.02 + b, 0.55 * s), (0.4 + sw * 0.2, 0.66 + b, 0.68 * s), 0.17, 0.15, "leather", 0.03)
+        ell(m, (0.42 + sw * 0.24, 0.64 + b, 0.68 * s), (0.15, 0.15, 0.14), "moss", 0.02)
+        cap(m, (0.42 + sw * 0.24, 0.64 + b, 0.68 * s), (0.56 + sw * 0.5, 0.3, 0.72 * s), 0.15, 0.17, "moss", 0.03)
+        ell(m, (0.64 + sw * 0.6, 0.21, 0.74 * s), (0.24, 0.21, 0.22), "steel_dark", 0.03)
+        for k in (-1, 0, 1):
+            sph(m, (0.84 + sw * 0.6, 0.23, 0.74 * s + k * 0.11), 0.06, "gold")
+        sph(m, (0.72 + sw * 0.6, 0.05, 0.8 * s), 0.07, "moss")
+    # low heavy head sunk between the shoulders
+    ell(m, (0.46, 1.28 + b, 0), (0.25, 0.21, 0.23), "moss", 0.03)
+    ell(m, (0.48, 1.4 + b, 0), (0.2, 0.1, 0.2), "wood", 0.02)
+    ell(m, (0.62, 1.16 + b, 0), (0.21, 0.13, 0.18), "leather", 0.03)
+    ell(m, (0.7, 1.14 + b, 0), (0.12, 0.05, 0.12), "ink", 0.0)
+    for s in (-1, 1):
+        cap(m, (0.66, 1.12 + b, 0.12 * s), (0.74, 1.32 + b, 0.16 * s), 0.05, 0.015, "gold", 0.0)
+        sph(m, (0.56, 1.3 + b, 0.16 * s), 0.045, "ink")
+        sph(m, (0.58, 1.31 + b, 0.16 * s), 0.03, "gold_g" if fr != 2 else "white_g")
+        ell(m, (0.5, 1.44 + b, 0.1 * s), (0.07, 0.05, 0.07), "emerald", 0.01)
+    # dripping bog lights
+    for i, (x, y, z) in enumerate(((0.9, 1.62, 0.28), (-0.66, 1.9, -0.22), (0.24, 1.1, -0.34), (-0.9, 1.1, 0.18))):
+        sph(m, (x, y + b + 0.06 * [0, 1, -1][fr] * (1 if i % 2 else -1), z), 0.04, "cyan_g" if i % 2 else "gold_g")
+    return m
+
+
+def build_drowned_lantern(fr):
+    b = [0, 0.08, -0.06][fr]
+    sw = [0, 0.1, -0.08][fr]
+    m = Model()
+    # ghostly cloak tapering into trailing wisps
+    ell(m, (0.02 * sw, 1.0 + b, 0), (0.27, 0.22, 0.25), "ice", 0.04)
+    ell(m, (0.05 * sw, 0.8 + b, 0), (0.25, 0.2, 0.23), "ice", 0.04)
+    ell(m, (-0.02 * sw, 0.58 + b, 0), (0.2, 0.17, 0.19), "steel", 0.03)
+    ell(m, (-0.06 * sw, 0.4 + b, 0), (0.12, 0.13, 0.12), "steel_dark", 0.03)
+    for k, z in enumerate((-0.14, 0.0, 0.14)):
+        t0 = (-0.02 - 0.04 * sw, 0.42 + b, z)
+        t1 = (-0.34 - 0.1 * sw, 0.2 + 0.04 * abs(k - 1), z * 1.7)
+        cap(m, t0, t1, 0.08, 0.012, "ice" if k != 1 else "steel", 0.02)
+        sph(m, t1, 0.04, "cyan_g")
+    # thin spirit arms and little pale hands
+    for s in (-1, 1):
+        sh = (0.06, 0.96 + b, 0.24 * s)
+        el = (0.16 + sw * 0.24, 0.84 + b, 0.48 * s)
+        cap(m, sh, el, 0.075, 0.05, "ice", 0.02)
+        ell(m, (el[0] + 0.04, el[1] - 0.02, el[2] + 0.06 * s), (0.09, 0.08, 0.08), "white", 0.02)
+        sph(m, (el[0] + 0.08, el[1], el[2] + 0.08 * s), 0.035, "gold_g")
+    # face in the hood under the lantern
+    for z in (-0.085, 0.085):
+        sph(m, (0.22, 1.02 + b, z), 0.045, "ink")
+        sph(m, (0.25, 1.02 + b, z), 0.028, "cyan_g" if fr != 2 else "white_g")
+    ell(m, (0.25, 0.93 + b, 0), (0.05, 0.025, 0.08), "ink", 0.0)
+    # iron lantern hat: glowing core in a square cage
+    ell(m, (0, 1.36 + b, 0), (0.21, 0.25, 0.21), "gold_g", 0.02)
+    sph(m, (0.03, 1.38 + b, 0.03), 0.13, "white_g")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cap(m, (0.17 * sx, 1.14 + b, 0.17 * sz), (0.17 * sx, 1.62 + b, 0.17 * sz), 0.036, 0.036, "steel_dark", 0.01)
+            cap(m, (0.17 * sx, 1.62 + b, 0.17 * sz), (0.02 * sx, 1.86 + b, 0.02 * sz), 0.045, 0.025, "steel", 0.01)
+    for yy in (1.14, 1.62):
+        for i in range(10):
+            a = 2 * math.pi * i / 10
+            sph(m, (math.cos(a) * 0.19, yy + b, math.sin(a) * 0.19), 0.036, "steel_dark")
+    ell(m, (0, 1.11 + b, 0), (0.23, 0.07, 0.23), "steel_dark", 0.02)
+    sph(m, (0, 1.9 + b, 0), 0.055, "gold")
+    ring(m, (0, 2.01 + b, 0), 0.09, "gold", 10, 0.024, normal=(0.3, 0.2, 0.9))
+    for k in range(3):
+        sph(m, (-0.04 + 0.03 * k, 1.0 + b - 0.08 * k, -0.2), 0.035, "gold")
+    # drifting lantern lights
+    for i, (x, y, z) in enumerate(((0.58, 1.86, 0.24), (-0.56, 1.56, -0.26), (0.42, 0.62, 0.3), (-0.6, 0.86, 0.18))):
+        sph(m, (x, y + b + 0.07 * [0, 1, -1][fr] * (1 if i % 2 else -1), z), 0.04, "gold_g" if i % 2 else "cyan_g")
+    return m
+
+
 BUILDERS = {
     "mossbot": build_mossbot, "glitch_slime": build_glitch_slime, "crystal_wisp": build_crystal_wisp,
     "thorn_drone": build_thorn_drone, "rune_hound": build_rune_hound, "thicket_golem": build_thicket_golem,
@@ -1188,6 +1342,7 @@ BUILDERS = {
     "bog_lurker": build_bog_lurker, "ash_revenant": build_ash_revenant, "tide_oracle": build_tide_oracle,
     "shardling": build_shardling, "briarling": build_briarling, "bone_hound": build_bone_hound, "emberfox": build_emberfox,
     "squall_hawk": build_squall_hawk, "storm_ram": build_storm_ram, "thunderhead": build_thunderhead,
+    "mist_heron": build_mist_heron, "mire_brute": build_mire_brute, "drowned_lantern": build_drowned_lantern,
 }
 
 

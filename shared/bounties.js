@@ -8,7 +8,7 @@ export const BOUNTY_MAX = 3;
 export const BOUNTY_NPC = 'bounty';
 export const BOUNTY_ZONES = [
   'forest', 'marsh', 'gloam', 'prism', 'foundry', 'shore', 'thornmoor',
-  'bonereach', 'chasm', 'frost', 'emberleaf', 'solstice', 'galewatch',
+  'bonereach', 'chasm', 'frost', 'emberleaf', 'solstice', 'galewatch', 'whisperfen',
 ];
 
 function bandOf(zone) {

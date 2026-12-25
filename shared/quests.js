@@ -907,6 +907,53 @@ export const QUESTS = [
       { type: 'talk', npc: 'galewarden', text: 'Return to Stormkeeper Isolde at the edge of Galewatch Heights.' },
     ],
   },
+
+  // ------------------------------------------------------------------ Q21: Whisperfen
+  {
+    id: 'drowned_bells', name: 'The Drowned Bells', chapter: 'Whisperfen',
+    giver: 'fenwarden', minLevel: 33, requires: [], zone: 'whisperfen', icon: '🔔',
+    summary: 'Ring the three drowned bells in Whisperfen, break the Fog Wards, defeat the Drowned Sovereign, then decide what to do with the drowned bell.',
+    intro: 'The fen keeps three drowned bells under its mist, and they remember the keeper who sank with them. Ring all three to wake the deep. A Drowned Sovereign will rise to stop you. Break its Fog Wards and bring it down, then decide what to do with the drowned bell.',
+    progressLine: 'The three drowned bells stand across Whisperfen, far south-west down the south road past Solstice Wastes. Take the lamp road south into the mist and ring all three.',
+    turnInLine: 'The mist is thinning over the fen now. Whisperfen will remember you, wayfarer.',
+    rewards: { xp: 1850, jobXp: 800, credits: 580 },
+    steps: [
+      {
+        type: 'gather', doneWord: 'rung', floatText: 'Ring!',
+        text: 'Ring the three drowned bells in Whisperfen.',
+        objects: [
+          { role: 'bell1', short: 'Reed Bell', label: 'Drowned Bell of the Reeds', x: 10.5, y: 100.5, prop: 'runestone', color: '#9fe0c8', scale: 0.85 },
+          { role: 'bell2', short: 'Mist Bell', label: 'Drowned Bell of the Mist', x: 27.5, y: 100.5, prop: 'runestone', color: '#9fe0c8', scale: 0.85 },
+          { role: 'bell3', short: 'Deep Bell', label: 'Drowned Bell of the Deep', x: 16.5, y: 106.5, prop: 'runestone', color: '#9fe0c8', scale: 0.85 },
+        ],
+        ambush: { monsters: [{ type: 'mist_heron', n: 2, hpMult: 0.55, atkMult: 0.75 }], msg: 'Mist Herons burst from the reeds to guard the bell!' },
+        msg: 'The bell tolls under the water. The mist thickens and the fen answers.',
+      },
+      {
+        type: 'boss',
+        text: 'Break the Fog Wards, then defeat the Drowned Sovereign.',
+        anchor: { x: 24.5, y: 103.5, r: 12 },
+        spawns: [
+          { role: 'boss', type: 'drowned_lantern', name: 'Drowned Sovereign', x: 24.5, y: 103.5, hpMult: 1.2, atkMult: 0.85, scaleMult: 1.5, speedMult: 0.9, elite: true, warded: true, color: '#9fe0c8', aggro: 11 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Fog Ward', x: 26.5, y: 102.5, hpMult: 5.0, atkMult: 0.65, scaleMult: 1.15, speedMult: 0.25, color: '#9fe0c8', aggro: 6 },
+          { role: 'ward', type: 'crystal_wisp', name: 'Fog Ward', x: 22.5, y: 104.5, hpMult: 5.0, atkMult: 0.65, scaleMult: 1.15, speedMult: 0.25, color: '#9fe0c8', aggro: 6 },
+        ],
+        startMsg: 'The bells ring together! The Drowned Sovereign rises behind its Fog Wards — break the wards first!',
+        wardsBrokenMsg: 'The Fog Wards burn away — the Drowned Sovereign is exposed!',
+        textWarded: 'Fog Wards left: ',
+      },
+      {
+        type: 'choice',
+        text: 'Decide what to do with the drowned bell.',
+        prompt: 'The Drowned Sovereign sinks back into the mire. A single small bell floats on the black water where it fell, and the fen waits on your word.',
+        choices: [
+          { id: 'sink', label: 'Let the drowned bell sink back into the fen', result: 'You ease the bell under the black water. It sinks without a sound, and the mist grows quiet and light.', bonus: { jobXp: 150 } },
+          { id: 'carry', label: 'Carry the drowned bell back to the fen gate', result: 'You wrap the bell in your cloak. It hangs cold at your side and rings once when the wind blows.', bonus: { credits: 220 } },
+        ],
+      },
+      { type: 'talk', npc: 'fenwarden', text: 'Return to Fenkeeper Wren at the edge of Whisperfen.' },
+    ],
+  },
 ];
 
 export const QUEST_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
@@ -914,7 +961,7 @@ export const NPC_BY_ID = {
   gate: 'Gatekeeper Orin', fate: 'Fate Weaver Lyra', frostwarden: 'Frostwarden Sela', sunwarden: 'Sunwarden Kael',
   sporewarden: 'Sporekeeper Mael', tidewarden: 'Tidekeeper Neris',
   prismwarden: 'Prismkeeper Vela', thornwarden: 'Heathkeeper Brann', bonereach: 'Ossuary Warden Morn', emberwarden: 'Emberkeeper Rhys',
-  galewarden: 'Stormkeeper Isolde',
+  galewarden: 'Stormkeeper Isolde', fenwarden: 'Fenkeeper Wren',
 };
 
 // Every point a quest cares about: givers, objects, anchors and spawn spots.

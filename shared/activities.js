@@ -186,6 +186,26 @@ export const FISH = {
     color: '#ffe27a', minSize: 1.8, maxSize: 4.6,
     desc: 'A gold-backed eel that crackles faintly when it surfaces. Fishers say it drinks the storm.',
   },
+  mist_minnow: {
+    name: 'Mist Minnow', zones: ['whisperfen'], rarity: 'common', weight: 36, credits: 30, xp: 54,
+    color: '#cfe9d8', minSize: 0.2, maxSize: 0.9,
+    desc: 'A pale minnow that gathers in the still black pools of Whisperfen.',
+  },
+  fen_bream: {
+    name: 'Fen Bream', zones: ['whisperfen'], rarity: 'uncommon', weight: 22, credits: 40, xp: 68,
+    color: '#a8d8b8', minSize: 0.6, maxSize: 1.8,
+    desc: 'A flat green-gold bream that tastes faintly of reeds and cold water.',
+  },
+  reed_pike: {
+    name: 'Reed Pike', zones: ['whisperfen'], rarity: 'rare', weight: 8, credits: 66, xp: 110,
+    color: '#9fe0c8', minSize: 1.4, maxSize: 3.8,
+    desc: 'A long pike with reed-green stripes that waits without moving in the mist.',
+  },
+  lantern_carp: {
+    name: 'Lantern Carp', zones: ['whisperfen'], rarity: 'epic', weight: 2.4, credits: 120, xp: 200,
+    color: '#ffd98a', minSize: 2.0, maxSize: 4.8,
+    desc: 'A golden carp that glows faintly under the water, like a lantern sunk long ago.',
+  },
 };
 
 export const RARITY_COLOR = { common: '#cfe3ff', uncommon: '#8dffd2', rare: '#8fb4ff', epic: '#ffd36e' };
@@ -218,6 +238,7 @@ export const FORAGE = {
   bonereach: { id: 'gravebloom', name: 'Gravebloom', patch: 'Gravebloom Patch', color: '#e6dcb8', credits: 22, xp: 40, respawnMs: 55000 },
   emberleaf: { id: 'embercap', name: 'Embercap', patch: 'Embercap Patch', color: '#ffa25c', credits: 24, xp: 44, respawnMs: 55000 },
   galewatch: { id: 'stormbell', name: 'Stormbell Bloom', patch: 'Stormbell Patch', color: '#8fd8ff', credits: 21, xp: 38, respawnMs: 52000 },
+  whisperfen: { id: 'mistbloom', name: 'Mistbloom', patch: 'Mistbloom Patch', color: '#9fe0c8', credits: 23, xp: 42, respawnMs: 53000 },
 };
 
 // ------------------------------------------------------------------ shrines
@@ -237,6 +258,7 @@ export const SHRINES = {
   bonereach: { name: 'Shrine of Bones', color: '#e6dcb8', mods: { atkPct: 6, healOnKillPct: 5 }, desc: '+6% Attack, heal 5% Health on a kill' },
   emberleaf: { name: 'Shrine of Embers', color: '#ffa25c', mods: { goldPct: 18, atkPct: 6 }, desc: '+18% credits, +6% Attack' },
   galewatch: { name: 'Shrine of Gales', color: '#8fd8ff', mods: { spdPct: 8, cdrPct: 8 }, desc: '+8% move speed, -8% skill cooldowns' },
+  whisperfen: { name: 'Shrine of Mists', color: '#9fe0c8', mods: { hpPct: 8, fishLuckPct: 25 }, desc: '+8% Health, +25% rare fish luck' },
 };
 export function shrineCost(level) { return 25 + Math.max(1, level) * 2; }
 
@@ -279,7 +301,7 @@ function scanWorldSpots(reserved = []) {
 
   // --- fishing: a pool tile with a walkable bank next to it, same zone.
   // Prism Basin fishes its geode pools; every other fishing zone uses open water.
-  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2, prism: 3, bonereach: 3, galewatch: 3 };
+  const FISH_WANT = { forest: 2, marsh: 4, gloam: 3, shore: 7, thornmoor: 2, emberleaf: 2, prism: 3, bonereach: 3, galewatch: 3, whisperfen: 3 };
   const POOL_TILE = { prism: 'geode' };
   const fishTaken = {};
   const fishCands = [];
@@ -310,8 +332,9 @@ function scanWorldSpots(reserved = []) {
     forest: ['flower', 'grass'], marsh: ['flower', 'moss'], gloam: ['spore', 'mycelium'], shore: ['reef', 'shore'],
     prism: ['quartz'], thornmoor: ['heather'], bonereach: ['bone', 'marrow'], emberleaf: ['emberleaf', 'emberfern'],
     galewatch: ['heather', 'moss', 'grass'],
+    whisperfen: ['moss', 'peat', 'flower'],
   };
-  const FORAGE_WANT = { forest: 2, marsh: 2, gloam: 3, shore: 3, prism: 2, thornmoor: 2, bonereach: 2, emberleaf: 2, galewatch: 2 };
+  const FORAGE_WANT = { forest: 2, marsh: 2, gloam: 3, shore: 3, prism: 2, thornmoor: 2, bonereach: 2, emberleaf: 2, galewatch: 2, whisperfen: 2 };
   for (const zone of Object.keys(FORAGE_WANT)) {
     const def = FORAGE[zone];
     const cands = [];
@@ -336,7 +359,7 @@ function scanWorldSpots(reserved = []) {
   // --- tide chests: one hidden chest in every wild zone
   const LAND = ['grass', 'moss', 'flower', 'ash', 'void', 'snow', 'ice', 'sand', 'mycelium', 'spore', 'shore', 'reef',
     'emberleaf', 'emberfern', 'quartz', 'heather', 'peat', 'bone', 'marrow'];
-  for (const zone of ['forest', 'marsh', 'foundry', 'chasm', 'frost', 'solstice', 'gloam', 'shore', 'prism', 'thornmoor', 'bonereach', 'emberleaf', 'galewatch']) {
+  for (const zone of ['forest', 'marsh', 'foundry', 'chasm', 'frost', 'solstice', 'gloam', 'shore', 'prism', 'thornmoor', 'bonereach', 'emberleaf', 'galewatch', 'whisperfen']) {
     const cands = [];
     for (let y = 3; y < N - 3; y++) {
       for (let x = 3; x < N - 3; x++) {
@@ -361,7 +384,7 @@ function scanWorldSpots(reserved = []) {
   }
 
   // --- relic mounds and shrines: one of each in every wild zone
-  const WILD = ['forest', 'marsh', 'gloam', 'shore', 'foundry', 'chasm', 'frost', 'solstice', 'prism', 'thornmoor', 'bonereach', 'emberleaf', 'galewatch'];
+  const WILD = ['forest', 'marsh', 'gloam', 'shore', 'foundry', 'chasm', 'frost', 'solstice', 'prism', 'thornmoor', 'bonereach', 'emberleaf', 'galewatch', 'whisperfen'];
   const zoneLand = (zone, avoid, avoidR = 3.0) => {
     const cands = [];
     for (let y = 3; y < N - 3; y++) {

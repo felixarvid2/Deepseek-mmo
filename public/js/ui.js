@@ -729,7 +729,7 @@ export class UI {
       `<div class="field-notes">` +
       (fishRows.length
         ? `<div class="fn-title">Catch log</div><div class="fn-list">${fishRows.join('')}</div>`
-        : `<div class="journal-empty">No fish yet. Find a shimmering pool in Glasswater Marsh, Gloamcap Hollow, Tideglass Shore, the Verdant pond, Thornmoor, Emberleaf Wilds, the geode pools of Prism Basin, the brine pools of the Bonereach or the high tarns of Galewatch Heights, then press <b>F</b> to cast and <b>F</b> again when you see <b>Bite!</b></div>`) +
+        : `<div class="journal-empty">No fish yet. Find a shimmering pool in Glasswater Marsh, Gloamcap Hollow, Tideglass Shore, the Verdant pond, Thornmoor, Emberleaf Wilds, the geode pools of Prism Basin, the brine pools of the Bonereach, the high tarns of Galewatch Heights or the black pools of Whisperfen, then press <b>F</b> to cast and <b>F</b> again when you see <b>Bite!</b></div>`) +
       (herbRows.length ? `<div class="fn-title">Satchel</div><div class="fn-list">${herbRows.join('')}</div>` : '') +
       blessLine +
       `<div class="journal-empty">Gather glowing patches for herbs, open golden <b>Tide Chests</b>, dig <b>Relic Mounds</b> for trinkets and leave an offering at a zone <b>shrine</b> for a 5-minute blessing. New fish species and new size records pay a bonus.</div>` +
