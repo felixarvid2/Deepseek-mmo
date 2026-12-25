@@ -66,25 +66,50 @@ export const FISH = {
     color: '#ffe08a', minSize: 0.4, maxSize: 1.2,
     desc: 'A round golden fish with fins like maple leaves.',
   },
+  phoenix_koi: {
+    name: 'Phoenix Koi', zones: ['emberleaf'], rarity: 'epic', weight: 2.2, credits: 90, xp: 150,
+    color: '#ff7a5c', minSize: 1.2, maxSize: 2.8,
+    desc: 'A blazing koi that seems to rise out of the pond like embers taking wing.',
+  },
   glimmer_koi: {
     name: 'Glimmer Koi', zones: ['forest'], rarity: 'uncommon', weight: 16, credits: 11, xp: 20,
     color: '#ffd0a1', minSize: 0.7, maxSize: 2.1,
     desc: 'A white-and-gold koi that circles the Verdant pond like a slow lantern.',
+  },
+  emerald_koi: {
+    name: 'Emerald Koi', zones: ['forest'], rarity: 'rare', weight: 6, credits: 26, xp: 46,
+    color: '#7dffb0', minSize: 0.6, maxSize: 1.9,
+    desc: 'A deep green koi with scales that shine like cut leaves in the Verdant pond.',
   },
   bog_sturgeon: {
     name: 'Bog Sturgeon', zones: ['marsh'], rarity: 'rare', weight: 7, credits: 30, xp: 52,
     color: '#9fd0a8', minSize: 1.8, maxSize: 4.4,
     desc: 'An old armored fish from the deep marsh. Its scales shine like wet armor.',
   },
+  mire_gar: {
+    name: 'Mire Gar', zones: ['marsh'], rarity: 'epic', weight: 3, credits: 64, xp: 112,
+    color: '#a8d86b', minSize: 2.2, maxSize: 5.0,
+    desc: 'A long green gar with a crown of reeds on its snout. It leaps only at dusk.',
+  },
   sporefin: {
     name: 'Sporefin', zones: ['gloam'], rarity: 'rare', weight: 6, credits: 32, xp: 54,
     color: '#e3a8ff', minSize: 0.9, maxSize: 2.4,
     desc: 'A purple fish with a glowing tail that puffs spores when it turns.',
   },
+  dreamspore_ray: {
+    name: 'Dreamspore Ray', zones: ['gloam'], rarity: 'epic', weight: 2.6, credits: 68, xp: 118,
+    color: '#e0b0ff', minSize: 1.8, maxSize: 4.2,
+    desc: 'A wide violet ray that glides through the dark pools trailing glowing spores.',
+  },
   reef_angel: {
     name: 'Reef Angel', zones: ['shore'], rarity: 'uncommon', weight: 20, credits: 22, xp: 38,
     color: '#ffc2e0', minSize: 0.5, maxSize: 1.6,
     desc: 'A small striped fish that swims in pairs around the pearl reefs.',
+  },
+  coral_seahorse: {
+    name: 'Coral Seahorse', zones: ['shore'], rarity: 'uncommon', weight: 22, credits: 24, xp: 40,
+    color: '#ffb08a', minSize: 0.2, maxSize: 0.7,
+    desc: 'A tiny orange seahorse that wraps its tail around the coral shallows.',
   },
   cinder_carp: {
     name: 'Cinder Carp', zones: ['emberleaf'], rarity: 'common', weight: 30, credits: 26, xp: 46,
@@ -95,6 +120,11 @@ export const FISH = {
     name: 'Peat Burbot', zones: ['thornmoor'], rarity: 'rare', weight: 7, credits: 38, xp: 62,
     color: '#c98cff', minSize: 1.0, maxSize: 3.0,
     desc: 'A mottled purple fish with a whiskered chin that hides under the peat banks.',
+  },
+  briar_gar: {
+    name: 'Briar Gar', zones: ['thornmoor'], rarity: 'epic', weight: 2.4, credits: 76, xp: 128,
+    color: '#d68cff', minSize: 1.8, maxSize: 4.4,
+    desc: 'A purple gar with thorns along its back. It fights the line like a wild briar.',
   },
   prism_tetra: {
     name: 'Prism Tetra', zones: ['prism'], rarity: 'common', weight: 38, credits: 18, xp: 32,
@@ -384,4 +414,4 @@ export function spotLabel(spot) {
   return spot.label || (spot.kind === 'chest' ? 'Tide Chest' : 'Gathering spot');
 }
 
-export function emptyField() { return { fish: {}, herbs: {}, chests: 0, digs: 0, shrines: 0, records: {} }; }
+export function emptyField() { return { fish: {}, herbs: {}, chests: 0, digs: 0, shrines: 0, bounties: 0, records: {} }; }

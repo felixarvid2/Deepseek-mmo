@@ -40,14 +40,14 @@ export class UI {
       hud: $('hud'), playerCard: $('player-card'), mePortrait: $('me-portrait'), meLevelBadge: $('me-level-badge'),
       meName: $('me-name'), meJob: $('me-job'), meTitle: $('me-title'), hpFill: $('hp-fill'), hpText: $('hp-text'),
       spFill: $('sp-fill'), spText: $('sp-text'), xpFill: $('xp-fill'), jxpFill: $('jxp-fill'),
-      meCredits: $('me-credits'), meFlasks: $('me-flasks'), ascend: $('ascend-panel'), ascendCount: $('ascend-count'),
+      meCredits: $('me-credits'), meFlasks: $('me-flasks'), meShards: $('me-shards'), ascend: $('ascend-panel'), ascendCount: $('ascend-count'),
       ascendChain: $('ascend-chain'), ascendReqs: $('ascend-reqs'), ascendBtn: $('ascend-btn'),
       bossBar: $('boss-bar'), bossName: $('boss-name'), bossSub: $('boss-sub'), bossFill: $('boss-fill'), bossText: $('boss-text'),
       targetFrame: $('target-frame'), targetName: $('target-name'), targetLevel: $('target-level'),
       targetFill: $('target-fill'), targetSub: $('target-sub'), targetText: $('target-text'), targetClear: $('target-clear'),
       zonePill: document.querySelector('.zone-pill'), zoneDot: $('zone-dot'), zoneName: $('zone-name'), zoneSub: $('zone-sub'),
       onlineCount: $('online-count'), minimap: $('minimap'), mapCoords: $('map-coords'),
-      btnSound: $('btn-sound'), btnChat: $('btn-chat'), btnHelp: $('btn-help'), btnGear: $('btn-gear'),
+      btnSound: $('btn-sound'), btnChat: $('btn-chat'), btnHelp: $('btn-help'), btnGear: $('btn-gear'), btnForge: $('btn-forge'),
       zoneBanner: $('zone-banner'), zoneBannerTitle: $('zone-banner-title'), zoneBannerSub: $('zone-banner-sub'),
       toasts: $('toasts'), chatPanel: $('chat-panel'), chatMessages: $('chat-messages'), chatForm: $('chat-form'), chatInput: $('chat-input'),
       contextHint: $('context-hint'), fishingBar: $('fishing-bar'), hotbar: $('hotbar'), slotBasic: $('slot-basic'), slotFlask: $('slot-flask'),
@@ -61,6 +61,8 @@ export class UI {
       choiceModal: $('choice-modal'), choiceEyebrow: $('choice-eyebrow'), choiceTitle: $('choice-title'), choiceBody: $('choice-body'), choiceOptions: $('choice-options'),
       journalModal: $('journal-modal'), journalBody: $('journal-body'),
       gearModal: $('gear-modal'), gearBody: $('gear-body'),
+      forgeModal: $('forge-modal'), forgeBody: $('forge-body'),
+      bountyModal: $('bounty-modal'), bountyBody: $('bounty-body'),
     };
     this._questSig = ''; this._choiceSig = null; this._questTargets = [];
     this.buildClassCards();
@@ -167,6 +169,19 @@ export class UI {
       if (action === 'equip' && this.cb.onGearEquip) this.cb.onGearEquip(act.dataset.id);
       else if (action === 'unequip' && this.cb.onGearUnequip) this.cb.onGearUnequip(act.dataset.slot);
       else if (action === 'salvage' && this.cb.onGearSalvage) this.cb.onGearSalvage(act.dataset.id);
+    });
+    this.el.btnForge.addEventListener('click', () => { this.audio.uiClick(); this.toggleForge(); });
+    this.el.forgeModal.addEventListener('click', (e) => {
+      if (e.target === this.el.forgeModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act || act.disabled) return;
+      this.audio.uiClick();
+      if (act.dataset.action === 'forge' && this.cb.onForge) this.cb.onForge(act.dataset.slot);
+    });
+    this.el.bountyModal.addEventListener('click', (e) => {
+      if (e.target === this.el.bountyModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
+      const act = e.target.closest('[data-action]'); if (!act) return;
+      this.audio.uiClick();
+      if (act.dataset.action === 'claim' && this.cb.onBountyClaim) this.cb.onBountyClaim(act.dataset.id);
     });
     this.el.questModal.addEventListener('click', (e) => {
       if (e.target === this.el.questModal || e.target.closest('[data-close]')) { this.closeModals(); return; }
@@ -313,6 +328,7 @@ export class UI {
     this._deadShown = false; this.el.deathOverlay.classList.add('hidden');
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden'); this.el.tooltip.classList.add('hidden');
     this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.journalModal.classList.add('hidden'); this.el.gearModal.classList.add('hidden');
+    this.el.forgeModal.classList.add('hidden'); this.el.bountyModal.classList.add('hidden');
     this.el.questList.innerHTML = ''; this.el.questPanel.classList.add('hidden'); this._questSig = ''; this._choiceSig = null;
     this.state.modal = null;
     this.setupHero(you);
@@ -520,12 +536,15 @@ export class UI {
     else if (name === 'help') this.el.helpModal.classList.remove('hidden');
     else if (name === 'journal') this.el.journalModal.classList.remove('hidden');
     else if (name === 'gear') this.el.gearModal.classList.remove('hidden');
+    else if (name === 'forge') this.el.forgeModal.classList.remove('hidden');
+    else if (name === 'bounty') this.el.bountyModal.classList.remove('hidden');
     else if (name === 'quest') this.el.questModal.classList.remove('hidden');
     else if (name === 'choice') this.el.choiceModal.classList.remove('hidden');
   }
   closeModals(clearState = true) {
     this.el.evolveModal.classList.add('hidden'); this.el.helpModal.classList.add('hidden');
     this.el.journalModal.classList.add('hidden'); this.el.questModal.classList.add('hidden'); this.el.choiceModal.classList.add('hidden'); this.el.gearModal.classList.add('hidden');
+    this.el.forgeModal.classList.add('hidden'); this.el.bountyModal.classList.add('hidden');
     if (clearState) this.state.modal = null;
     this.hideTooltip();
   }
@@ -590,6 +609,69 @@ export class UI {
       `<div class="journal-section"><h3>Pack <span>${inv.length} / ${Gear.INV_MAX}</span></h3>${invHtml}</div>`;
   }
 
+  // ------------------------------------------------------------------ the Runeforge UI
+  toggleForge() {
+    if (this.state.modal === 'forge') { this.closeModals(); return; }
+    const me = this.state.me; if (!me || me.dead) return;
+    this.openModal('forge'); this.renderForge();
+  }
+  forgeSig() {
+    const me = this.state.me; if (!me) return '';
+    const gear = me.gear || {};
+    return [me.credits, me.shards || 0, me.level, (gear.inventory || []).length, (gear.equipped && gear.equipped.trinket) || ''].join('|');
+  }
+  renderForge() {
+    const me = this.state.me, body = this.el.forgeBody; if (!me || !body) return;
+    this._forgeSig = this.forgeSig();
+    const shards = me.shards || 0;
+    const cards = Gear.FORGE_SLOTS.map((slot) => {
+      const cost = Gear.forgeCost(slot, me.level);
+      const can = shards >= cost.shards && me.credits >= cost.credits;
+      const title = slot === 'weapon' ? 'Forge a Weapon' : slot === 'armor' ? 'Forge Armor' : 'Forge a Trinket';
+      const sub = slot === 'trinket'
+        ? 'A trinket you do not own yet. It equips if that slot is empty, otherwise it goes to your pack.'
+        : `A ${slot} near level ${me.level}. Forged weapons and armor are Rare, Epic or Legendary, never Common.`;
+      return `<div class="gear-slot ${can ? '' : 'empty'}" style="--rar:#ffb25e">
+        <div class="gs-top"><span class="gs-label">${esc(Gear.SLOT_LABEL[slot])}</span><span class="gs-rar" style="color:#ffb25e">${cost.shards} shards · ${cost.credits} credits</span></div>
+        <div class="gs-name">${title}</div>
+        <div class="gs-empty">${esc(sub)}</div>
+        <button type="button" class="btn ${can ? 'gold' : 'ghost'} gear-btn" data-action="forge" data-slot="${slot}" ${can ? '' : 'disabled'}>${can ? 'Forge' : 'Not enough shards or credits'}</button>
+      </div>`;
+    }).join('');
+    body.innerHTML = `<div class="gear-totals"><span class="rw">${shards} Aether Shards</span><span class="rw cr">${me.credits} credits</span><span class="rw jp">Level ${me.level}</span></div>` +
+      `<div class="journal-empty">The Runeforge turns <b>Aether Shards</b> into gear. Wild monsters, Alphas, the world boss, Tide Chests, Relic Mounds and finished bounties give shards. A forged piece equips at once if its slot is empty; otherwise it goes to your pack.</div>` +
+      `<div class="gear-slots">${cards}</div>`;
+  }
+
+  // ------------------------------------------------------------------ bounty board UI
+  bountySig() {
+    const me = this.state.me; if (!me) return '';
+    return JSON.stringify(me.bounties || []) + '|' + (me.credits || 0) + '|' + (me.shards || 0) + '|' + me.level;
+  }
+  openBountyDialog(npc) {
+    const me = this.state.me; if (!me || me.dead) return;
+    this._bountySig = this.bountySig();
+    this.openModal('bounty');
+    const list = me.bounties || [];
+    const card = this.el.bountyModal.querySelector('.modal-card');
+    if (card) card.style.setProperty('--accent', (npc && npc.color) || '#ffb25e');
+    const ready = list.filter((b) => b.done).length;
+    const rows = list.map((b) => {
+      const r = b.reward || {};
+      return `<div class="qd-quest ${b.done ? 'turnin' : ''}">
+        <div class="qd-row"><span class="jq-ico">${icon('mark')}</span><span class="qd-qname">${esc(b.name)}</span><span class="qd-status ${b.done ? 'ready' : ''}">${b.done ? 'Ready to claim' : 'In progress'}</span></div>
+        <div class="qd-text">Slay <b>${b.need}</b> ${esc(b.name)} in <b>${esc(b.zoneName)}</b>. Progress: ${b.have} / ${b.need}.</div>
+        <div class="jq-rewards"><span class="rw">${r.xp} XP</span><span class="rw jp">${r.jobXp} Job XP</span><span class="rw cr">${r.credits} credits</span><span class="rw">${r.shards} shard${r.shards > 1 ? 's' : ''}</span></div>
+        <div class="qi-bar"><div style="width:${pct(b.have / Math.max(1, b.need))}"></div></div>
+        ${b.done ? `<div class="qd-actions"><button type="button" class="btn gold" data-action="claim" data-id="${esc(b.id)}">Claim bounty</button></div>` : ''}
+      </div>`;
+    }).join('');
+    this.el.bountyBody.innerHTML = `<div class="qd-head"><div class="qd-portrait"><canvas width="100" height="100" data-npc-form="${npc && npc.form != null ? npc.form : 26}"></canvas></div><div class="qd-intro">“${esc((npc && npc.line) || '')}”</div></div>` +
+      `<div class="journal-empty">Contracts ready to claim: <b>${ready}</b> of ${list.length}. Each claim pays out and a fresh contract takes its place.</div>` +
+      (rows || `<div class="journal-empty">No contracts on the board right now.</div>`);
+    this.el.bountyBody.querySelectorAll('canvas[data-npc-form]').forEach((c) => this.registerCanvas(c, Number(c.dataset.npcForm), 'idle', 1, 0));
+  }
+
   // ------------------------------------------------------------------ event quests UI
   rewardsHtml(q) {
     const r = q.rewards || {};
@@ -617,7 +699,13 @@ export class UI {
     const availHtml = avail.length ? `<p class="journal-empty">Ready to start: ${avail.map((q) => `<b>${esc(q.name)}</b> (${esc(Q.NPC_BY_ID[q.giver] || '')})`).join(' · ')}. Talk to the quest giver to accept.</p>` : '';
     const doneHtml = done.length ? `<div class="journal-section"><h3>Completed <span>${done.length}</span></h3><div class="journal-grid">${done.map((q) => `<div class="jq done"><div class="jq-top"><span class="jq-ico">✓</span><span class="jq-name">${esc(q.name)}</span><span class="jq-badge done">Done</span></div><div class="jq-chapter">${esc(q.chapter)}</div><div class="jq-sum">${esc(q.summary)}</div>${this.rewardsHtml(q)}</div>`).join('')}</div></div>` : '';
     const lockedHtml = locked.length ? `<div class="journal-section"><h3>Locked <span>${locked.length}</span></h3><div class="journal-grid">${locked.map(({ q, why }) => `<div class="jq locked"><div class="jq-top"><span class="jq-ico">${esc(q.icon || '✦')}</span><span class="jq-name">${esc(q.name)}</span><span class="jq-badge">Locked</span></div><div class="jq-chapter">${esc(q.chapter)} · Lv ${q.minLevel}+</div><div class="jq-sum">${esc(why)}</div></div>`).join('')}</div></div>` : '';
-    body.innerHTML = `<div class="journal-section"><h3>In progress <span>${active.length}</span></h3>${activeHtml}${availHtml}</div>${doneHtml}${lockedHtml}${this.fieldNotesHtml(me)}`;
+    const bounties = me.bounties || [];
+    const ready = bounties.filter((b) => b.done).length;
+    const bountyHtml = bounties.length ? `<div class="journal-section"><h3>Bounties <span>${bounties.length} contracts${ready ? ' · ' + ready + ' ready' : ''} · Bounty Master Rook</span></h3><div class="journal-grid">${bounties.map((b) => {
+      const r = b.reward || {};
+      return `<div class="jq ${b.done ? 'active' : ''}"><div class="jq-top"><span class="jq-ico">!</span><span class="jq-name">${esc(b.name)}</span><span class="jq-badge ${b.done ? 'active' : ''}">${b.done ? 'Claim at Rook' : b.have + ' / ' + b.need}</span></div><div class="jq-chapter">${esc(b.zoneName)}</div><div class="jq-obj">Slay ${b.need} ${esc(b.name)} in ${esc(b.zoneName)}.</div><div class="qi-bar"><div style="width:${pct(b.have / Math.max(1, b.need))}"></div></div><div class="jq-rewards"><span class="rw">${r.xp} XP</span><span class="rw jp">${r.jobXp} Job XP</span><span class="rw cr">${r.credits} credits</span><span class="rw">${r.shards} shard${r.shards > 1 ? 's' : ''}</span></div></div>`;
+    }).join('')}</div></div>` : '';
+    body.innerHTML = `<div class="journal-section"><h3>In progress <span>${active.length}</span></h3>${activeHtml}${availHtml}</div>${bountyHtml}${doneHtml}${lockedHtml}${this.fieldNotesHtml(me)}`;
   }
   fieldNotesHtml(me) {
     const f = (me && me.field) || { fish: {}, herbs: {}, chests: 0, digs: 0, shrines: 0, records: {} };
@@ -637,7 +725,7 @@ export class UI {
     const blessLine = bl
       ? `<div class="fn-title">Blessing</div><div class="fn-list"><span class="fnote"><b style="color:#ffd36e">${esc(bl.name)}</b><i>${esc(bl.desc)} · ${Math.max(1, Math.ceil((bl.until - nowMs) / 60000))} min left</i></span></div>`
       : '';
-    return `<div class="journal-section"><h3>Field notes <span>${totalFish} fish · ${totalHerbs} herbs · ${f.chests || 0} chests · ${f.digs || 0} relics · ${f.shrines || 0} offerings</span></h3>` +
+    return `<div class="journal-section"><h3>Field notes <span>${totalFish} fish · ${totalHerbs} herbs · ${f.chests || 0} chests · ${f.digs || 0} relics · ${f.shrines || 0} offerings · ${f.bounties || 0} bounties</span></h3>` +
       `<div class="field-notes">` +
       (fishRows.length
         ? `<div class="fn-title">Catch log</div><div class="fn-list">${fishRows.join('')}</div>`
@@ -877,6 +965,7 @@ export class UI {
     this.set('jxp', me.jobXp + '/' + me.jobXpNext, () => { el.jxpFill.style.width = pct(jpP); el.jxpFill.title = `Job experience ${me.jobXp} / ${me.jobXpNext || 'MAX'}`; });
     this.set('credits', String(me.credits), (v) => { el.meCredits.textContent = v; });
     this.set('flasks', String(me.flasks), (v) => { el.meFlasks.textContent = v; el.flaskCount.textContent = v; });
+    this.set('shards', String(me.shards || 0), (v) => { if (el.meShards) el.meShards.textContent = v; });
     this.set('online', String(st.online || 1), (v) => { el.onlineCount.textContent = v; });
 
     // hotbar
@@ -987,10 +1076,12 @@ export class UI {
         const hn = G.NPCS.find((n) => n.id === st.hoverNpc);
         if (hn) {
           const qs = Q.npcQuestState(hn.id, me);
+          const readyBounties = (me.bounties || []).filter((b) => b.done).length;
           const topic = hn.id === 'gate' ? 'the roads' : hn.id === 'frostwarden' ? 'Frostspire Reach' : hn.id === 'sunwarden' ? 'Solstice Wastes' : null;
           if (qs && qs.kind === 'turnin') ctxHtml = `${icon('quest')}Click or <b>F</b> — Turn in “${esc(qs.quest.name)}”`;
           else if (qs && qs.kind === 'available') ctxHtml = `${icon('quest')}Click or <b>F</b> — New quest: “${esc(qs.quest.name)}”`;
           else if (qs && qs.kind === 'active') ctxHtml = `${icon('quest')}Click or <b>F</b> — Talk about “${esc(qs.quest.name)}”`;
+          else if (hn.role === 'bounty') ctxHtml = `${icon('quest')}Click or <b>F</b> — Bounty board${readyBounties ? ` (${readyBounties} ready)` : ''}`;
           else ctxHtml = `${icon('mark')}Click — Ask ${esc(hn.name)}${topic ? ' about ' + topic : ''}`;
         }
       }
@@ -1006,6 +1097,11 @@ export class UI {
         : fishState === 'cast' ? `${icon('quest')}Fishing… wait for the bite. Move or press <kbd>Esc</kbd> to stop.` : '';
     }
     if (st.modal === 'gear') { const gs = this.gearSig(); if (gs !== this._gearSig) this.renderGear(); }
+    if (st.modal === 'forge') { const fs = this.forgeSig(); if (fs !== this._forgeSig) this.renderForge(); }
+    if (st.modal === 'bounty') {
+      const bs = this.bountySig();
+      if (bs !== this._bountySig) { const rook = G.NPCS.find((n) => n.id === 'bounty'); if (rook) this.openBountyDialog(rook); }
+    }
     // event quests: tracker panel, choice window, context hint for nearby interactables
     this.maybeOpenChoice();
     this.renderQuestTracker(me);

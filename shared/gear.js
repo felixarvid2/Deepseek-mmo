@@ -1,7 +1,8 @@
 // AETHERFALL Online - weapons, armor, trinkets and their unique effects.
 // 110 weapons (five on-attack shapes) and 110 armor pieces (four on-hit shapes),
 // spread over 12 schools and proc levels I-V. Every item has a unique spell effect.
-// 17 hand-made trinkets (a third slot) carry passive bonuses instead of a proc spell.
+// 23 hand-made trinkets (a third slot) carry passive bonuses instead of a proc spell.
+// The Runeforge turns Aether Shards and credits into new gear near your level.
 
 export const INV_MAX = 30;
 export const SLOTS = ['weapon', 'armor', 'trinket'];
@@ -169,26 +170,38 @@ export const TRINKETS = [
     passive: P('Deep Water Luck', 'Passive: +30% rare fish luck', 'A humming hook of pale bone. Rare and epic fish bite much more often ( +30% rare fish luck).') },
   { id: 'tr_clover', name: 'Golden Clover Coin', slot: 'trinket', ilvl: 12, rarity: 'uncommon', stats: {}, mods: { goldPct: 15 },
     passive: P('Lucky Purse', 'Passive: +15% credits', 'A coin with four leaves on one face. Every victory pays 15% more credits.') },
+  { id: 'tr_sunstone', name: 'Sunstone Core', slot: 'trinket', ilvl: 13, rarity: 'uncommon', stats: { atk: 3, sp: 8 }, mods: { xpPct: 5 },
+    passive: P('Warm Core', 'Passive: +3 Attack, +8 Aether, +5% XP', 'A sun-warmed stone that hums when you fight. Adds 3 Attack and 8 Aether and grants 5% more XP from kills.') },
   { id: 'tr_feather', name: 'Heatherwind Feather', slot: 'trinket', ilvl: 14, rarity: 'uncommon', stats: {}, mods: { spdPct: 10 },
     passive: P('Windstep', 'Passive: +10% move speed', 'A purple feather that never stops drifting. You walk and run 10% faster.') },
   { id: 'tr_spark', name: 'Stormglass Pendant', slot: 'trinket', ilvl: 16, rarity: 'rare', stats: { atk: 4 }, mods: { procPct: 15 },
     passive: P('Charged Glass', 'Passive: +4 Attack, +15% gear proc chance', 'A pendant of stormstruck glass. Adds 4 Attack and makes weapon and armor spells trigger 15% more often.') },
+  { id: 'tr_compass', name: 'Tidal Compass', slot: 'trinket', ilvl: 17, rarity: 'rare', stats: {}, mods: { goldPct: 8, fishLuckPct: 12, spdPct: 4 },
+    passive: P('True Tide', 'Passive: +8% credits, +12% rare fish luck, +4% move speed', 'A brass compass whose needle always points to deep water. Pays 8% more credits, adds 12% rare fish luck and 4% move speed.') },
   { id: 'tr_lantern', name: "Scholar's Lantern", slot: 'trinket', ilvl: 18, rarity: 'rare', stats: { sp: 18 }, mods: { xpPct: 8 },
     passive: P('Bright Mind', 'Passive: +18 Aether, +8% XP', 'A lantern that keeps the fog off your notes. Adds 18 Aether and grants 8% more XP from kills.') },
   { id: 'tr_shell', name: 'Tideguard Shell', slot: 'trinket', ilvl: 20, rarity: 'rare', stats: {}, mods: { defPct: 8, hpPct: 5 },
     passive: P('Tidal Shell', 'Passive: +8% Defense, +5% Health', 'A pearl shell that turns aside the tide. Raises Defense by 8% and Health by 5%.') },
+  { id: 'tr_bolt', name: 'Stormbound Bolt', slot: 'trinket', ilvl: 21, rarity: 'epic', stats: { atk: 5, sp: 12 }, mods: { atkPct: 3 },
+    passive: P('Static Charge', 'Passive: +5 Attack, +12 Aether, +3% Attack', 'A capped bolt that still crackles in your pack. Adds 5 Attack and 12 Aether and raises Attack by 3%.') },
   { id: 'tr_prism', name: 'Prism Heart Shard', slot: 'trinket', ilvl: 22, rarity: 'epic', stats: {}, mods: { xpPct: 6, fishLuckPct: 20 },
     passive: P('Prism Light', 'Passive: +6% XP, +20% rare fish luck', 'A splinter of the Heart Shard that still hums the lullaby. Grants 6% more XP and 20% more rare fish luck.') },
   { id: 'tr_ember', name: 'Emberheart Charm', slot: 'trinket', ilvl: 24, rarity: 'epic', stats: { atk: 6, hp: 30 }, mods: { atkPct: 4, healOnKillPct: 3 },
     passive: P('Glowing Coal', 'Passive: +6 Attack, +30 Health, +4% Attack; heal 3% Health on a kill', 'A warm coal in a copper locket. Adds 6 Attack and 30 Health, raises Attack by 4% and restores 3% Health after each kill.') },
+  { id: 'tr_root', name: 'Rootbound Knot', slot: 'trinket', ilvl: 25, rarity: 'epic', stats: {}, mods: { hpPct: 8, spRegen: 2 },
+    passive: P('Deep Roots', 'Passive: +8% Health, +2 Aether per second', 'A knot of old heartwood that will not let you fall. Raises Health by 8% and restores 2 Aether (SP) every second.') },
   { id: 'tr_gear', name: 'Clockwork Gear', slot: 'trinket', ilvl: 26, rarity: 'epic', stats: {}, mods: { cdrPct: 10 },
     passive: P('Tight Timing', 'Passive: -10% skill cooldowns', 'A brass gear that ticks one beat ahead of you. Every class skill comes back 10% sooner.') },
   { id: 'tr_fang', name: 'Vampire Fang', slot: 'trinket', ilvl: 28, rarity: 'epic', stats: {}, mods: { healOnKillPct: 5 },
     passive: P('Blood Tithe', 'Passive: heal 5% Health on a kill', 'An old fang set in silver. Every kill restores 5% of your Health.') },
   { id: 'tr_crown', name: 'Little Bone Crown', slot: 'trinket', ilvl: 30, rarity: 'epic', stats: { atk: 9, def: 6, hp: 40 }, mods: {},
     passive: P('Old Kings', 'Passive: +9 Attack, +6 Defense, +40 Health', 'A crown made for a child king of the Bonereach. Adds 9 Attack, 6 Defense and 40 Health.') },
+  { id: 'tr_lens', name: 'Starlight Lens', slot: 'trinket', ilvl: 31, rarity: 'epic', stats: {}, mods: { xpPct: 8, cdrPct: 6 },
+    passive: P('Clear Sky', 'Passive: +8% XP, -6% skill cooldowns', 'A lens cut from a fallen star. Grants 8% more XP from kills and shortens every skill cooldown by 6%.') },
   { id: 'tr_leaf', name: 'Emberleaf Pin', slot: 'trinket', ilvl: 32, rarity: 'epic', stats: {}, mods: { spdPct: 6, cdrPct: 6 },
     passive: P('Falling Fire', 'Passive: +6% move speed, -6% skill cooldowns', 'An autumn leaf that never turns to ash. You move 6% faster and your skills come back 6% sooner.') },
+  { id: 'tr_core', name: 'Aetherforged Core', slot: 'trinket', ilvl: 34, rarity: 'legendary', stats: { atk: 8, def: 6 }, mods: { atkPct: 6, defPct: 6 },
+    passive: P('Forge Heart', 'Passive: +8 Attack, +6 Defense, +6% Attack, +6% Defense', 'The still-warm heart of a Runeforge anvil. Adds 8 Attack and 6 Defense and raises Attack and Defense by 6%.') },
   { id: 'tr_flask', name: 'Endless Flask', slot: 'trinket', ilvl: 36, rarity: 'legendary', stats: {}, mods: { flaskPct: 25 },
     passive: P('Bottomless', 'Passive: flasks restore 25% more HP and SP', 'A flask that never empties. Each Aether Flask is 25% stronger.') },
   { id: 'tr_comet', name: 'Comet Fragment', slot: 'trinket', ilvl: 38, rarity: 'legendary', stats: {}, mods: { atkPct: 10, cdrPct: 8 },
@@ -305,4 +318,47 @@ export function rollDrop(ilvl, opts = {}) {
 
 export function findItem(slot, shape, school, level) {
   return ITEMS.find((it) => it.slot === slot && it.proc.shape === shape && it.proc.school === school && it.proc.level === level) || null;
+}
+
+// ------------------------------------------------------------------ the Runeforge
+// Spend Aether Shards and credits to forge a new weapon, armor piece or trinket near your level.
+// Forged weapons and armor never roll Common; trinkets are always one you do not own yet.
+export const FORGE_SLOTS = ['weapon', 'armor', 'trinket'];
+export const FORGE_RARITY = [0, 30, 45, 25]; // weights for Rare, Epic and Legendary (no Common)
+export function forgeCost(slot, level) {
+  const lv = Math.max(1, Math.min(40, Math.round(Number(level) || 1)));
+  if (slot === 'trinket') return { shards: 6 + Math.floor(lv / 6), credits: 70 + lv * 16 };
+  return { shards: 4 + Math.floor(lv / 7), credits: 40 + lv * 10 };
+}
+function poolAt(slot, lv) {
+  let pool = POOL[slot + ':' + lv] || [];
+  if (!pool.length) {
+    for (let d = 1; d <= 3 && !pool.length; d++) {
+      pool = [...(POOL[slot + ':' + (lv - d)] || []), ...(POOL[slot + ':' + (lv + d)] || [])];
+    }
+  }
+  return pool;
+}
+export function forgeRoll(slot, level, rnd = Math.random) {
+  if (slot !== 'weapon' && slot !== 'armor') return null;
+  const base = Math.max(1, Math.min(40, Math.round(Number(level) || 1)));
+  const lv = Math.max(1, Math.min(40, base + Math.floor(rnd() * 3) - 1));
+  const pool = poolAt(slot, lv);
+  // Forged pieces never roll Common. Take the best non-common rarity the roll allows
+  // from the nearest item levels, so a level without an Epic still yields a forged piece.
+  const wide = [];
+  for (let d = 0; d <= 4; d++) {
+    for (const v of new Set([lv - d, lv + d])) {
+      if (v < 1 || v > 40) continue;
+      for (const it of POOL[slot + ':' + v] || []) if (it.rarity !== 'common') wide.push(it);
+    }
+  }
+  if (!wide.length) return pool.length ? pool[Math.floor(rnd() * pool.length)].id : null;
+  let r = rnd() * 100, want = RARITY_ORDER.length - 1;
+  for (let i = 0; i < FORGE_RARITY.length; i++) { r -= FORGE_RARITY[i]; if (r < 0) { want = i; break; } }
+  for (let i = want; i >= 1; i--) {
+    const cands = wide.filter((it) => it.rarity === RARITY_ORDER[i]);
+    if (cands.length) return cands[Math.floor(rnd() * cands.length)].id;
+  }
+  return wide[Math.floor(rnd() * wide.length)].id;
 }

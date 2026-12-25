@@ -14,7 +14,8 @@ import {
 } from './shared/game-data.js';
 import { QUESTS, QUEST_BY_ID, questStatus, storeQuestLog, loadQuestLog, questsView, currentStep, questKeepClear } from './shared/quests.js';
 import { FISH, FORAGE, SHRINES, SHRINE_MS, DIG, shrineCost, SPOTS, SPOT_BY_ID, rollFish, emptyField, resetSpots } from './shared/activities.js';
-import { ITEM_BY_ID, SCHOOL_BY_ID, INV_MAX, SLOTS, sanitizeGear, gearBonus, trinketMods, sumMods, emptyMods, rollTrinket, sellValue, rollDrop, PROC_STYLE } from './shared/gear.js';
+import { ITEM_BY_ID, SCHOOL_BY_ID, INV_MAX, SLOTS, sanitizeGear, gearBonus, trinketMods, sumMods, emptyMods, rollTrinket, sellValue, rollDrop, PROC_STYLE, FORGE_SLOTS, forgeCost, forgeRoll } from './shared/gear.js';
+import { BOUNTY_NPC, ensureBounties, creditBounty, claimBounty, bountiesView } from './shared/bounties.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Place side activity spots clear of every quest area.
@@ -37,10 +38,10 @@ function syncChar(p) {
   if (!c) return;
   Object.assign(c, {
     tier: p.tier, level: p.level, jobLevel: p.jobLevel, xp: p.xp, jobXp: p.jobXp,
-    credits: p.credits, flasks: p.flasks, kills: p.kills,
+    credits: p.credits, flasks: p.flasks, kills: p.kills, shards: p.shards || 0,
     hp: Math.max(1, Math.round(p.hp)), sp: Math.max(0, Math.round(p.sp)),
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), lastSeen: Date.now(),
-    quests: storeQuestLog(p.quests), field: p.field,
+    quests: storeQuestLog(p.quests), field: p.field, bounties: p.bounties || [],
     gear: { equipped: { ...p.gear.equipped }, inventory: [...p.gear.inventory] },
     blessing: p.blessing ? { zone: p.blessing.zone, until: p.blessing.until } : null,
   });
@@ -137,6 +138,7 @@ function loadField(saved) {
     f.chests = Math.max(0, Math.floor(Number(saved.chests) || 0));
     f.digs = Math.max(0, Math.floor(Number(saved.digs) || 0));
     f.shrines = Math.max(0, Math.floor(Number(saved.shrines) || 0));
+    f.bounties = Math.max(0, Math.floor(Number(saved.bounties) || 0));
     if (saved.records && typeof saved.records === 'object') {
       for (const [id, n] of Object.entries(saved.records)) if (FISH[id] && Number(n) > 0) f.records[id] = +Number(n).toFixed(2);
     }
@@ -172,6 +174,7 @@ function makeRuntime(c) {
     credits: Number.isFinite(c.credits) ? c.credits : PROGRESSION.startCredits,
     flasks: Number.isFinite(c.flasks) ? c.flasks : PROGRESSION.flaskStart,
     kills: Number(c.kills) || 0,
+    shards: Math.max(0, Math.floor(Number(c.shards) || 0)),
     x: Number.isFinite(c.x) ? c.x : WORLD.spawn.x,
     y: Number.isFinite(c.y) ? c.y : WORLD.spawn.y,
     ws: null, path: [], pathGoal: null, input: { x: 0, y: 0 }, followId: null, followAttack: false,
@@ -181,6 +184,7 @@ function makeRuntime(c) {
   };
   p.quests = loadQuestLog(c.quests, Date.now());
   p.field = loadField(c.field);
+  p.bounties = ensureBounties(c.bounties, p.level);
   p.gear = sanitizeGear(c.gear);
   p.gearCd = { w: 0, a: 0 };
   const b = c.blessing;
@@ -202,13 +206,14 @@ function selfView(p) {
     xp: Math.round(p.xp), xpNext: xpToNext(p.level), jobXp: Math.round(p.jobXp), jobXpNext: jobXpToNext(p.jobLevel),
     hp: Math.round(p.hp), maxHp: p.maxHp, sp: Math.round(p.sp), maxSp: p.maxSp,
     shield: Math.round(p.shield || 0), shieldUntil: p.shieldUntil || 0,
-    credits: p.credits, flasks: p.flasks, kills: p.kills,
+    credits: p.credits, flasks: p.flasks, kills: p.kills, shards: p.shards || 0,
     x: +p.x.toFixed(2), y: +p.y.toFixed(2), dead: !!p.dead, respawnAt: p.respawnAt || 0,
     cd: p.cd.map((v) => Math.round(v || 0)), flaskReadyAt: p.flaskReadyAt || 0, basicReadyAt: p.basicReadyAt || 0,
     atk: p.atk, def: p.def, range: p.range, speed: p.speed, zone: zoneAt(p.x, p.y),
     tierName: t.name, tierTitle: t.title, color: classOf(p).color, color2: classOf(p).color2,
     quests: questsView(p.quests, p.level),
-    field: { fish: { ...p.field.fish }, herbs: { ...p.field.herbs }, chests: p.field.chests, digs: p.field.digs || 0, shrines: p.field.shrines || 0, records: { ...(p.field.records || {}) } },
+    field: { fish: { ...p.field.fish }, herbs: { ...p.field.herbs }, chests: p.field.chests, digs: p.field.digs || 0, shrines: p.field.shrines || 0, bounties: p.field.bounties || 0, records: { ...(p.field.records || {}) } },
+    bounties: bountiesView(p.bounties),
     gear: { equipped: { weapon: p.gear.equipped.weapon || null, armor: p.gear.equipped.armor || null, trinket: p.gear.equipped.trinket || null }, inventory: [...p.gear.inventory] },
     blessing: p.blessing && p.blessing.until > Date.now() ? { zone: p.blessing.zone, name: p.blessing.name, desc: p.blessing.desc, until: p.blessing.until } : null,
     fishing: p.fish ? { state: p.fish.state, x: +p.fish.x.toFixed(2), y: +p.fish.y.toFixed(2), until: p.fish.until || 0 } : null,
@@ -1096,7 +1101,7 @@ function tryArmorProc(p, attacker, now) {
 function gearLine(it) {
   return it.proc ? it.proc.brief : it.passive.brief;
 }
-function grantItem(pl, id) {
+function grantItem(pl, id, prefix = 'Found') {
   const it = ITEM_BY_ID[id]; if (!it) return;
   const rar = it.rarity;
   const rarName = rar.charAt(0).toUpperCase() + rar.slice(1);
@@ -1105,13 +1110,13 @@ function grantItem(pl, id) {
   if (!pl.gear.equipped[it.slot]) {
     pl.gear.equipped[it.slot] = id;
     refresh(pl); pl.hp = Math.min(pl.hp, pl.maxHp);
-    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}) — equipped! ${gearLine(it)}`;
+    msg = `${prefix} ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}) — equipped! ${gearLine(it)}`;
   } else if (pl.gear.inventory.length < INV_MAX) {
     pl.gear.inventory.push(id);
-    msg = `Found ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}). ${gearLine(it)} — press G to open your pack.`;
+    msg = `${prefix} ${it.name} (${rarName} ${slotName}, Lv ${it.ilvl}). ${gearLine(it)} — press G to open your pack.`;
   } else {
     const cr = sellValue(it); pl.credits += cr;
-    msg = `Found ${it.name}, but your pack is full. Salvaged for ${cr} credits.`;
+    msg = `${prefix} ${it.name}, but your pack is full. Salvaged for ${cr} credits.`;
   }
   sendToast(pl, msg, 'reward');
   sendSelf(pl); saveSoon();
@@ -1157,6 +1162,54 @@ function handleGear(p, msg, now) {
   sendSelf(p); saveSoon();
 }
 
+// ------------------------------------------------------------------ the Runeforge
+function handleForge(p, msg) {
+  if (p.dead) return;
+  const slot = String(msg.slot || '');
+  if (!FORGE_SLOTS.includes(slot)) return;
+  const cost = forgeCost(slot, p.level);
+  const shards = p.shards || 0;
+  if (shards < cost.shards || p.credits < cost.credits) {
+    sendToast(p, `The Runeforge asks for ${cost.shards} Aether Shards and ${cost.credits} credits.`, 'warn');
+    return;
+  }
+  let id = null;
+  if (slot === 'trinket') {
+    const owned = [...(p.gear.equipped.trinket ? [p.gear.equipped.trinket] : []), ...p.gear.inventory];
+    id = rollTrinket(owned);
+    if (!id) { sendToast(p, 'You already own every trinket. The Runeforge has nothing new for your trinket slot.', 'info'); return; }
+  } else {
+    id = forgeRoll(slot, p.level);
+    if (!id) return;
+  }
+  p.shards = shards - cost.shards;
+  p.credits -= cost.credits;
+  broadcast({ t: 'fx', e: { type: 'ping', x: +p.x.toFixed(2), y: +p.y.toFixed(2), color: '#ffb25e' } });
+  grantItem(p, id, 'Forged');
+  sendSelf(p); saveSoon();
+}
+
+// ------------------------------------------------------------------ bounty board
+function handleBounty(p, msg) {
+  if (p.dead) return;
+  if (String(msg.action || '') !== 'claim') return;
+  const npc = NPCS.find((n) => n.id === BOUNTY_NPC);
+  if (!npc || dist(p, npc) > 7.5) { sendToast(p, 'Visit Bounty Master Rook at the Bounty Board in Nexus Haven to claim that contract.', 'warn'); return; }
+  const res = claimBounty(p.bounties, msg.id, p.level);
+  if (!res || res.error === 'missing') return;
+  if (res.error === 'incomplete') { sendToast(p, `That contract is not finished yet (${res.bounty.have} / ${res.bounty.need}).`, 'warn'); return; }
+  const r = res.reward;
+  const md = MONSTERS[res.claimed.type] || { name: res.claimed.type };
+  const zb = ZONE_BY_ID[res.claimed.zone] || { name: res.claimed.zone };
+  award(p, r.xp, r.jobXp, r.credits);
+  p.shards = (p.shards || 0) + r.shards;
+  p.field.bounties = (p.field.bounties || 0) + 1;
+  broadcast({ t: 'fx', e: { type: 'ping', x: +npc.x.toFixed(2), y: +npc.y.toFixed(2), color: '#ffd36e' } });
+  qFloat(p.x, p.y, 'Bounty paid!', '#ffd36e', 1);
+  sendToast(p, `Bounty paid: ${res.claimed.need} ${md.name} in ${zb.name}. +${r.xp} XP · +${r.jobXp} JP · +${r.credits} credits · +${r.shards} shard${r.shards > 1 ? 's' : ''}`, 'reward');
+  sendSelf(p); saveSoon();
+}
+
 function onMonsterDeath(m, killer) {
   const now = Date.now();
   m.alive = false; m.targetId = null; m.wanderTo = null; m.moving = false; m.deadAt = now;
@@ -1190,9 +1243,17 @@ function onMonsterDeath(m, killer) {
     const jxp = Math.max(1, Math.round(m.def.jobXp * rw * bonus * share));
     const cr = Math.max(1, Math.round(m.def.credits * rw * bonus * share));
     award(pl, xp, jxp, cr);
+    const sh = m.def.boss ? 10 : m.elite ? (Math.random() < 0.55 ? 2 : 1) : (Math.random() < 0.28 ? 1 : 0);
+    if (sh) pl.shards = (pl.shards || 0) + sh;
+    const doneB = creditBounty(pl.bounties, m.zone, m.type);
     const healPct = (pl.mods && pl.mods.healOnKillPct) || 0;
     if (healPct > 0 && !pl.dead && pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + Math.round(pl.maxHp * healPct / 100));
-    sendToast(pl, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits`, 'reward');
+    sendToast(pl, `Defeated ${monsterLabel(m)}:  +${xp} XP  ·  +${jxp} JP  ·  +${cr} credits${sh ? `  ·  +${sh} shard${sh > 1 ? 's' : ''}` : ''}`, 'reward');
+    for (const b of doneB) {
+      const md = MONSTERS[b.type] || { name: b.type };
+      const zb = ZONE_BY_ID[b.zone] || { name: b.zone };
+      sendToast(pl, `Bounty ready: ${b.need} ${md.name} in ${zb.name}. Claim it at Bounty Master Rook in Nexus Haven.`, 'quest');
+    }
     sendSelf(pl);
     maybeDropGear(pl, m);
   }
@@ -1875,9 +1936,11 @@ function openChest(p, spot, now) {
   p.collectReadyAt = now + 700;
   let flask = false;
   if (p.flasks < PROGRESSION.flaskMax && Math.random() < 0.5) { p.flasks += 1; flask = true; }
+  const shards = 1 + (Math.random() < 0.35 ? 1 : 0);
+  p.shards = (p.shards || 0) + shards;
   grantGather(p, xp, jobXp, credits, p.x, p.y, 'Tide Chest!', '#ffd36e');
   broadcast({ t: 'fx', e: { type: 'ping', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), color: '#ffd36e' } });
-  sendToast(p, `You open the Tide Chest: +${credits} credits · +${xp} XP · +${jobXp} JP${flask ? ' · +1 Aether Flask' : ''}`, 'reward');
+  sendToast(p, `You open the Tide Chest: +${credits} credits · +${xp} XP · +${jobXp} JP${flask ? ' · +1 Aether Flask' : ''} · +${shards} shard${shards > 1 ? 's' : ''}`, 'reward');
   sendSelf(p); saveSoon();
 }
 
@@ -1891,6 +1954,8 @@ function digRelic(p, spot, now) {
   const credits = (def.credits || DIG.credits) + Math.round(Math.random() * 16) + p.level * 2;
   const xp = (def.xp || DIG.xp) + p.level * 3;
   const jobXp = 10 + p.level;
+  const shards = 1 + (Math.random() < 0.4 ? 1 : 0);
+  p.shards = (p.shards || 0) + shards;
   grantGather(p, xp, jobXp, credits, p.x, p.y, 'Relic dig!', '#ffd38a');
   broadcast({ t: 'fx', e: { type: 'ping', x: +spot.x.toFixed(2), y: +spot.y.toFixed(2), color: '#ffd38a' } });
   const owned = [...(p.gear.equipped.trinket ? [p.gear.equipped.trinket] : []), ...p.gear.inventory];
@@ -1911,7 +1976,7 @@ function digRelic(p, spot, now) {
     const bonus = 30 + p.level * 3; p.credits += bonus;
     extra = ` You already own every trinket, so the mound holds ${bonus} bonus credits.`;
   }
-  sendToast(p, `You dig out the Relic Mound: +${credits} credits · +${xp} XP · +${jobXp} JP.${extra}`, 'reward');
+  sendToast(p, `You dig out the Relic Mound: +${credits} credits · +${xp} XP · +${jobXp} JP · +${shards} shard${shards > 1 ? 's' : ''}.${extra}`, 'reward');
   sendSelf(p); saveSoon();
 }
 
@@ -2169,6 +2234,8 @@ function handleMessage(ws, msg) {
     case 'fish': if (msg.action === 'reel') reelFishing(p, now); else if (msg.action === 'cancel') cancelFishing(p); break;
     case 'flask': useFlask(p); break;
     case 'gear': handleGear(p, msg, now); break;
+    case 'forge': handleForge(p, msg); break;
+    case 'bounty': handleBounty(p, msg); break;
     case 'ping': send(ws, { t: 'pong', ts: now }); break;
     case 'chat': {
       if (now - p.lastChatAt < 650) return;

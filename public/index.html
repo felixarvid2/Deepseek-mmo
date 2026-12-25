@@ -45,6 +45,7 @@
     <symbol id="i-tempest" viewBox="0 0 24 24"><path d="M6 15a4 4 0 01.6-7.9 5.5 5.5 0 0110.4 1.3A3.6 3.6 0 0117 15H6zM12.5 10l-3 5h3l-1 5 4-6h-3l1.5-4z"/></symbol>
     <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M14 3l7 7-3 3-7-7zM12.5 7.5L4 16l4 4 8.5-8.5M3 21l3-3"/></symbol>
     <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l2 12H4zM9 8V6a3 3 0 016 0v2M8.5 12v4M12 12v5M15.5 12v4"/></symbol>
+    <symbol id="i-shard" viewBox="0 0 24 24"><path d="M12 2l5 6-5 14-5-14zM7 8h10M12 2v20"/></symbol>
     <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2.5c-4.4 0-7.5 3-7.5 7 0 2.3 1 3.7 2.3 4.8V17h2.4v2.6h5.6V17h2.4v-2.7c1.3-1.1 2.3-2.5 2.3-4.8 0-4-3.1-7-7.5-7zM9.3 9.2a2 2 0 110 4 2 2 0 010-4zM14.7 9.2a2 2 0 110 4 2 2 0 010-4zM12 13l-1.2 2.4h2.4z"/></symbol>
   </defs></svg>
 
@@ -102,7 +103,7 @@
         <section class="class-grid" id="class-grid" aria-label="Choose a class"></section>
       </main>
       <footer class="create-foot">
-        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact / fish</span><span><b>J</b> journal</span><span><b>G</b> gear</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
+        <span><b>WASD</b> move</span><span><b>Click</b> walk / target</span><span><b>Space</b> attack</span><span><b>1–4</b> skills</span><span><b>R</b> flask</span><span><b>F</b> interact / fish</span>        <span><b>J</b> journal</span><span><b>G</b> gear</span><span><b>K</b> forge</span><span><b>E</b> ascend</span><span><b>Enter</b> chat</span>
       </footer>
     </div>
 
@@ -130,6 +131,7 @@
           <div class="player-meta">
             <span class="meta-chip" title="Credits"><svg class="ico"><use href="#i-crystal"/></svg><b id="me-credits">0</b></span>
             <span class="meta-chip" title="Aether Flasks"><svg class="ico"><use href="#i-flask"/></svg><b id="me-flasks">0</b></span>
+            <span class="meta-chip" title="Aether Shards"><svg class="ico"><use href="#i-shard"/></svg><b id="me-shards">0</b></span>
           </div>
         </section>
 
@@ -177,6 +179,7 @@
           <button class="icon-btn" id="btn-sound" title="Toggle sound (M)"><svg class="ico"><use href="#i-sound"/></svg></button>
           <button class="icon-btn" id="btn-chat" title="Toggle chat"><svg class="ico"><use href="#i-chat"/></svg></button>
           <button class="icon-btn" id="btn-gear" title="Weapons &amp; armor (G)"><svg class="ico"><use href="#i-bag"/></svg></button>
+          <button class="icon-btn" id="btn-forge" title="Runeforge (K)"><svg class="ico"><use href="#i-hammer"/></svg></button>
           <button class="icon-btn" id="btn-journal" title="Quest journal (J)"><svg class="ico"><use href="#i-book"/></svg></button>
           <button class="icon-btn" id="btn-help" title="How to play (H)"><svg class="ico"><use href="#i-help"/></svg></button>
         </div>
@@ -279,6 +282,28 @@
       </div>
     </div>
 
+    <!-- runeforge modal -->
+    <div id="forge-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Runeforge">
+      <div class="modal-card gear-card">
+        <button class="modal-close icon-btn" data-close="forge" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">RUNEFORGE</div>
+        <h2 class="modal-title">Forge Gear with Aether Shards</h2>
+        <div id="forge-body"></div>
+        <div class="modal-actions"><span class="evo-note">Aether Shards come from wild monsters, Alphas, the world boss, Tide Chests, Relic Mounds and finished bounties. Press <kbd>K</kbd> to open the forge.</span><button class="btn gold" data-close="forge">Close</button></div>
+      </div>
+    </div>
+
+    <!-- bounty board modal -->
+    <div id="bounty-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Bounty board">
+      <div class="modal-card quest-card">
+        <button class="modal-close icon-btn" data-close="bounty" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+        <div class="eyebrow">BOUNTY BOARD</div>
+        <h2 class="modal-title">Bounty Master Rook</h2>
+        <div id="bounty-body"></div>
+        <div class="modal-actions"><span class="evo-note">Kills of the named monster in its own zone fill a contract. Alphas count too.</span><button class="btn gold" data-close="bounty">Close</button></div>
+      </div>
+    </div>
+
     <!-- help modal -->
     <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play">
       <div class="modal-card help-card">
@@ -315,7 +340,7 @@
             <ul>
               <li>Wild monsters drop <b>weapons</b> and <b>armor</b>; Alphas always drop and the world boss drops a rare piece.</li>
               <li>Every piece carries a <b>unique spell</b>, such as <b>Fireball I</b> on attack or an <b>Ember Ward</b> when hit.</li>
-              <li><b>Trinkets</b> are a third slot: 17 hand-made charms with passives like +10% move speed, -10% skill cooldowns or +30% rare fish luck.</li>
+              <li><b>Trinkets</b> are a third slot: 23 hand-made charms with passives like +10% move speed, -10% skill cooldowns or +30% rare fish luck.</li>
               <li>Press <kbd>G</kbd> to open your armory: equip, unequip or salvage gear for credits.</li>
               <li>A weapon spell fires when you land an attack. An armor spell fires when a monster hits you.</li>
             </ul>
@@ -344,13 +369,23 @@
             <h3>Fishing &amp; gathering</h3>
             <ul>
               <li><b>Fishing:</b> shimmering ripples mark a fishing spot on the water. Stand on the bank, press <kbd>F</kbd> to cast, and press <kbd>F</kbd> or <kbd>Space</kbd> the moment you see <b>Bite!</b></li>
-              <li>Each zone has its own fish. Rarer fish pay more, and the first catch of a species pays a big bonus.</li>
+              <li>Each zone has its own fish (32 species). Rarer fish pay more, and the first catch of a species pays a big bonus.</li>
               <li><b>Gathering:</b> glowing patches give herbs. Press <kbd>F</kbd> next to one to pick it up. Patches regrow after a short time.</li>
               <li><b>Tide Chests:</b> one golden chest hides in every wild zone. Open it for credits, XP and maybe a flask. It washes back in after a few minutes.</li>
               <li><b>Relic Mounds:</b> one disturbed mound hides in every wild zone. Press <kbd>F</kbd> to dig for credits, XP and a <b>trinket</b> you do not own yet.</li>
               <li><b>Shrines:</b> every wild zone has a shrine. Leave an offering of credits (25 + 2 × your level) for a 5-minute blessing such as +12% XP or +3 Aether per second.</li>
               <li><b>New waters:</b> the geode pools of Prism Basin and the brine pools of the Bonereach now hold fish too. Each fish species keeps your best size record.</li>
               <li><kbd>J</kbd> opens your journal: the <b>Field notes</b> section lists your catch log and satchel.</li>
+            </ul>
+          </div>
+          <div class="help-block">
+            <h3>Bounties &amp; the Runeforge</h3>
+            <ul>
+              <li><b>Bounty Board:</b> Bounty Master Rook in Nexus Haven keeps three hunting contracts for you. Each one names a monster and its zone.</li>
+              <li>Kills of that monster in that zone fill the contract. When the bar is full, talk to Rook and press <b>Claim bounty</b> for XP, Job XP, credits and <b>Aether Shards</b>. A fresh contract fills the slot.</li>
+              <li><b>Aether Shards:</b> wild monsters, Alphas, the world boss, Tide Chests and Relic Mounds drop them. The HUD shows your total next to credits.</li>
+              <li><b>Runeforge:</b> press <kbd>K</kbd> to forge a new weapon, armor piece or trinket near your level. Forged weapons and armor are Rare or better; a forged trinket is always one you do not own yet.</li>
+              <li>Each forge costs Aether Shards and credits. The price rises with your level.</li>
             </ul>
           </div>
           <div class="help-block">

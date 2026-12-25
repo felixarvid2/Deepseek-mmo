@@ -571,13 +571,24 @@ function talkNpc(npc, speakIfIdle) {
     else walkToLyra(true);
     return;
   }
+  if (npc.role === 'bounty') {
+    if (!near) {
+      const spot = npcTalkSpot(npc); clearKeys(); state.pendingSkill = null; state.autoAttack = false; state.targetId = null;
+      send({ t: 'moveTo', x: spot.x, y: spot.y }); renderer.addPing(spot.x, spot.y, '#ffb25e');
+      state.pendingNpc = { id: npc.id, until: performance.now() + 12000 };
+      ui.toast(`Walking to ${npc.name}…`, 'info', 2600); audio.uiClick();
+      return;
+    }
+    state.pendingNpc = null; audio.uiClick(); ui.openBountyDialog(npc);
+    return;
+  }
   if (speakIfIdle) { audio.uiClick(); ui.toast(`${npc.name}: “${npc.line}”`, 'info', 7200); }
 }
 function useInteract() {
   if (!state.joined || !state.me || state.me.dead || state.modal) return;
   const local = localEntity(); if (!local) return;
   const npcs = G.NPCS.map((n) => ({ n, d: Math.hypot(local.x - n.x, local.y - n.y) })).filter((o) => o.d <= 6.2).sort((a, b) => a.d - b.d);
-  for (const { n } of npcs) { if (npcQuestAt(n) || n.role === 'evolve') { talkNpc(n, true); return; } }
+  for (const { n } of npcs) { if (npcQuestAt(n) || n.role === 'evolve' || n.role === 'bounty') { talkNpc(n, true); return; } }
   const evs = state.events.filter((e) => e.act && e.i).map((e) => ({ e, d: Math.hypot(local.x - e.x, local.y - e.y) })).filter((o) => o.d <= 3.4).sort((a, b) => a.d - b.d);
   if (evs.length) { interactEvent(evs[0].e); return; }
   const far = state.events.filter((e) => e.act && e.i).map((e) => ({ e, d: Math.hypot(local.x - e.x, local.y - e.y) })).sort((a, b) => a.d - b.d)[0];
@@ -602,8 +613,13 @@ function processPending() {
   const pn = state.pendingNpc;
   if (pn) {
     const npc = nowP > pn.until ? null : G.NPCS.find((n) => n.id === pn.id);
-    if (!npc || !npcQuestAt(npc)) state.pendingNpc = null;
-    else if (Math.hypot(local.x - npc.x, local.y - npc.y) <= 6.2) { state.pendingNpc = null; audio.uiClick(); ui.openQuestDialog(npc); }
+    if (!npc || !(npcQuestAt(npc) || npc.role === 'bounty' || npc.role === 'evolve')) state.pendingNpc = null;
+    else if (Math.hypot(local.x - npc.x, local.y - npc.y) <= 6.2) {
+      state.pendingNpc = null; audio.uiClick();
+      if (npc.role === 'bounty') ui.openBountyDialog(npc);
+      else if (npc.role === 'evolve' && !npcQuestAt(npc)) ui.openEvolve();
+      else ui.openQuestDialog(npc);
+    }
   }
 }
 function walkTo(wx, wy, color = '#8fe6ff') {
@@ -643,6 +659,7 @@ function setupInput() {
       else if (e.code === 'KeyH' && state.modal === 'help') ui.closeModals();
       else if (e.code === 'KeyJ' && state.modal === 'journal') ui.closeModals();
       else if (e.code === 'KeyG' && state.modal === 'gear') ui.closeModals();
+      else if (e.code === 'KeyK' && state.modal === 'forge') ui.closeModals();
       return;
     }
     // while a line is in the water, F or Space reels it in
@@ -662,6 +679,7 @@ function setupInput() {
       case 'KeyF': useInteract(); break;
       case 'KeyJ': ui.toggleJournal(); break;
       case 'KeyG': ui.toggleGear(); break;
+      case 'KeyK': ui.toggleForge(); break;
       case 'KeyR': useFlask(); break;
       case 'Space': basicAttack(); break;
       case 'Tab': cycleTarget(); break;
@@ -775,6 +793,8 @@ function wireUI() {
     onGearEquip: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'equip', id }); },
     onGearUnequip: (slot) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'unequip', slot }); },
     onGearSalvage: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'gear', action: 'salvage', id }); },
+    onForge: (slot) => { if (state.joined && state.me && !state.me.dead) send({ t: 'forge', slot }); },
+    onBountyClaim: (id) => { if (state.joined && state.me && !state.me.dead) send({ t: 'bounty', action: 'claim', id }); },
   };
   ui.setSound(true);
 }
