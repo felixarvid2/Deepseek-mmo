@@ -193,10 +193,13 @@ export const DIG = { label: 'Relic Mound', color: '#ffd38a', respawnMs: 150000, 
 
 // ------------------------------------------------------------------ spot placement
 const ROAD_MARGIN = 2;
-// Relic Mounds and shrines must not sit on, or beside, a decorative prop (trees, crystals...).
-// Lamps are tall and thin, so they need a wider ring.
+// No field spot (fishing, forage, Tide Chest, Relic Mound or shrine) may sit on, or beside,
+// a decorative prop (trees, crystals...). Lamps are tall and thin, so they need a wider ring.
 const PROP_CLEAR = 1.6;
 const LAMP_CLEAR = 3.0;
+function propClear(x, y) {
+  return !MAP.props.some((p) => Math.hypot(p.x - x, p.y - y) < (p.key === 'lamp' ? LAMP_CLEAR : PROP_CLEAR));
+}
 function onRoad(x, y) {
   if (Math.abs(x - 45) <= ROAD_MARGIN || Math.abs(y - 45) <= ROAD_MARGIN) return true;
   if (Math.abs(x - 82) <= ROAD_MARGIN) return true;
@@ -232,6 +235,7 @@ function scanWorldSpots(reserved = []) {
     for (let x = 3; x < N - 3; x++) {
       const z = zoneAt(x + 0.5, y + 0.5);
       if (!FISH_WANT[z]) continue;
+      if (!propClear(x + 0.5, y + 0.5)) continue;
       const pool = POOL_TILE[z] || 'water';
       if (tileAt(x + 0.5, y + 0.5) !== pool) continue;
       if (pool !== 'water' && isWalkable(x + 0.5, y + 0.5, 0.3)) continue; // only real pools, not loose geode tiles
@@ -266,6 +270,7 @@ function scanWorldSpots(reserved = []) {
         if (onRoad(x, y)) continue;
         if (!FORAGE_TILES[zone].includes(tileAt(wx, wy))) continue;
         if (!isWalkable(wx, wy, 0.42)) continue;
+        if (!propClear(wx, wy)) continue;
         cands.push({ x: wx, y: wy, h: hash2(x, y, 511) });
       }
     }
@@ -289,6 +294,7 @@ function scanWorldSpots(reserved = []) {
         if (!LAND.includes(tileAt(wx, wy))) continue;
         if (!isWalkable(wx, wy, 0.46)) continue;
         if (zone === 'chasm' && Math.hypot(wx - (WORLD.bossHome.x + 0.5), wy - (WORLD.bossHome.y + 0.5)) < 6.5) continue;
+        if (!propClear(wx, wy)) continue;
         cands.push({ x: wx, y: wy, h: hash2(x, y, 521) });
       }
     }
@@ -316,7 +322,7 @@ function scanWorldSpots(reserved = []) {
         if (zone === 'chasm' && Math.hypot(wx - (WORLD.bossHome.x + 0.5), wy - (WORLD.bossHome.y + 0.5)) < 6.5) continue;
         if (avoid.some((p) => Math.hypot(p.x - wx, p.y - wy) < 3.0)) continue;
         if (reserved.some((p) => Math.hypot(p.x - wx, p.y - wy) < 5.0)) continue;
-        if (MAP.props.some((p) => Math.hypot(p.x - wx, p.y - wy) < (p.key === 'lamp' ? LAMP_CLEAR : PROP_CLEAR))) continue;
+        if (!propClear(wx, wy)) continue;
         cands.push({ x: wx, y: wy });
       }
     }
