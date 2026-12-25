@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   sync:
-    if: ${{ !startsWith(github.event.head_commit.message, 'Add Whisperfen') }}
+    if: ${{ !startsWith(github.event.head_commit.message, 'Add Whisperfen zone,') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
